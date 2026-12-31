@@ -1,0 +1,10 @@
+[
+  {"title":"Thin ice","place":"snow","size":5,"extra":3,"boards":[{"start":20,"goal":4,"blocked":[7,8,16,18],"balls":[0],"items":{"11":"ice2","13":"ice1","17":"ice1","22":"ice3"}}]},
+  {"title":"Muddy paws","place":"park","size":5,"extra":3,"boards":[{"start":20,"goal":4,"blocked":[6,8,16],"balls":[12,2],"items":{"9":"mud_n","11":"mud_e","13":"mud_n","17":"mud_n"}}]},
+  {"title":"Trash day","place":"park","size":5,"extra":3,"boards":[{"start":20,"goal":4,"blocked":[5,6,16,18],"balls":[0],"items":{"9":"green_w","10":"blue_e"}}]},
+  {"title":"Bring them home","place":"park","size":5,"extra":3,"boards":[{"start":20,"goal":4,"blocked":[8,17,18],"balls":[],"items":{"1":"pen","6":"sheep","12":"sheep","13":"pen"}}]},
+  {"title":"Across the park","place":"park","size":5,"extra":3,"boards":[{"start":20,"goal":13,"blocked":[2,7,8,17,18,22],"balls":[],"items":{"3":"dash","11":"diagonal"}}]},
+  {"title":"Speak, Turing!","place":"park","size":5,"extra":3,"boards":[{"start":20,"goal":4,"blocked":[17,7,6,8,18,22],"balls":[],"items":{"2":"rock","11":"bark"}}]},
+  {"title":"Hold the gate","place":"park","size":5,"extra":3,"boards":[{"start":20,"goal":9,"blocked":[8,17,18,22],"balls":[],"items":{"1":"plate","2":"gate","6":"sheep"}}]},
+  {"title":"Agility course","place":"park","size":5,"extra":3,"boards":[{"start":20,"goal":4,"blocked":[6,12,17,18],"balls":[],"items":{"1":"tunnel_b","7":"tunnel_b","8":"tunnel_a","11":"tunnel_a"}}]}
+]

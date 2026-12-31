@@ -1,0 +1,14 @@
+{
+  "boards": [
+    {
+      "balls": [],
+      "blocked": [],
+      "goal": 3,
+      "start": 12
+    }
+  ],
+  "extra": 2,
+  "place": "home",
+  "size": 4,
+  "title": "The front door"
+}

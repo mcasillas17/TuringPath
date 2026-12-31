@@ -1,0 +1,133 @@
+extends SceneTree
+
+const Designs := preload("res://core/designs.gd")
+const Workbench := preload("res://game/workbench.gd")
+const Bandana := preload("res://game/bandana.gd")
+const Rules := preload("res://core/rules.gd")
+var folder := "user://wardrobe-test-%d" % Time.get_ticks_usec()
+var failures := 0
+
+func _initialize() -> void:
+	call_deferred("exercise")
+
+func check(ok: bool, why: String) -> void:
+	if not ok:
+		failures += 1
+		printerr("FAIL  ",why)
+
+func open_game() -> Workbench:
+	var app := Workbench.new()
+	app.book = Designs.new(folder)
+	app.size = Vector2(390,844)
+	root.add_child(app)
+	app.board.set_process(false)
+	return app
+
+func win(app: Workbench, number: int) -> void:
+	app.choose(number-1)
+	app.restart()
+	for target: int in app.book.answer.route:
+		app.board.tap(app.board.run.state.y)
+		if target>=Rules.USE:
+			app.board.toggle_power()
+		app.board.tap(target%Rules.USE)
+		app.board.advance_time(3.0)
+		if app.board.riding:
+			app.board.skip_ride()
+	check(app.board.run.won(),"Manual win on level %d" % number)
+
+func exercise() -> void:
+	var app := open_game()
+	if app.book.get("unlocked") == null:
+		check(false,"A new player starts with a wardrobe")
+		app.queue_free()
+		quit(1)
+		return
+	check(app.book.unlocked == ["home"],"Only the heart is initially unlocked")
+	app.choose(10)
+	check(app.board.outfit == "home","Jumping straight to Fetch does not unlock the ball")
+	app.wear("snow")
+	check(app.board.outfit == "home","A locked choice cannot be equipped in Play")
+	app.edit()
+	check(app.board.outfit == "park","Editor shows the theme automatically")
+	app.wear("snow")
+	check(app.board.outfit == "snow" and not app.book.dirty(),"Preview a locked style without editing a puzzle")
+	app.restart()
+	check(app.board.outfit == "home","Preview stays in the editor")
+	for milestone in [10,20]:
+		app.choose(milestone-1)
+		app.replay()
+		for tick in 100:
+			app.board.advance_time(0.5)
+		check(app.board.run.won() and app.book.unlocked == ["home"],"Solver cannot earn a reward")
+	win(app,9)
+	check(app.book.unlocked == ["home"],"No early unlock")
+	win(app,10)
+	app.update_view()
+	check(app.reward == "park" and app.book.unlocked == ["home","park"],"Reward survives a redraw")
+	win(app,10)
+	check(app.reward.is_empty(),"Repeat wins do not re-award the same style")
+	app.choose(10)
+	check(app.board.outfit == "park","Automatic outfit follows the walk after unlock")
+	app.board.tap(app.board.run.state.y)
+	app.board.tap(app.book.answer.route[0])
+	app.board.advance_time(1.0)
+	app.board.tap(app.board.run.state.y)
+	var before := app.board.run.state
+	app.wear("home")
+	check(app.board.outfit == "home" and app.board.selected and app.board.run.turns == 1 and app.board.run.state == before,"Changing outfits preserves the puzzle and selection")
+	app.queue_free()
+	app = open_game()
+	check(app.board.outfit == "home" and app.book.favorite == "home" and app.book.unlocked.has("park"),"Favorite and unlocks survive a new launch")
+	win(app,20)
+	check(app.reward == "snow" and app.board.outfit == "home","Unlocking the snowman keeps the chosen outfit")
+	app.wear("snow")
+	app.choose(0)
+	check(app.board.outfit == "snow" and not app.book.dirty(),"Snowman can be worn at home")
+	var other := Designs.new(folder)
+	check(other.favorite == "snow" and other.unlocked.size() == 3,"Both unlocks and snowman persist")
+	app.wear("auto")
+	check(app.board.outfit == "home","Return to matching each location")
+	check(Designs.BANDANAS.size()==Designs.Catalog.PLACES.size(),"Every place has a bandana")
+	var motifs := {}
+	for style: String in Designs.BANDANAS:
+		check(Designs.Catalog.PLACES.has(style) and app.wardrobe.TINTS.has(style),"Wardrobe tint for "+style)
+		if style=="snow":
+			continue
+		check(Bandana.FABRIC.has(style) and Bandana.PRINTS.has(style),"Fabric and print for "+style)
+		for row: String in Bandana.PRINTS[style]:
+			check(row.length()==7,"Seven stitches in "+style)
+			for stitch: String in row:
+				check(stitch==" " or Bandana.INK.has(stitch),"Known embroidery color for "+style)
+		check(not motifs.has(Bandana.PRINTS[style]),"Distinct motif for "+style)
+		motifs[Bandana.PRINTS[style]] = true
+	app.edit()
+	app.toggle_wardrobe()
+	app.wardrobe.change_page(3,app.book,true,"")
+	app.wear("orcas")
+	check(app.wardrobe.page==3 and app.board.outfit=="orcas" and "orcas" not in app.book.unlocked,"Preview the final locked print")
+	app.toggle_wardrobe()
+	for number: int in Designs.MILESTONES:
+		if number<=20 or number>app.book.originals.size():
+			continue
+		win(app,number)
+		check(app.reward==Designs.MILESTONES[number],"Unlock the style at level %d" % number)
+	var collection := Designs.new(folder)
+	check(collection.unlocked.size()==Designs.BANDANAS.size(),"All earned prints survive a restart")
+	for place: String in Designs.Catalog.PLACES:
+		collection.active().place = place
+		check(collection.outfit(false)==place,"Unlocked print matches "+place)
+	var path := folder.path_join("wardrobe.json")
+	for bad: String in ['{"favorite":"snow","unlocked":["bogus",7]}','{"favorite":"unknown","unlocked":false}','{broken']:
+		var file := FileAccess.open(path,FileAccess.WRITE)
+		file.store_string(bad)
+		file.close()
+		var restored := Designs.new(folder)
+		check(restored.favorite == "auto" and restored.unlocked == ["home"], "Invalid wardrobe falls back to starter")
+	app.queue_free()
+	await process_frame
+	for file in DirAccess.get_files_at(folder):
+		DirAccess.remove_absolute(folder.path_join(file))
+	DirAccess.remove_absolute(folder)
+	print("Wardrobe checks, ",failures," failures")
+	quit(int(failures>0))

@@ -1,0 +1,21 @@
+{
+  "boards": [
+    {
+      "balls": [
+        15,
+        14
+      ],
+      "blocked": [
+        7,
+        12,
+        17
+      ],
+      "goal": 13,
+      "start": 10
+    }
+  ],
+  "extra": 2,
+  "place": "park",
+  "size": 5,
+  "title": "Across the lawn"
+}

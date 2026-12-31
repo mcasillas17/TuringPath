@@ -1,0 +1,22 @@
+{
+  "boards": [
+    {
+      "balls": [
+        12,
+        4
+      ],
+      "blocked": [
+        6,
+        8,
+        16,
+        18
+      ],
+      "goal": 24,
+      "start": 20
+    }
+  ],
+  "extra": 3,
+  "place": "park",
+  "size": 5,
+  "title": "Room to run"
+}

@@ -1,0 +1,17 @@
+{
+  "boards": [
+    {
+      "balls": [],
+      "blocked": [
+        6,
+        4
+      ],
+      "goal": 9,
+      "start": 12
+    }
+  ],
+  "extra": 4,
+  "place": "home",
+  "size": 4,
+  "title": "Double fetch"
+}

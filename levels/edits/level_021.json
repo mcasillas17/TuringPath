@@ -1,0 +1,23 @@
+{
+  "boards": [
+    {
+      "balls": [],
+      "blocked": [
+        6,
+        8
+      ],
+      "goal": 4,
+      "start": 20,
+      "tower": {
+        "large": 11,
+        "medium": 19,
+        "peg": 12,
+        "small": 17
+      }
+    }
+  ],
+  "extra": 3,
+  "place": "park",
+  "size": 5,
+  "title": "Turing’s tower"
+}

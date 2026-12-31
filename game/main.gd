@@ -1,0 +1,63 @@
+extends Control
+
+const Player := preload("res://journey/player.gd")
+const Workbench := preload("res://game/workbench.gd")
+const Layout := preload("res://journey/layout.gd")
+var player: Player
+
+func _ready() -> void:
+	if "--workbench" in OS.get_cmdline_user_args():
+		var studio := Workbench.new()
+		add_child(studio)
+		studio.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		return
+	get_tree().quit_on_go_back=false
+	if not player:
+		player=Player.new()
+	add_child(player)
+	player.layout_requested.connect(fit_screen)
+	resized.connect(fit_screen)
+	fit_screen()
+
+func fit_screen() -> void:
+	if not player or size.x<1 or size.y<1:
+		return
+	var frame := Rect2(Vector2.ZERO,size)
+	var cutouts := []
+	if OS.has_feature("mobile"):
+		var offset := Vector2(DisplayServer.window_get_position())
+		var safe := Rect2(DisplayServer.get_display_safe_area())
+		safe.position-=offset
+		var clipped := frame.intersection(safe)
+		if clipped.has_area():
+			frame=clipped
+		for hole: Rect2 in DisplayServer.get_display_cutouts():
+			hole.position-=offset
+			cutouts.append(hole)
+	apply_layout(frame,cutouts)
+
+func apply_layout(frame: Rect2, cutouts: Array) -> void:
+	var pages := Layout.panes(frame,cutouts,player.tabletop and frame.size.y>frame.size.x)
+	var main := pages[0]
+	# Short screens put navigation and content in separate panes. Shrinking
+	# a full portrait menu into half a phone made the labels hard to read.
+	var minimum := 418.0 if pages.size()==2 else 700.0
+	var h := clampf(432*main.size.y/maxf(1,main.size.x),minimum,1024)
+	var factor := minf(main.size.x/432.0,main.size.y/h)
+	player.size=Vector2(432,h)
+	player.scale=Vector2.ONE*factor
+	player.position=(main.get_center()-player.size*factor*0.5).round()
+	player.world_rect=Rect2(-player.position/factor,size/factor)
+	player.extra_pane=Rect2()
+	if pages.size()>1:
+		player.extra_pane=Rect2((pages[1].position-player.position)/factor,pages[1].size/factor)
+	player.refresh_layout()
+
+func _notification(what: int) -> void:
+	if what==NOTIFICATION_WM_GO_BACK_REQUEST and player:
+		if player.screen=="title":
+			get_tree().quit()
+		else:
+			player.back()
+	elif what==NOTIFICATION_APPLICATION_RESUMED and player:
+		fit_screen.call_deferred()

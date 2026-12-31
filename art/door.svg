@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 32 32" shape-rendering="crispEdges">
+  <!-- Casing, recessed hallway and sill -->
+  <path fill="#292137" d="M3 1h26v27h2v2H1v-2h2z"/>
+  <path fill="#9c562e" d="M4 2h24v25H4z"/>
+  <path fill="#ffcc75" d="M4 2h23v2H6v22H4zM25 4h2v22h-2z"/>
+  <path fill="#fff4be" d="M4 2h23v1H4zM4 3h1v22H4z"/>
+  <path fill="#211f38" d="M6 4h19v23H6z"/>
+  <path fill="#374059" d="M14 6h9v16h-9z"/>
+  <path fill="#665764" d="M17 22h6v1h-6zM17 23h7v1h-7zM17 24h8v1h-8z"/>
+  <path fill="#ffe6a0" d="M4 26h24v1H4z"/>
+  <path fill="#b86a42" d="M2 28h28v1H2z"/>
+  <!-- The open door projects beyond the sill. -->
+  <path fill="#2f1e2b" d="M5 3h6V2h5V1h4v31h-5v-1h-4v-1H7v-1H5z"/>
+  <path fill="#902641" d="M6 4h5V3h5V2h3v29h-3v-1h-4v-1H8v-1H6z"/>
+  <path fill="#e14b38" d="M7 5h5V4h5v25h-4v-1H9v-1H7z"/>
+  <path fill="#ff9761" d="M7 5h5V4h5V3h1v26h-1V5h-5v1H7z"/>
+  <!-- Recessed panels and brass knob -->
+  <path fill="#8d2936" d="M8 8h4V7h3v7H8zM8 19h7v7h-3v-1H8z"/>
+  <path fill="#c43832" d="M9 9h3V8h2v5H9zM9 20h5v5h-2v-1H9z"/>
+  <path fill="#ff8450" d="M8 14h7v1H8zM8 25h4v1h3v1h-3v-1H8z"/>
+  <path fill="#301d2e" d="M14 14h3v1h1v3h-1v1h-3v-1h-1v-3h1z"/>
+  <path fill="#f9b325" d="M14 15h3v3h-3z"/>
+  <path fill="#fff7a1" d="M14 15h2v2h-2z"/>
+</svg>

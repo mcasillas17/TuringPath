@@ -1,0 +1,19 @@
+.godot/
+.superpowers/
+.DS_Store
+exports/
+*.tmp
+*.translation
+
+# Device data and Godot signing material stay out of the project history.
+export_credentials.cfg
+*.keystore
+*.jks
+*.p12
+*.mobileprovision
+.env
+.env.*
+__pycache__/
+*.pyc
+levels/edits/*
+!levels/edits/level_*.json

@@ -1,0 +1,16 @@
+{
+  "boards": [
+    {
+      "balls": [],
+      "blocked": [
+        2
+      ],
+      "goal": 9,
+      "start": 11
+    }
+  ],
+  "extra": 3,
+  "place": "home",
+  "size": 4,
+  "title": "Almost home"
+}

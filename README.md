@@ -1,0 +1,111 @@
+# Turing Path
+
+Take Turing, a blue merle Miniature American Shepherd, from his Redmond apartment to Marymoor Park, across Washington and on to Mexico City. This offline Godot 4.7.2 playtest has 840 walks with 1,480 boards, 16 illustrated locations and a Daily Walk.
+
+## Play
+
+On Mac, open **Turing Path.app** from the playtest folder. To run from source, double-click **Play.command** or open **project.godot** and press **F5**. Use **Editor.command** for the level designer. See [mobile and desktop builds](docs/EXPORT.md) for packaging, Android installation considerations and iOS signing.
+
+- **Start walking** opens your first walk. **Continue** shows the next campaign walk and its location. Replaying an earlier puzzle or trying a later one keeps this place on the trail. Starting a walk begins a fresh attempt.
+- **Map** opens the trail. Drag vertically, pinch to zoom and swipe sideways to change chapters. Tap a numbered pin to play it. **Find Turing** centers the selected pin. White arrows follow the walk in the preview as you scroll. **Back to walk** returns to your campaign pin. On desktop, scroll to pan or hold Command or Ctrl while scrolling to zoom.
+- **Go to walk** on the map opens a keypad for walks 1–840. Check the title and destination, then tap **Play walk**. On a keyboard, type a walk number directly from the title, map or Destinations and press Enter. G opens the keypad, Backspace erases a digit, Delete clears the number and Escape cancels. Direct jumps skip the flight. The map remembers your last test walk separately from Continue. You still have to complete a walk to earn its checkmark or bandana.
+- **Destinations** shows 48 chapters in three tours. Use the tour tabs and page arrows to jump ahead. All walks are open for playtesting. Crossing between Washington and Mexico triggers a flight. Tap to skip.
+- **Daily Walk** gives everyone on this version the same puzzle for the UTC date. Your best move count for that day stays on the device.
+- **Journal** collects memories and eight keepsakes. New first visits record the walk and bandana worn in the photo. Earlier visits keep their existing progress without an inferred date or outfit. The journal counts all visits to a place, while the map counts the current stretch. Tap **Profile** to set a local name and avatar. After a win choose **Postcard** to save a spoiler-free PNG to Pictures. If the phone blocks direct saving, take a screenshot of the card.
+- **?** opens an illustrated field guide. During a puzzle or after a miss, **Guide** opens on the relevant rule and current exit. Tap Turing on the first turn of a teaching walk to see a short tip.
+- **Settings** under the gear lets you change sound effects, ambient motion and travel animations. Switch off ambient motion to skip the title and journal animations. Those preferences are saved locally. You can still tap a flight or crossing to skip it with animations enabled.
+- Use Tab or Shift+Tab to focus menu buttons, then press Enter or Space. Escape goes back. You can use the arrow keys to explore the trail.
+
+### Tablets and foldables
+
+Rotate or resize while playing. A tall display stacks the board and controls. A wide or book-shaped display puts the board on the left and instructions on the right, leaving space across the center. The game fits the safe area and uses a separating cutout when one is reported. For a horizontal fold, open the gear on the title screen and turn on **Tabletop layout**. In portrait this puts the board above the fold and the controls below it. Turn it off to return to automatic layout. This option lasts for the session.
+
+### Puzzle rules
+
+- Start each turn by tapping Turing. Tap a highlighted square to move, or tap Turing again to cancel. A tap before selection brings up three small marks beside his ear. Only a valid landing or power use spends a move. Every possible landing has blue shading and inset corners, including occupied squares.
+- Move two squares in one direction and one across. Each jump costs one move. Only the landing matters. Turing keeps facing the way he jumped for 0.15 seconds before looking back at you. Taps during the jump, pause and turn are ignored. Start the next move once Turing faces you again.
+- Collect every ball before returning to the toy basket. When Turing lands on a ball, it arcs into the basket while he turns around. All colors play the same way. Visiting the basket early leaves the puzzle open.
+- When moves or landings run out, the final position stays visible. **Try again** starts on board one and restores the full move budget. A checkmark on the map marks a completed puzzle. Wins save immediately on this device. You can tap **Next walk** as soon as the journal opens, even while the paw stamp lands. Restarting keeps your checkmarks.
+- Levels 1–10 are apartment door puzzles. Levels 11–20 are Fetch at Marymoor Park. The board grows from 4×4 to 5×5 at level 16.
+- Level 21 introduces the ring tower. Land on red (large), yellow (medium), then blue (small). Each correct ring flies to the peg. An early visit leaves that ring in place. Complete the tower, then reach the checkered paw flag.
+- Levels 22–29 combine the tower with Fetch. The rings still go in order, but you can collect balls at any time. Finish at the basket with all three rings stacked and every ball fetched. The lawn grows to 6×6 at level 26.
+- Walks 30–200 introduce agility, digging, herding, terrain, traffic and powers on single grids. Visit every striped hoop. Dig at each mound for a bone and leave a hole that blocks future landings.
+- Walks 201–260 pair two boards of equal size. Mixed sizes begin at 261. Both boards stay in the same location and share the move budget and carried power. Tap the crossing animation to skip it. In Xochimilco a trajinera carries Turing between islands.
+- The move limit is the shortest solution plus a level-specific allowance. The last allowed move can win. There is no undo or timer. Restart begins the whole puzzle again, for free. Restarting on the second board asks first. Leaving a walk after making a move also asks for confirmation.
+
+## Turing’s bandanas
+
+Open **Bandanas** or tap Turing on the title screen. **Red Heart** is available from the start. Complete walk 10 to unlock **Tennis Ball** and walk 20 for **Snowman**. The remaining prints unlock at walks 30, 70, 115, 155, 200, 275, 355, 455, 575, 615, 720, 765 and 840. Solver replays and jumping ahead on the map earn nothing.
+
+Tap **Wear** on a reward to equip it immediately, or choose a favorite later. **Match the location** picks a print for each place. Matching uses Red Heart until the location’s print unlocks. The editor can preview all 16. Unlocks and the selected style live on this device in `user://edits/wardrobe.json`. The journal, local profile, Daily Walk records, sound setting and resume point use `user://trail.cfg`.
+
+## Build a puzzle
+
+Open **Editor.command**, run `godot -- --workbench`, or choose the **Turing Path** main screen in the Godot editor. Search by number, name or location. The standalone game reads saved campaign checkpoints on launch. Unfinished drafts and extra puzzle slots stay in the workbench.
+
+1. Choose a puzzle, **+ New**, or **Examples**. In portrait, new puzzles and examples are at the bottom of the level menu in Editor. Each example creates an editable draft in a new slot.
+2. Select a brush and tap a square. Turing and Finish move existing markers. Ball and Block replace the contents of a square. Erase clears it. With **Swap**, tap any two squares on the same board to exchange their contents. Empty squares work too. Tap the highlighted square again to cancel. The solver updates after each exchange.
+3. Tap the location button to cycle through the 16 locations. Add a second board if desired. Each board has its own size from 4×4 to 8×8 and can hold up to six balls. The first finish takes Turing to the next board.
+4. Adjust **Extra** from 1 to 20. The budget is the shortest solution plus this number. **Winning lengths** shows the exact attainable totals within that budget.
+5. **Replay solution** runs a shortest route. **Play** tests the current design. **Editor** returns to it. Watching the solver leaves your completion record unchanged.
+
+### Editor brushes and examples
+
+| Group | What to try |
+| --- | --- |
+| Tiles | Place Turing, the finish, balls and permanent blocks. Swap and Erase work on all groups. |
+| Tower | Place a peg and all three rings. The peg blocks landings. A tower and Fetch can share a board. |
+| Terrain | **Thin ice** uses one to three safe landings per ice tile. Ice covers the whole square. Clear ice has three uses left, a small crack has two, and a network of cracks has one. Turing can leave spent ice but cannot land there again. **Muddy paws** slides him one square per arrow in the same turn. Arrows can chain. A slide into a blocked square, off the grid or into a loop is unavailable. |
+| Actors | **Trash day** has blue trucks moving one square and green trucks moving two. Scooters move two squares diagonally and reverse at barriers. Tamaleros cycle one square, turning right at obstacles. Other dogs step once and turn right. Stripes mark reserved destinations. **Bring them home** asks you to fill every pen, then finish. |
+| Powers | **Across the park** uses Diagonal and Dash. **Speak, Turing!** uses Bark on a rock from Terrain. |
+| Links | **Hold the gate** uses a pressure plate. **Agility course** uses two pairs of tunnels. |
+
+A board can have one pressure plate and several gates. The gates are legal landings only while a sheep stands on the plate. A turn starts with the current gate state. If the sheep moves away on that turn, the gates close and Turing can leave the square he just reached. Turing alone never activates the plate. He can still jump over a closed gate.
+
+Place both ends of **Tunnel A** or both ends of **Tunnel B** on the same board. Entering either end delivers Turing to the matching letter. The whole trip costs one move, even after a mud slide. Trucks and sheep advance once. Use **Swap** to move an existing end.
+
+Tap the same mud tile or moving vehicle again with its brush to rotate it a quarter turn. Trucks travel horizontally or vertically, reversing if blocked and waiting if neither direction has room. Occupied truck squares and reserved destinations are unsafe. A green truck’s intermediate square is still a legal landing. Traffic resolves in reading order, then sheep move.
+
+**Sheep** responds to a landing beside it. **Roam** also steps along its arrow on each distant turn, turning around at obstacles. Tap its tile again with Roam to rotate. Either type steps one square away from an adjacent Turing when possible. Landing directly on a sheep also moves it. Each sheep favors the open neighbor farthest from Turing, using his starting point for a direct landing. Ties favor east, south, west, then north. A penned sheep stays put.
+
+Turing carries one power for this level. A normal landing on another pickup leaves his old power on that square. Tap Turing, then **Use** and a highlighted target. Dash moves along a row or column, Diagonal along a diagonal. Only the landing matters. Bark spends a turn in place, breaks a targeted rock and scatters loose sheep. Target Turing himself to scatter sheep without breaking a rock. A truck reservation under him prevents Bark. Using a power consumes it. A new level or retry starts with an empty pocket.
+
+## Saving and recovery
+
+The workbench remembers your last level and **Play** or **Editor** tab in `user://edits/workbench.json`. Play starts a fresh attempt. A level that cannot be played yet opens in Editor. If the saved selection is missing or invalid, the most recent draft opens in Editor when available.
+
+The editor writes a local draft after each change, even if the puzzle has no title, is missing Turing or the finish, or cannot be solved yet. Look for **Draft autosaved**. A dot before a level number marks a draft. All drafts stay available from the level menu.
+
+- **Save level** (⌘S on Mac, Ctrl+S elsewhere) sets a checkpoint for a named, solvable puzzle.
+- `user://edits/progress.json` records which versions you solved in each slot. Changing the title, scenery or Turing’s outfit preserves your checkmark. A change to the layout or move allowance needs its own win. Restoring a solved version brings its checkmark back.
+- **Revert edits** returns to that checkpoint. **Previous save** opens the preceding checkpoint as a draft. **Restore original** opens the original campaign layout. Save again to make that draft your new checkpoint.
+- Source builds write checkpoints to `levels/edits/level_NNN.json`. Local copies, drafts and one previous checkpoint per level live in `user://edits`. On macOS this is `~/Library/Application Support/Godot/app_userdata/Turing Path/edits`. Exported games use this local folder for all saves.
+- If another window has changed the same level, the editor reports the conflict and keeps a separate `conflict_<process>_NNN.json` in the local folder. Reopen to load the latest draft. To recover a conflict copy, close the editor, back up the current draft and copy the desired file to `draft_NNN.json` in that folder.
+
+## Project map
+
+- [Opening levels](levels/opening.json) are the original layouts. A tile index increases left to right, starting at zero in the upper left. The level numbers come from the array order.
+- [Campaign worksheet](CAMPAIGN.csv) has 840 original puzzles with example routes and move budgets. It is independent of workbench edits. The [examples](levels/examples.json) are separate.
+- [Pacing and sound checks](docs/PACING.md) cover the teaching sequence, before-and-after measurements, suggested playtests and audio checks.
+- [Tour plan](tools/tour.txt) specifies the titles, board sizes and mechanics for 30–840. The [generator](tools/build_journey.gd) uses a repeatable seed per board and checks candidate layouts with the solver. Running `godot --headless --script res://tools/build_journey.gd` rewrites `levels/journey.json`, `levels/routes.json` and `CAMPAIGN.csv`. It leaves the opening puzzles and personal saves alone.
+- [Rules](core/rules.gd) and [solver](core/solver.gd) share legal destinations and landing effects. Saved solutions are reused only for matching layouts. An edited board gets a fresh search. The editor caps searches at 24,000 states and keeps the draft.
+- [Board](game/board.gd) commits each move on landing. [Player](journey/player.gd) handles navigation and gestures. See [sprite notes](art/NOTES.md), [scenery and prompts](art/TRAILS.md) and the [roadmap](ROADMAP.md).
+
+## Verify
+
+Run from the project directory with Godot on your PATH. On macOS you can replace `godot` with `/Applications/Godot.app/Contents/MacOS/Godot`.
+
+```sh
+set -e
+godot --headless --import
+for suite in check designs field tower wardrobe progress workbench input daily journey_rules guide_sweep player layout pacing foley_events cue_sweep foley journey
+do
+    godot --headless --script "res://tests/$suite.gd"
+done
+for suite in scenery hop board_journey journal walk_ui menus motion
+do
+    godot --script "res://tests/$suite.gd"
+done
+```
+
+Run the final seven suites with a graphical display. See the [UI review](docs/UI-REVIEW.md) to repeat the screenshot checks. The journey suite solves every original puzzle and replays the worksheet moves, independently of saved edits. The guide suite checks first lessons, carried powers, prompts and matching exits during every stored solution. The layout suite tests selection, rotation during a jump, hinge clearance and tabletop controls.

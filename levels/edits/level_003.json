@@ -1,0 +1,17 @@
+{
+  "boards": [
+    {
+      "balls": [],
+      "blocked": [
+        4,
+        11
+      ],
+      "goal": 2,
+      "start": 12
+    }
+  ],
+  "extra": 2,
+  "place": "home",
+  "size": 4,
+  "title": "Mind the plants"
+}

@@ -1,0 +1,913 @@
+# Each row specifies one or two courses and a title. First digit is the side.
+# @N keeps course N’s original generation seed when moved within a place.
+# 1–6 balls, T tower, H hoop, D dig, A tunnel (AA for both), M slide, I ice
+# V blue truck, G green truck, S scooter, U dog, B tamalero on a bike
+# F Dash, X Diagonal, R Bark + rock, L Bark at sheep, P pen, W roaming sheep, K plate + gate
+# Z is the hand-set power swap at the lift.
+# f and x ask the player to carry Dash or Diagonal to the next board
+
+[park]
+5H Up and over
+5HH Double hoop
+6HH1 Catch some air
+6AH Under the fence
+6AHH The rabbit run
+6AH1 Out the other end
+6MH Mud on the landing
+6MM2 The long slide
+6MH1 Muddy footprints
+6AMH Under the creek
+6AAHH1 The agility trials
+
+[redmond]
+6V1 Collection day
+6V2 Curbside catch
+6G1 Two at a time
+6GH Between the wheels
+6F1 Quick as a wink
+6F2 Down the boulevard
+7HH Quiet block
+7GF1 Market morning
+7VG2 Two-way street
+7VF3 Light rail stop
+
+[kirkland]
+6X1 Cut across
+6XAH Wake on the lake
+6U1 The dock dog
+6UH Heel on the dock
+7S1 Look both ways
+
+[bainbridge]
+7FX1 Skip a stone
+7UM2 Picnic puddles
+7AHH Boathouse shortcut
+7FX2 Change of pace
+7UT Sunset at the pier
+
+[seattle]
+7V2 Rush hour
+7G2 Sleepless street
+7S2 Scoot to school
+7VGH After the rain
+7VF2 One-way dash
+7SX2 Glass and steel
+7GHH High hoops
+7VS2 Westlake crossing
+6FX2 Trade at the market
+7GST City lights
+
+[alki]
+5D A sandy nose
+6DD Hidden treasure
+6DD1 Where it was buried
+7UD2 A helpful paw
+7R1 Speak, Turing!
+7RD1 Rock pool
+
+[orcas]
+8D2 Salt air
+8DDF Low tide sprint
+8MD2 Kelp and driftwood
+8DT The lookout tower
+
+[orchard]
+5P The first lamb
+5P A gentle nudge
+5P1 Windfall
+6PA1 Through the hedgerow
+6W A mind of her own
+6W1 Where did she go?
+6PP Twins in the grass
+6PL Call the lamb
+6PF1 Down the aisle
+6PP1 Supper bell
+5K Hold the gate
+6K Stay right there
+6K1 Orchard key
+6WD1 The cider press
+6PH1 Over the stile
+6WP A restless pair
+7PL2 Across the rows
+7PK The gatekeeper
+7PT Bushel and peck
+7KA2 Closing time
+
+[snow]
+6I1 First frost
+6I2 Hairline cracks
+6IH2 Snowshoe trail
+6IF2 Run for the lodge
+6MMH Slush puppy
+6IT Frosted rings
+6IR1 Avalanche debris
+7I3 The frozen pond
+7XH2 Between the pines
+7ITH Chairlift line
+7D2 Buried in powder
+7ID1 Nose to the snow
+7IHH Mogul run
+7IA2 Snow tunnel
+7UDH Winter playdate
+7IT1 The old fire tower
+8IF3 Cross country
+8IDD2 Deep drifts
+8IXT Alpine glow
+8IT2 Above the clouds
+
+[xochimilco]
+6M1 Floating gardens
+6MM2 A muddy bank
+6MA1 Beneath the bridge
+6ADD Garden island
+6MH2 Flower boats
+6MMH1 Fresh water
+7MF2@128 Between the reeds
+6AA2@127 Secret canals
+7MT The marigold arch
+7AAD2 Island hopping
+7M3 Plant nursery
+7XA2 Across the canal
+7UD2 A boat dog
+7MMHH The lily pond
+7AMH2 A bend in the river
+
+[coyoacan]
+7DDF1 Rows of dahlias
+8AA3 The shaded arcade
+8MDT The courtyard garden
+8X3 Return to the square
+8AAMT By the fountain
+
+6B1 Tamales for breakfast
+6B2 Around the plaza
+6BH An eager customer
+6BF2 The morning rush
+6BX2 Market square
+
+[san_angel]
+7DH2 A basket of roses
+7BT Clay on the wheel
+7BB2 A pair of bells
+7AD2 The hidden garden
+7BFT Saturday bazaar
+
+[museo]
+6T1 The central courtyard
+6AT A doorway in stone
+6R2 The carved path
+6XT Inlaid jade
+7AAT Twin galleries
+7HH2 Circle of light
+7RH1 Stone by stone
+7FT1 Beneath the umbrella
+7AT2 The long hall
+8XT3 Sun Stone
+
+[ajusco]
+6P1 Mountain pasture
+6W1 Off the trail
+6K1 Over the cattle grid
+6PL Call across the meadow
+6PH2 A field of hurdles
+6PP1 Neighbors
+6PD1 The buried stick
+6MHH Wildflower path
+7K2 Just beyond the gate
+7WP Two bells
+7PR1 A voice on the hill
+7PX1 The steep way up
+7HW1@177 High meadow
+7WL1 The picnic whistle
+7PT The ranger station
+7KP A job for two
+7WK@173 The wandering key
+8PP1 Back to the barn
+8KT On the lookout
+8PW2 Pine forest
+
+[marquesa]
+6M2 Into the mist
+6WD Beside the stream
+6K1 Morning gate
+6P2 The horse trail
+6WPH Hoofprints
+7MA2 Under the footbridge
+7KH1 Fenced in
+7UHH2 Leaps and bounds
+7DDT Buried rings
+7WP1 A woolly chase
+7MM3 A turn in the creek
+7K2 The quiet shepherd
+7PPH The last hurdle
+7AT2 Forest fort
+7FW1 Across the valley
+7PK1 Which side?
+8PL2 A distant call
+8PT1 Hilltop tower
+8K3 Orchard overlook
+8PPT Home to roost
+
+[home]
+4/4 The elevator button
+41/41 Lobby delivery
+42/41 Upstairs neighbor
+5H/5H Going down
+52/52 A toy on each floor
+5H1/5H1 Indoor practice
+5AH/5HH Sorting the laundry
+5F2/5H1@213 Hallway dash
+6XHH/6FHH@214 Elevator music
+52/5T@208 A coat of many colors
+5f1/52 Save it for later
+5x2/52 Across the lobby
+5T/5UHH@209 Jump the suitcase
+6T1/6F2@218 Catch the lift
+6A2/6AH1 Secret passage
+5T/51@210 The missing sock
+6AAHH/6UT Meet the neighbors
+6H2/6HH2@216 Rainy day games
+6TH/6HHH Two bright ideas
+6H3/6T2 Ready for the park
+
+[park]
+5H1/5A2 A new leash
+6DD/6D2@227 Buried by the river
+5AH/5HH@222 Tunnel vision
+6MHH/6MDH@229 The welcome party
+6AA1/6AH1 Under the benches
+6UDH/6AHH@233 Racing the pack
+6HH1/6H2@224 Training day
+7A2/7AAT@235 First place
+6UHH/6HHH@226 A splash of spring
+6AAH/6AHH2 Relay race
+6H2/6T1 A quick warmup
+5UH/5HH@223 Puppy class
+7f2/7HH2@238 Last burst of speed
+7HHH/7AAH A perfect round
+6MH2/6MD2@232 Where the grass ends
+7AAH/7TH Over and under
+7M2/7MAH1 Down by the bank
+7DDH/7UDD@239 Tail waggers
+6AH2/6TH@228 Purple ribbons
+7T/7AAT1 Best in show
+
+[redmond]
+7V2/7G2@251 Along the tracks
+6SH/6GH@243 Scoot on over
+5V1/5V2@241 The blue route
+7S2/7U2@252 Park and ride
+7GHH/7VT@259 After hours
+5G1/5V2@242 Shift change
+7f3/7T1@258 Freight elevator
+6SV1/6V2 Watch for wheels
+6T/6FT By the clock tower
+6VG2/6VF2 Main street parade
+6X1/6X2@247 Crosswalk chalk
+6SH/6HH@246 On the block
+7GX2/7VX2@257 Around the corner
+7VS2/7GS2@255 Green light
+7USH/7GT@253 The commuter trail
+6U2/6G2@245 Close to the curb
+7VHT/7SHH@256 Traffic school
+7T1/7X3@254 The library steps
+6F2/6V2@244 Morning commute
+7VGT/7S3 Fireworks over town
+
+[kirkland]
+5U2/6U2 The little marina
+6UHD/7SUD@276 Stone skipping
+6A2/5X2@262 Under the dock
+7D2/6DD A smooth pebble
+6U2/7V2@272 Food truck Friday
+6UDH/7HHH@263 Lakeside lessons
+6S2/7S2@265 Passing lane
+7f2/6D3@269 Sail away
+8VT/7FHH@279 Over the moorings
+7H3/7FT@278 Concert in the park
+8M3/6MMH2@275 Slipway
+6X2/5F2@271 Boardwalk zigzag
+7AH/7SHT@266 A bridge of boats
+7M3/6U2@267 Wet paws
+7AH2/8AAT@274 Off the deep end
+7V2/8SF2@277 The lakeshore road
+7HDD/6AT@273 Down by the slipway
+7UH2/8HHH2@270 The waterfront games
+8T2/6XH3@280 Lights on the lake
+6T1/7UT@268 Pup on the promenade
+
+[seattle]
+7ST/7GT@295 Skyline slalom
+8V3/6TF@297 The delivery tower
+7VS2/6S2@282 Westlake stop
+7VH/8GHH@283 Market shortcut
+6U2/7UV2@284 Follow the food truck
+8SVH/6SHH A turn on the viaduct
+6F2/8UF2@294 Rushing for the ferry
+8UHH/7VHT@289 Sweeping the streets
+7T/7XT@285 Observation deck
+7f2/8T2@288 Up on the roof
+7VF2/6VX2@287 Loading zone
+7GHH/8VSH@296 Parallel streets
+6V2/7G2@281 First bus
+6U2/7T@291 A view of the wheel
+7SF2/8S3@292 Tourist traffic
+8XHH/7FT@293 Into the station
+7X3/8FX2@298 Neon arrows
+8STH/7UHH@299 Belltown dogs
+8VT/7XT1@290 Above Seattle
+8ST/8VGT Switchback city
+
+[alki]
+7RD1/6T1@312 A stone foundation
+5UD1/7U2 Beach buddies
+7DD/6UDD The tide line
+8M2/6D3@305 Footprints in the sand
+8MDH/6DDH@309 A gull takes flight
+6DD/5D2@301 Treasure map
+7A2/8AA2 Driftwood arches
+8RD/8DDD@313 A very deep hole
+7F3/8X3@304 Race the waves
+8DDD/7R3 The rocky point
+6HHD/7ADH@306 Pebble beach
+6H2/7HH@311 Kite festival
+7DDH/7TH@308 Sandcastle stairs
+7U3/8UH2@315 The dog days
+7XD2/8R2@318 Red starfish
+6UDD/8HT Catch a wave
+8DDD/7DAH@319 Where the dunes meet
+8Df2/7T2@317 The water taxi
+8T2/8DDT@320 A castle for Turing
+8XA2/7D2@314 Sail by the lighthouse
+
+[bainbridge]
+7HHH/6AT@329 Forest friends
+6A2/7F3 Through the ferry terminal
+6H2/5U2@321 Boarding the boat
+8DH/7MDH@326 The quick crossing
+7U2/8AH2@324 A pup on the pier
+8M3/7MM2@334 Low tide trail
+6AHH/7UDH@323 The shell collector
+7T/6H3@325 Along the boardwalk
+8T/7AT1@330 The lighthouse lamp
+7HH2/8AA2@328 Under the wharf
+7DDH/8RD@336 A walk through Winslow
+6A3/7AA2 The forest path
+6X3/7UH2@335 Eagle Harbor
+7AAD/6HHH@333 Steps in the sand
+7AT1/8AAH2@338 The covered pier
+5U2/6D3@331 A little beach
+7UD/6TH@339 Tide pool treasures
+6RD1/7D3@327 A pocket of stones
+8T/8H4@340 A ferry at dusk
+8Df2/7T2@337 A gift from the shore
+
+[orcas]
+7MH2/6M3@342 The waterfall walk
+6DD/7UDH@343 A pebble in my paw
+6X2/7U3@351 A ferry friend
+6D2/7UD2@341 A cove of our own
+8AH2/7AA2 Under the firs
+8RD/7ADD@349 Flying over logs
+6D3/7DD2 Tiny treasures
+7DHH1/6T@357 A driftwood shelter
+7R2/8T2@348 The stone lookout
+7AH2/8A3@355 The boat shed
+7MH/6MDH@346 A lake in the hills
+7MH2/6M3@354 Over the falls
+8UHD/7DDH The winding road
+7U3/8F3@344 Up the long trail
+8R3/7UH2@358 Beyond the boulders
+8AHH/7TH Racing the tide
+7D3/8R3@352 Sea stack
+8AT1/7D3@350 A tower by the bay
+8H4/8T3@360 Mount Constitution
+7x3/8T2@359 A view of the islands
+
+[orchard]
+7PL/8WP@373 Apples to apples
+6W1/5P2 Counting sheep
+6P/7W The garden latch
+7K1/6K@367 Leave it open
+6KH/7PD@366 Looking for shade
+5P1/6P1@361 Pasture to paddock
+7PH1/6W@364 The little lamb
+6PL1/7P2 Call across the grass
+7K/7PW@376 Friends at the fence
+8KT/7PT1@380 Orchard sunset
+8P/6T2@377 Ladder to the loft
+6P1/5W1@371 Cider break
+7MP/6MW@372 Splash in the furrow
+6PP/7P1@365 Twin blossoms
+6RH1/7PR1 Blocked path
+7W1/6KP@374 Close the latch
+7PF/8P3@378 Between the rows
+7PT/6WH@379 Rounding the flock
+7PP/6PH@369 A fleecy surprise
+7PT/7K2@370 On the barn roof
+
+[snow]
+7T1/6IT@388 Summit cabin
+6I2/5I2@381 The first flurries
+7IH/6IDD Sleet on the road
+6IU1/7U3@385 Husky tracks
+6ID1/7ID1@382 Snow day
+7IMH/8IHH Frozen tracks
+8D3/7IHH Powder jumps
+8UH2/7IU2@397 Sled team
+7IA2/8A3@384 Under the ice
+8ITH/6XHH@399 A light in the lodge
+6I2/7MM2 Spring thaw
+7IDD/8IT@389 Icebound summit
+7IAHD/8AHH Snowboard cross
+8IA2/8AAT Beneath the ridge
+7D2/6DHH A lost mitten
+8IH2/8IT1@400 Winter games
+7IUH/8RD@396 Winter orchard
+8I3/7IR2 Under the overhang
+7IT/6H3@392 The bunny hill
+8IX3/7IT1@390 On the glacier
+
+[xochimilco]
+6MA1/7M2 The flower landing
+7MHH/6ADH@403 A paper garland
+6MM2/5M2@402 A little canal
+7U2/8UD2 Dog on deck
+8AA2/7A2 A secret ferry
+7MMH/6DH The sunken path
+7AAHH/8MH@409 On the garden banks
+6H3/7T1@407 Around the fountain
+7D2/6DH2@412 Flower bulbs
+8F3/7MX2@408 Downstream
+8MDH/7UDD@413 The green bridge
+6A3/7AA2@411 Through the reeds
+8ATH/7MMH@416 The cobbled dock
+7MM3/8MM2 Where the channels meet
+7A3/8AT1 A painted roof
+7x2/8A3@417 Across still water
+8MDH/6AAH@419 The old boathouse
+8U3/7UH2 A singing crew
+7AT1/8MTH@410 Festival flowers
+8MA3/7AAT The lantern boats
+
+[coyoacan]
+7U2/6AH2@432 The little alley
+7BH/6UHH@423 A wall of blue
+6H2/7BH2@422 The coyote fountain
+7U3/8B2 Following the scent
+8AH2/7BT Under the trees
+8UT/7BHH@436 Two coyotes
+8B3/6BB2@437 A pair of carts
+6T2/8X3@434 Patchwork colors
+7R2/6A3@427 Cobblestone trail
+8BXH/7HT@429 The bandstand
+6B2/5U2@421 A new neighborhood
+6H3/7B3@431 Saturday treats
+7AH/6BHD@426 The sweet delivery
+7x3/8BT@439 The bright blue gate
+7A3/8BF2 The garden shortcut
+8AH3/8T@440 Market of colors
+8BDH/7RD@433 Tile and stone
+7F3/8X4 The long avenue
+8B3/7T@430 A walk in the plaza
+7BX2/8DH2@428 A garden ride
+
+[san_angel]
+7BT/8AHH@453 Behind the old wall
+7UB1/6U3@445 A wag and a bell
+6BD1/7B2@442 In the courtyard
+8BF2/7BX2@447 A speedy delivery
+7BD/6BHH@443 The covered market
+5B1/6B2@441 The tamalero returns
+7BD2/8DH@455 Dig in the garden
+7BH2/8UT@458 Market dogs
+7BAH/7TH@446 Side by side
+8BT/7BX3 A climb to the plaza
+6UBH/8UHH@449 Through the rose garden
+7f2/6B2 Breakfast on the run
+6BT/7B2@444 At the pottery stall
+6U2/7B3@451 Garden visitors
+7BDH/6BBH@456 Crossing the square
+6B2/7BT@454 Fresh masa
+8B3/7BB2 Bells at noon
+8BHT/7UDH@459 A treat to share
+8T2/8BT1@460 The artisan fair
+7TH/6BT@448 A spool of ribbon
+
+[museo]
+7T/6AT@463 The stone pedestal
+5T/6T1@461 The museum steps
+7HH/6AAH@466 The side entrance
+6H2/7HH2 Rings of light
+7X3/8AT The winged serpent
+8AA2/7RA2@474 Faces in the rock
+8AH/6RT@469 The stone mask
+7x3/8T2@477 A line of sight
+7AH2/8AAT@468 Across the courtyard
+7XHH/6TH@473 The painted passage
+6H3/5T A smaller gallery
+7X2/8FX3 Obsidian mirrors
+8AAHH/7AT@476 Past the monolith
+6A2/7A2@462 A hall of echoes
+7TH1/8AT1 A circle of columns
+8T/7FT1@467 Rainbow of beads
+8FT/8AAT@479 A beam of sunlight
+8HH3/7T1 The woven mat
+8AAT2/7RT1@480 The great canopy
+7AT1/8XT@470 The grand staircase
+
+[ajusco]
+8PT/7W@490 Bell tower
+6K1/7P2 A lock of fleece
+7P/6W Slow going
+6MM2/7MW@491 The mountain spring
+7WL/6PD@489 Over the cattle fence
+8K/7KP@494 The locked trail
+6P1/5W1@481 A trail of wool
+8P3/7T1 A cabin in the pines
+7W/8D3@484 Dig at the summit
+7KT/6PW@499 The shepherd’s hut
+6WL1/7P2@485 An echo in the hills
+7D3/6PD Under the roots
+7PH/8K A wandering cloud
+7PP1/7W@495 A break in the trees
+7MP/6KH@486 A pair at the gate
+7K/8W2@497 Wool on the wire
+8WD/6PP@496 A green hillside
+8PR/7R3 The rock garden
+8KT1/7PP1@500 All tucked in
+7PX/8W2@487 The high road
+
+[marquesa]
+8DH2/7AH2@504 A trail of tunnels
+7WP/8PLH@513 The water wheel
+6MH2/7M3@501 Whirlpools
+8P/7W2@514 A hill of clover
+7K/8D3@507 Beyond the fence
+8AHH/7UDD@509 The trail race
+6K/7PHH@506 Leaping lambs
+7W/6K1@502 Beside the corral
+8AAT/7MM3@510 Valley of echoes
+7W/6PL1@505 The shepherd calls
+7RD/8KH@516 The old farm gate
+7W2/6PD Dig by the barn
+6K1/7K2@511 A gate on each side
+8D3/6W1@517 A nose for trouble
+7MH/8WD@503 The wide valley
+7H3/8AAH2@518 The valley trials
+8PT/7WP@519 High country
+7PR1/6PP1@515 Under the old oak
+8T3/8K3@520 A promise to return
+7R2/6W@508 The hidden spring
+
+[home]
+6AAHT/6UHH@532 A pair of puzzles
+5H3/4T A rainy reunion
+6UH2/5U2@526 The little visitor
+6X3/5F2 A letter in the lobby
+6HT/6XHH Through the laundry
+43/54@521 Toys everywhere
+8f3/6HHH2@537 A dog on a mission
+6T/6FT@529 The blanket fort
+6T1/7H4@527 The prize shelf
+7f3/5T2@528 Pocket the key
+6UHH/6AT@523 A friend upstairs
+5F3/7X3@531 Hallway shuffle
+5T2/8A3@536 Moving day
+7T2/5HH3@530 A party upstairs
+6THH/7AAT@534 Sorting the attic
+6T3/86@540 All the tennis balls
+7HHH/6AH3@533 Agility indoors
+6Z/8X3 Switch elevators
+7HHH/6FHT The packed suitcase
+7XH2/7FT1@535 The big stretch
+
+[park]
+7MMH2/6MH3@546 The obstacle run
+7HHHD/6AAHH A tangled leash
+6UHH/7H3@541 Back on the course
+8F3/6AU2@548 A shortcut for two
+8FHHD/7XTH@555 Victory lap
+6DHH1/7DH2@551 Mud on my paws
+7T2/8HT In the winner’s circle
+8MHHD/7UHH@545 Six blue ribbons
+7x3/8HHH2 Diagonal relay
+8AAT/7UHH2 The spectator dogs
+7D3/8UD2@543 The buried ball
+7MDH/8MMHH Follow the champion
+8M3/7MMD2 A splash of mud
+8AAH2/7AAHHH@557 The tunnel maze
+7F3/6XT2@554 A running start
+7DDHH/8AATH@558 A friendly race
+6A3/7AAT1@544 Shady hideouts
+7RD2/8DDH2@556 The rocky trail
+8HH3/8MTH Over the creek
+8T3/7AAHHH2 Marymoor champion
+
+[redmond]
+7GTH/6SVHH@572 The covered walk
+8VT1/7T2@564 The rooftop gardens
+6G3/7V3@561 Monday morning
+7VGHH/6VT@565 Where the sidewalk ends
+7SX2/6VF2@563 Wheels at work
+7x3/8GT@569 A view from the lift
+7GX2/6G3@568 The green machines
+8VSHH/7GHT@578 Tech campus
+6F3/8XF3@566 To the station
+7UT1/6U3@574 Neighborhood watch
+8SG2/7VG2@573 A busy intersection
+7SGH/8XHH@562 The sweeping crew
+6V3/7G3@571 On the hour
+8V3/7VX2@576 At the stop sign
+8VST/7FX3@580 The last train
+7SXHH/8FTH@575 A flash of silver
+7GT/8G3@579 Evening collection
+8S3/7VS2@567 Zigzag commute
+8VT1/7ST1@570 Downtown dash
+6S3/8SU2@577 The crossing guard
+
+[kirkland]
+6SHH/7UDDD@585 The splash pad
+7T2/6H3@587 The floating stage
+7AH2/6AU2 The pup parade
+7U3/8SU2@586 No leash left behind
+8A3/7AAH2@588 Bridges and buoys
+7VHHD/8XT@592 Sailboat races
+8U3/8T@600 Lanterns on the lake
+6D3/7RD2@581 Bits of sea glass
+8T2/7VT@594 Dockside delivery
+7UHD/8AAHT@598 Waterfront traffic
+8X3/7XT@584 Down the pier
+6AH3/7AA3@591 Wooden walkways
+7ADHH/8AAHH@582 Skating the shoreline
+7UD2/8HD@590 The sand sculpture
+7XH2/8ST@597 The lakeside climb
+8AAH2/6H3 Through the arches
+7XHD/7SHT@595 A curious seal
+8AT2/7AAT1@599 Flags on the dock
+7RD2/6R3@593 The stone shore
+8Df3/7T2@589 Skim the water
+
+[seattle]
+8SGHH/7VT@618 Streetcar stop
+7x3/8T3@608 Skyline shortcut
+8S3/7GS2 Through the traffic
+6VGH/7SVHH@602 The uphill block
+7V3/8VF2@604 The paper route
+8ST/8V3@610 Clouds below
+8UTH/7SVHH@609 A steel staircase
+8VGT/7G3@619 The evening shift
+7F3/8XA3@606 A station transfer
+8SHHH/6GT@605 Underground tour
+6UH2/7UV2 Parklet pups
+8VS2/7SF2@607 Race for the bus
+7AAT/6T Arcade of shops
+7VG2/6GV2@601 City sweepers
+6U3/8UT@617 A roof for dogs
+7VF2/8XF3 A late delivery
+7FHT/8XHH@612 Across the avenue
+8T3/7FT2@614 The lookout deck
+8ST/8T4@620 Moon over Seattle
+8VSHH/7GTH@615 Head for the hill
+
+[alki]
+7M3/6DHH@623 The receding tide
+6DD/7U3@621 A driftwood den
+7DDHD/8UHD@622 Rock and sand
+8AA3/7AD2 The sea caves
+7RDD/8XDD The beachcombers
+6M3/7MMH2@631 Breakers
+8DDDD/76@640 One last throw
+8DDDH/7DDT@638 A little sea spray
+8T3/8DDT1@630 A castle by the sea
+7DDD/8DH3@627 The secret stash
+7DD2/8D4@634 A bucket of treasures
+7AADH/8DDD The hollow log
+8UD2/7UF2 Chasing gulls
+8FH2/6X3@626 Running with the wind
+8RD2/7DHH2@636 From rock to rock
+7UDDD/8FHD@635 Sun on the water
+8f4/7HH3@629 A running leap
+7RD2/6RT@628 Tide pool tower
+8DDH/8T3 A fortified beach
+7T/6AT2@637 The lighthouse steps
+
+[bainbridge]
+7THH/6UHD@645 Where the clams hide
+7MDHH/8AAHD First off the boat
+6D3/7RD2@641 The beach trail
+8AH3/7AA3 The forest canopy
+7DDH/8RDD@652 Low tide finds
+8T/7H3 The pier race
+7M3/8AH3@657 A path of ferns
+7RD2/8UD2 Friends on the rocks
+7FHH/8DT Along the waterfront
+7R3/6X3@653 A stone’s throw
+6U3/7UH2 Dogs on the deck
+7MM3/8M3@647 Into the wetlands
+7AUHH/8HDH@655 The hillside garden
+8UH2/7A3 Under the cedars
+7X4/6T@643 Cross the marina
+8MHD/7ADT@658 Driftwood maze
+8F4/7XF3@656 Sailing by
+8AAH2/8T4@660 Farewell to Winslow
+8T/8AAT1@650 Harbor heights
+8T3/7XT2@659 Up the gangway
+
+[orcas]
+7UDH/8AT@672 A rock in the sand
+6H3/7MM3@661 A forest ramble
+8X4/7A3@676 The last switchback
+7MM3/8UH2@667 Between the falls
+8f3/7T3 Wind in the pines
+7RDH/8UT@662 Into the cove
+7AH3/8DD2@666 The hidden bay
+8T4/8H4@680 A jump for joy
+8T3/8AAT@670 The tallest lookout
+7RT1/6D3@664 A trail of stones
+8DDHD/7MHH@669 At the water’s edge
+6H3/7U3@671 On the island trail
+8A3/7UH2@663 A little otter
+7x3/8AA3@678 Between two islands
+7F4/8UH2@674 Across the inlet
+7AHDD/8RHD@675 Beach games
+8UT/7T2 A friend at the top
+8R3/7T2@668 The summit road
+8AT2/7T3@673 A castle in the woods
+8R3/8AT@679 Under the bluff
+
+[orchard]
+8P/7WP@684 On the hillside
+7MPD/6KH The breakfast gate
+6W2/7P3@681 The woolly patrol
+6WP/7PLH@685 Call the stragglers
+7PD2/6W2@687 Under the apple tree
+7PPK/8WD@692 Slanted sunlight
+7K2/8KT@686 A tower of crates
+8PHH/6WDD@689 The stone fence
+7MP/8D3@683 A patch of earth
+8K/7PT@699 The high fence
+6W2/7MH3 Back from the brook
+7PK/6W2@696 A restless guard
+8K/7KP A barnyard riddle
+7WP1/6P2 Keep them together
+8PT1/7K2@690 The tallest tree
+8KT/7PHH@695 A bushel of toys
+7PP1/8P3@688 Apple blossoms
+8PHD/7WT Spring lambs
+7T3/8RT@697 The cider mill
+8PT1/8KT1 Last of the harvest
+
+[snow]
+8I4/8IT@720 A clear winter night
+8IDDD/7IHHH@705 Frosty footprints
+8A3/7IAA2@713 Frozen caverns
+7IU2/6ID2 Pack tracks
+8IMHH/7IDH@715 Past the ice palace
+8IF3/7IX2@703 The downhill racers
+8D3/6IHH2 Where the powder lies
+7I3/8IA3 Hidden crevasse
+8IXHH/7ITD@718 The shelter
+8IT1/8IHH Poles and gates
+6I3/7ID2@701 The snow line
+6IM2/7M3@711 Melting stream
+7IUDH/8IMH@702 A snowy companion
+7D3/8IDD2 Where is the trail?
+8IF3/8X4@717 Snowfield sprint
+7ID2/8T@719 A summit to remember
+7IRD/8ITH@712 A warm welcome
+7IHH2/6IA2@716 Ice circus
+7R3/8IR2@706 Icebound
+7x3/8IT1@709 Another chairlift
+
+[xochimilco]
+7f3/8AAH2@728 A push from the dock
+7MAHH/6MDD Little islands
+6M3/7D3@721 The garden trail
+6A3/7MH3@731 Along the waterline
+8MD2/7U3@723 The sleepy gardener
+8XDHH/7MHH@729 Flowered arches
+7UD2/8U3 Hide and seek
+7DDH/8AATH@725 The hidden landing
+8T2/6MAH2@726 A crown of flowers
+7FH2/8AH3@724 The flower race
+8MM3/8T@730 The floating parade
+7MHHD/8UDD Spring planting
+7R3/6AH3 The garden wall
+8XA3/7FX3 By boat and by foot
+8MT2/8AA3@739 Under the lanterns
+8AAHH/7MDHH@735 A splash of color
+8AT2/7T2 Across the lily pads
+7MMHH/8ATH A pair of passengers
+7MMH2/8D4@736 The muddy harvest
+8AAT/8M4 Farewell to the canals
+
+[coyoacan]
+6U3/7B3 The first customer
+7FHD/8BXHH@752 Bells in the distance
+7H3/6UH2@744 A fox in the plaza
+8U3/8B3@750 Across the plaza
+8BBDH/7TH A garden for two
+6H3/7A3@751 Garden games
+7UHHH/8BHT@742 The blue courtyard
+8AAH2/7TH@754 Circles in the square
+7R3/6AT@746 The carved door
+8F4/7BX2@743 Morning rounds
+8AHHD/7BBHH@758 Friends in the park
+7B3/8BU2@747 The early crowd
+7UDHH/8AAH@749 A painter’s palette
+8AA3/7X4@748 Maze of streets
+7UD2/8D4@753 A bone to bury
+7f3/8T3@759 Market to museum
+8BTD/7UDD@755 The busy cycle
+8BT1/8T4@760 Music in the square
+7R3/6T@756 A mosaic of stone
+8XT/7AT2@757 Another shade of blue
+
+[san_angel]
+7XBHH/6BT@762 Fresh from the pot
+7BB2/8B3@774 Passing bicycles
+8BUHH/7HT@775 A ride through town
+7BHHD/6ADH@765 Two baskets
+8BF2/7BU2@777 Follow that bike
+8BBDH/7UHH@769 Plaza delivery
+7FT/8BF2@766 The shop shutters
+8BT/7BT@770 The twin bell towers
+8UB2/7U3@763 A pup with a plan
+6B3/7BT@761 Sunday rounds
+8B3/7BA2@767 A lane of flowers
+7AAHT/6BDH Beside the baker
+7BT1/8FX3@779 The pottery wheel
+6H3/7AAT1@771 Paper lanterns
+7T3/8B3@776 A street of artists
+7AH3/8BD2@764 Courtyard meeting
+8BFHH/7BBHT@778 The market arches
+7f3/8BT1@768 The last delivery
+8BD2/7DH3@773 The garden party
+8B3/8T4 One more tamal
+
+[museo]
+7R3/6T@783 Stacked stone
+8HHH/7ATH@789 The inner courtyard
+8H4/7FT2@786 Beneath the roof
+6AT/7T2@781 The first hall
+7A3/8R3@787 A passage in stone
+7T/8AAHT@792 The obsidian edge
+8T/7XT2@788 The red jade mask
+8T3/8RT1@790 The great column
+8T4/8T3@800 The final gallery
+7HT/8RTH@782 Lines in the floor
+7x3/8T3@785 The sunlit gallery
+8FX3/7AA3@793 Through two doorways
+6H3/7A3@791 A trail of circles
+8AH3/7AAT@784 Feathered wings
+7RHH/8XTH A painted arch
+7T/6TH2@794 In the round
+8X4/7T@796 A perfect angle
+7AAHHH/8THH The soaring eagle
+8AAT/7XT2 Sun and moon
+8RT/7F4@797 The old foundation
+
+[ajusco]
+8KT/7W@819 A ringing bell
+8K/7P3@807 A break in the fence
+7PHH/6MPD@805 The lookout lamb
+6W2/7K2@801 A woolly welcome
+8D4/7MP1@804 Mud underfoot
+7WPH/8KH@812 The creek bed
+7WP/8W2@808 Afternoon ramble
+7PH2/6PL2@803 Practice in the paddock
+8KT/7WDH The mountain lodge
+8P/7PX2@817 Slalom through the trees
+7PPH/8WL@802 A pocket of grass
+6P/7W2@811 Down from the peak
+8MPD/7PRD@815 Jumping fences
+7PL2/6PP All ears
+8K3/7K2@813 One gate after another
+7WP/8D4 The lost toys
+7PLD/8WT@818 The return climb
+8PT/8K3@820 Dusk on the mountain
+7PT/8PR1@806 Towering pines
+8PT1/8W@810 The shepherd’s summit
+
+[marquesa]
+7PPD/8PRH@832 Through the clearing
+6M3/7WA@821 A winding trail
+7AH3/6U3 Old friends
+8W2/7PP@826 The wandering flock
+7MPD/8WAH@822 Across the grass
+8AT2/8T3@830 A crown of pines
+7DH3/8MD2 By the lake
+7WDH/8KT@825 The wooden lookout
+8R3/7K2@824 A stone gateway
+8x4/7T3@838 A parting gift
+8K3/7WP1@828 Everyone inside
+7PHH/8AAHH@829 Hurdles in the woods
+8MM3/7AU2 A race through the trees
+7PP1/8KT The last gate
+8WHH/7KP Agility encore
+7PL2/8K3@837 A shepherd’s farewell
+8PTH/8WDH@839 The bells of La Marquesa
+6K2/7P3@831 The long goodbye
+8DDH2/8T3@836 The treasure hunt
+8AAHHH2/8T4 The way back home

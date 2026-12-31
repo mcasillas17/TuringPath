@@ -1,0 +1,20 @@
+{
+  "boards": [
+    {
+      "balls": [],
+      "blocked": [
+        0,
+        8,
+        5,
+        6,
+        7
+      ],
+      "goal": 3,
+      "start": 11
+    }
+  ],
+  "extra": 3,
+  "place": "home",
+  "size": 4,
+  "title": "One more throw"
+}
