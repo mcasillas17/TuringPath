@@ -2,12 +2,14 @@
 
 ## Turing’s walk journal
 
-The board stays in place during play and after a failed attempt. The illustration sits above the objectives on a phone. Wider displays put the board and the explanation on opposite sides of the fold. The game uses Jersey 10 for large labels and Godot’s built-in sans face for small text, with font rasterization adjusted for display scale.
+The board stays in place during play and after a failed attempt. The location illustration fills the screen behind the phone’s camera inset. The controls stay in the safe area. Wider displays put the board and the controls on opposite sides of the fold. The game uses Jersey 10 for large labels and Godot’s built-in sans face for small text, with font rasterization adjusted for display scale.
 
 | Screen | What to check |
 | --- | --- |
 | Title | The upper plank settles in 200 ms. The ribbon follows by 280 ms. Turing’s tennis ball bounces next to his paws. Tap Start walking immediately to skip ahead. |
-| First walk | Tap an empty square. Turing perks up and three cream marks appear at his ear. The tap costs no moves. Select him to see every legal landing, including corners on occupied squares. The L diagram demonstrates the turn. |
+| First walk | Tap an empty square. Turing perks up and three cream marks appear at his ear. The tap costs no moves. Select him to see every legal landing, including corners on occupied squares. The title sign shows a short cue. Tap the sign to see the L diagram. |
+| Walk 4 | Check that the apartment extends to the top edge. The door objective appears once. The back arrow and speaker sit above the board, with a large Restart below. |
+| Walk 69 | Collect Diagonal, then Dash. Switch freely between them and check the highlights. Spend one. The move counter and that power each decrease by one. Restart clears the inventory. |
 | Walk 22 | The three rings share an ordered row. A separate Fetch counter allows the ball first. The board keeps its position as tasks change. |
 | Retry | A failed attempt keeps the final position visible and explains the outstanding tasks. Guide opens on the same board. On board two, the retry warns that both boards will restart. |
 | First visit | A taped snapshot and caption appear with the next action. The journal remembers the first visit’s bandana. Older records without this information remain unstamped. |
@@ -36,9 +38,11 @@ The second review found three things that interrupted the walk. A yellow border 
 
 ## Checks and limits
 
+- The [campaign input test](../tests/campaign_input.gd) replayed all 840 walks through the board and power buttons in 31,050 simulated taps. Across 15,058 turns, 237 walks used powers. Each of the 104 Dashes, 109 Diagonals and 81 Barks spent one turn and one charge. The test also replayed 11 saved editor puzzles separately.
+- On an Android 15 Pixel 7 emulator, updating playtest build 2 to build 3 preserved a completed walk. On Walk 69, switching between Dash and Diagonal left seven moves. Using Dash left six moves and one Diagonal.
 - The Godot screenshot suite covers 15 screens in 40 states across seven layouts. It captured 280 frames and inspected 1,495 controls, including full-screen skip actions. It checks placement, center taps, artwork overlap and the size of menu hit rectangles. One custom stress fixture carries a power from a 4×4 board to an 8×8 board with three goals. It is separate from the campaign.
-- The player suite exercises 522 clicks, including ball-first collection, exhausting a move budget, retry after viewing help, returning to the route after restarting during a detour, and wearing a reward. Journal tests cover 973 input and layout checks.
-- The guide suite walks 15,061 campaign moves and nine daily solutions. It checks the current exit and any held power on page one, plus both play and retry entry points for 28 teaching walks. The routine blue-square prompt appeared five times across the stored campaign solutions, all in walks 1 and 2. These counts describe automated routes.
+- The player suite exercises 532 clicks, including ball-first collection, exhausting a move budget, retry after viewing help, returning to the route after restarting during a detour, and wearing a reward. Journal tests cover 973 input and layout checks.
+- The guide suite walks 15,058 campaign moves and nine daily solutions. It checks the current exit and any held power on page one, plus both play and retry entry points for 28 teaching walks. The introductory L-shaped movement cue appeared five times across the stored campaign solutions, all in walks 1 and 2. These counts describe automated routes.
 - The narrowest standard capture was 320 × 568. Other captures cover portrait and landscape phones, portrait and landscape tablets, a book fold and a tabletop fold. Keyboard appearance, safe areas and hinge geometry were simulated.
 - Thirteen selected foreground and background pairs measured at least 5.73:1. The benchmark for ordinary text was 4.5:1 from [WCAG contrast guidance](https://www.w3.org/WAI/WCAG22/Understanding/contrast-minimum.html). These measurements use palette colors. They exclude artwork, individual rasterized edge pixels and native system widgets.
 - The design references were [Apple’s guidance for games](https://developer.apple.com/design/human-interface-guidelines/designing-for-games), [Android accessibility guidance](https://developer.android.com/guide/topics/ui/accessibility/apps) and [Android foldable layouts](https://developer.android.com/develop/ui/compose/layouts/adaptive/foldables/learn-about-foldables). Apple recommends 44 pt touch targets and Android recommends 48 dp. The menu suite checks 48 preview pixels in the seven test layouts. Preview pixels alone cannot establish physical target sizes on a device.

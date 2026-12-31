@@ -17,7 +17,7 @@ List only the targets you need. If the standard templates are already installed,
 To keep progress between builds, use the dedicated **Turing Path Playtest** app. Build it on the same Mac and increase the build number for each update.
 
 ```sh
-python3 tools/package.py android --android-playtest 2 \
+python3 tools/package.py android --android-playtest 3 \
   --templates "$HOME/Downloads/Godot_v4.7.2-stable_export_templates.tpz" \
   --output exports/phone
 ```

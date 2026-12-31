@@ -154,7 +154,7 @@ func tile(label: String, side: int) -> int:
 func replay(level: Dictionary, index: int, answer: Dictionary, example: String) -> String:
 	var run := Rules.new(level,answer.limit)
 	var powers := []
-	var swapped := false
+	var combined := false
 	for board: Dictionary in level.boards:
 		for item: String in board.get("items",{}).values():
 			if item in Items.POWERS:
@@ -172,20 +172,20 @@ func replay(level: Dictionary, index: int, answer: Dictionary, example: String) 
 		if index>=29 and run.targets().size()<2:
 			return "Forced opening move"
 		if f>0:
-			carried[index] = not run.power().is_empty()
+			carried[index] = not run.powers().is_empty()
 		for token: String in steps.slice(1):
 			var input := token.get_slice("→",0)
 			var powered := "(" in input
-			var held := run.power()
+			var held := input.get_slice("(",0).to_lower() if powered else ""
 			if powered:
-				if held.capitalize()!=input.get_slice("(",0):
+				if held not in run.powers() or held.capitalize()!=input.get_slice("(",0):
 					return "Missing power "+token
 				powers.erase(held)
 				input = input.get_slice("(",1).trim_suffix(")")
 			var cell := tile(input,side)
-			if not powered and not held.is_empty() and run.items.get(cell,"") in Items.POWERS:
-				swapped = true
-			if run.state.x!=f or cell not in run.targets(powered) or not run.move_to(cell,powered):
+			if run.powers().size()>1:
+				combined = true
+			if run.state.x!=f or cell not in run.targets(held) or not run.move_to(cell,held):
 				return "Illegal move "+token
 			var landed: int = board.goal if run.state.x!=f else run.state.y
 			if landed==gate:
@@ -194,8 +194,8 @@ func replay(level: Dictionary, index: int, answer: Dictionary, example: String) 
 				return "Unexpected landing "+token
 		if gate!=null:
 			return "Bypassed shepherd gate"
-	if index+1 in [69,538] and not swapped:
-		return "Missing power swap"
+	if index+1 in [69,538] and not combined:
+		return "Missing simultaneous pickups"
 	if powers:
 		return "Unused powers "+str(powers)
 	if not run.won() or run.turns!=answer.minimum or run.lost() or not run.targets().is_empty():

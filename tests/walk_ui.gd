@@ -45,32 +45,72 @@ func inspect() -> void:
 			if other.id!=hit.id:
 				check(not r.intersects(other.surface),"Separate actions "+hit.id+" / "+other.id)
 
+func check_inset(view: SubViewport) -> void:
+	# Walk 4 on a phone with a tall camera inset. Only the artwork should
+	# reach the top of the screen. Keep the actions in the safe area.
+	view.size=Vector2i(864,1873)
+	shell.size=view.size
+	var safe := Rect2(0,146,864,1727)
+	shell.apply_layout(safe,[])
+	app.start_level(3)
+	app.age=1
+	await inspect()
+	await RenderingServer.frame_post_draw
+	var image := view.get_texture().get_image()
+	var colors := {}
+	for x in range(8,view.size.x,16):
+		colors[image.get_pixel(x,10)]=true
+	check(colors.size()>1,"Scenery fills the top inset")
+	var transform := app.get_global_transform()
+	for hit: Dictionary in app.hits:
+		check(safe.encloses(transform*hit.surface),"Action inside safe area "+hit.id)
+	var field := app.board.get_rect()
+	check(safe.encloses(transform*field),"Board inside safe area")
+	check(app.captions.count(app.finish_text())==1,"Show the door objective once")
+	check("Restart" in app.captions and "Guide" not in app.captions and "Sound" not in app.captions,"Simple play controls")
+	check(app.walk_powers().is_empty(),"No unavailable powers on the first walks")
+	for hit: Dictionary in app.hits:
+		check(hit.id!="map","No map icon on the walk")
+		if hit.id=="again":
+			check(hit.surface.position.y>field.end.y and hit.surface.size.y>=64,"Large restart under board")
+		else:
+			check(hit.surface.end.y<field.position.y,"Keep other actions up top")
+	app.board.tap(app.board.run.state.y)
+	await inspect()
+	check(app.captions.count(app.finish_text())==1,"No duplicate objective on selection")
+	check(app.board.get_rect()==field,"Selection keeps the board in place")
+
 func check_walk() -> void:
 	app.book=app.Designs.new(folder)
 	app.profile_path=folder+"/prefs.cfg"
 	shell.player=app
-	root.add_child(shell)
+	var view := SubViewport.new()
+	root.add_child(view)
+	view.render_target_update_mode=SubViewport.UPDATE_ALWAYS
+	view.add_child(shell)
 	app.audio.enabled=false
 	app.set_process(false)
 	app.board.set_process(false)
 	app.print_texture=ImageTexture.create_from_image(Image.create_empty(8,10,false,Image.FORMAT_RGBA8))
+	await check_inset(view)
 	for shape: Vector2i in SHAPES:
+		view.size=shape
 		app.tabletop=shape==Vector2i(400,840)
 		shell.size=Vector2(shape)
 		shell.fit_screen()
 		app.start_level(0)
 		await inspect()
-		check(app.captions.any(func(s: String) -> bool: return s.begins_with("Tap Turing")),"First jump cue")
+		check(app.captions.any(func(s: String) -> bool: return s.contains("Tap Turing")),"First jump cue")
 		check("Find the door" in app.captions,"Explain the finish")
 		app.board.tap(app.board.run.state.y)
 		await inspect()
-		check("Tap a blue square" in app.captions,"Explain a selected landing")
+		check("Two, then one across" in app.captions,"Explain the first jump in the sign")
 		app.start_level(68)
 		await inspect()
 		check(app.FIRST_JUMP[69] not in app.captions,"Tip waits for selection")
 		app.board.tap(app.board.run.state.y)
 		await inspect()
-		check(app.FIRST_JUMP[69] in app.captions,"Power swap tip")
+		check(app.FIRST_JUMP[69] in app.captions,"Power collection tip")
 		app.board.tap(app.board.run.targets()[0])
 		app.board.advance_time(2.0)
 		app.board.tap(app.board.run.state.y)
@@ -100,23 +140,23 @@ func check_walk() -> void:
 	for action: int in app.book.answer.route:
 		app.board.take_off(action)
 		app.board.advance_time(2)
-		if not app.board.run.power().is_empty():
+		if not app.board.run.powers().is_empty():
 			break
 	var moves := app.board.run.turns
-	app.power_pressed()
+	app.power_pressed("diagonal")
 	await inspect()
 	check(not app.board.powered and not app.board.selected,"Inventory cannot auto-select Turing")
-	check("Held • Diagonal" in app.captions and app.notice.contains("Tap Turing"),"Prompt before power use")
+	check("Diagonal" in app.captions and app.notice.contains("Tap Turing"),"Prompt before power use")
 	app.board.tap(app.board.run.state.y)
 	await inspect()
-	check("Use Diagonal" in app.captions,"Use after tapping Turing")
-	app.power_pressed()
+	check("Diagonal" in app.captions,"Use after tapping Turing")
+	app.power_pressed("diagonal")
 	await inspect()
 	check(app.board.powered and app.board.selected,"Power activates after selection")
-	check("Cancel Diagonal" in app.captions,"Name the active power")
-	app.power_pressed()
+	check(app.board.active_power=="diagonal","Activate the selected power")
+	app.power_pressed("diagonal")
 	check(not app.board.powered and app.board.run.turns==moves,"Cancel spends no move")
-	shell.queue_free()
+	view.queue_free()
 	await process_frame
 	for file in DirAccess.get_files_at(folder):
 		DirAccess.remove_absolute(folder.path_join(file))

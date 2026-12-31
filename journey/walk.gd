@@ -4,8 +4,7 @@ const Board := preload("res://game/board.gd")
 const Daily := preload("res://core/daily.gd")
 const Foley := preload("res://journey/foley.gd")
 const Rings := preload("res://game/ring_art.gd")
-# A tip occupies the existing instruction line on first selection. Keep
-# objectives visible and let players take the jump immediately.
+# A brief cue in the sign introduces new mechanics on first selection.
 const FIRST_JUMP := {
 	11:"Land on the ball to fetch it",
 	21:"Stack red, yellow, then blue",
@@ -19,8 +18,8 @@ const FIRST_JUMP := {
 	51:"Use Diagonal once per pickup",
 	53:"Dogs step, then turn right",
 	55:"Scooters go two diagonally",
-	56:"Spend or swap your power",
-	69:"Swaps leave a power behind",
+	56:"Keep both powers",
+	69:"Choose either power",
 	71:"Dig once, then avoid the hole",
 	75:"Use Bark to break a rock",
 	81:"Land beside a sheep to herd it",
@@ -33,7 +32,7 @@ const FIRST_JUMP := {
 	211:"Keep Dash for board two",
 	212:"Carry Diagonal to board two",
 	261:"Board two changes size",
-	538:"Come back for a dropped power"
+	538:"Save a power for board two"
 }
 var board := Board.new()
 var audio := Foley.new()
@@ -82,6 +81,8 @@ func retry() -> void:
 	begin_attempt(false)
 
 func begin_attempt(arriving: bool) -> void:
+	if screen=="walk":
+		notice_time=0
 	reward=""
 	first_memory=false
 	board.setup(course,limit)
@@ -190,7 +191,6 @@ func board_event() -> void:
 const GOAL_LABELS := {"rings":"Stack in order","balls":"Fetch","hoop":"Hoops","dig":"Dig","pen":"Sheep"}
 const GOAL_NAMES := {"rings":"ring","balls":"ball","hoop":"hoop","dig":"bone","pen":"pen"}
 const HINT := Color("ffebae")
-const THREAD := Color("48776c")
 
 func goal_items() -> Array:
 	var run := board.run
@@ -245,93 +245,56 @@ func finish_icon(center: Vector2, d: float) -> void:
 			mounted(FetchArt.basket((1<<total)-1,total,tick),center,d)
 		_: item(finish_kind(),center,d,0,tick)
 
-func objective(goals: Array) -> String:
-	var run := board.run
-	if run.rings_left()>0 and run.remaining()>0:
-		return "Fetch the ball anytime" if run.remaining()==1 else "Fetch the balls anytime"
-	for g: Dictionary in goals:
-		if g.done<g.total:
-			match g.kind:
-				"rings": return ["Start with the largest ring","Yellow ring next","Blue ring next"][run.stacked()]
-				"dig": return "Dig up the bones"
-				"pen": return "Guide the sheep into the pens"
-				"hoop": return "Jump through each hoop"
-				"balls": return "Fetch the balls" if run.remaining()>1 else "Fetch the ball"
-	return finish_text()
-
 func learning() -> bool:
 	return selected<2 if day.is_empty() else complete.is_empty()
 
-# Reserve the instruction area for information that changes a decision.
-# The first landing is taught explicitly. Later a selection speaks through
-# the corners on the board, leaving room for the objective or a new rule.
-func instructions(goals: Array) -> Array[String]:
-	var run := board.run
-	var task := objective(goals)
-	var detail := ""
-	var intro := learning()
-	var first := run.turns==0
-	if run.rings_left()>0 and run.remaining()>0:
-		detail=["Stack the rings from largest to smallest.","Yellow follows red. Blue goes last.","Blue is the last ring."][run.stacked()]
-	elif task!=finish_text():
-		detail="Then "+finish_text().to_lower().replace("back to","return to").trim_suffix("!")+"."
-	elif intro:
-		detail="Only the landing counts."
-	elif board.floor_id==0 and course.boards.size()>1:
-		detail="Save some moves for board two."
+# The ticket always carries the objective. Reserve the sign for the title,
+# a short introductory cue or feedback. Nothing covers the live grid.
+func walk_cue() -> String:
+	if board.busy():
+		return ""
 	if board.powered:
-		match run.power():
-			"bark":
-				var targets := run.targets(true)
-				if run.state.y not in targets:
-					return ["Tap a rock to break it",task]
-				if targets.size()==1:
-					return ["Tap Turing to scatter the sheep",task]
-				return ["Tap a rock or Turing","Break a rock or scatter sheep."]
-			"diagonal": return ["Tap a blue diagonal square",task]
-			"dash": return ["Dash to a blue square",task]
+		return board.active_power.capitalize()
 	if board.selected:
-		if run.targets().is_empty() and not run.targets(true).is_empty():
-			return ["Use "+run.power().capitalize()+" to keep going",task]
-		if intro:
-			return ["Two, then one across","Tap a blue square"]
-		if first and day.is_empty() and FIRST_JUMP.has(selected+1) and course==book.originals[selected]:
-			return [FIRST_JUMP[selected+1],task]
-		if not run.power().is_empty() and run.targets(true).is_empty():
-			return [task,"No "+run.power().capitalize()+" target in reach."]
-	elif not board.busy():
-		if intro and not first:
-			return ["Tap Turing again",last_pickup if not last_pickup.is_empty() else task]
-		if not last_pickup.is_empty():
-			return [last_pickup,task]
-		if intro or first or run.state.y==course.boards[board.floor_id].start:
-			return ["Tap Turing to see his jumps",detail if goals.is_empty() and intro else task]
-	return [task,detail]
+		if learning():
+			return "Two, then one across"
+		if board.run.turns==0 and day.is_empty() and FIRST_JUMP.has(selected+1) and course==book.originals[selected]:
+			return FIRST_JUMP[selected+1]
+		if board.run.targets().is_empty() and not board.run.powers().is_empty():
+			return "Choose a power"
+	elif not last_pickup.is_empty():
+		return last_pickup
+	elif learning():
+		return "Tap Turing" if board.run.turns==0 else "Tap Turing again"
+	return ""
 
 func move_count(n: int) -> String:
 	return "1 move" if n==1 else "%d moves"%n
 
-func power_pressed() -> void:
-	if board.busy():
+func power_pressed(kind: String) -> void:
+	if board.busy() or kind not in board.run.powers():
 		return
 	if not board.selected:
-		say("Tap Turing on the board first.")
-	elif board.run.targets(true).is_empty():
-		say("No power target in reach.")
+		board.attention_tile=board.run.state.y
+		board.attention_time=0.46
+		board.queue_redraw()
+		say("Tap Turing first")
+	elif board.run.targets(kind).is_empty():
+		say("No target for "+kind.capitalize())
 	else:
-		board.toggle_power()
+		notice_time=0
+		board.toggle_power(kind)
 
 func walk_heading(height: float) -> void:
 	# The heading shares the painting with the current walk. Only the
-	# sign moves. Map, restart, and the board are active immediately.
+	# sign moves. The buttons and board are active immediately.
 	var cy := roundf(minf(58,height*0.5))-2
 	var loss := screen=="lost"
-	var key := "map" if day.is_empty() else "home"
-	square(39,cy,key,exit_walk if loss else leave_attempt)
+	square(39,cy,"back",exit_walk if loss else leave_attempt)
 	if loss:
 		button(Rect2(352,cy-24,74,48),"Guide","guide",guide.bind("lost",course,board.floor_id,board.run),CREAM,"",25)
 	else:
-		square(393,cy,"again",leave_attempt.bind(true))
+		square(393,cy,"sound" if audio.enabled else "quiet",view_requested.emit.bind("sound"))
 	var tag := "Walk %d"%(selected+1) if day.is_empty() else "Daily Walk"
 	if course.boards.size()>1:
 		tag+="   •   Board %d/2"%(board.floor_id+1)
@@ -342,14 +305,16 @@ func walk_heading(height: float) -> void:
 	var x := 207 if loss else 216
 	var y := cy-roundf(16*(1.0-settle(0.17)))
 	trail_sign(centered(Vector2(x,y),Vector2(panel_w,panel_h)),false)
+	var cue := "" if loss else walk_cue()
+	if not loss and notice_time>0:
+		cue=notice
+	elif learning() and not loss and not board.selected and not board.busy() and day.is_empty() and course.boards.size()==1:
+		tag="Walk %d   •   %s"%[selected+1,cue]
+		cue=""
+	if not loss:
+		touch(centered(Vector2(x,cy),Vector2(panel_w-12,panel_h)),"help",guide.bind("walk",course,board.floor_id,board.run))
 	small(tag,x,y-roundf(panel_h*0.19),18,panel_w-25,HINT)
-	lettering(course.title,Vector2(x,y+13),37 if panel_h>=76 else 32,panel_w-26,WHITE)
-
-func stitched_paper(top: float, bottom: float) -> void:
-	box(Rect2(0,top,432,bottom-top),PARCHMENT)
-	box(Rect2(0,top,432,3),SEAM)
-	for x in range(11,422,13):
-		box(Rect2(x,top+8,7,2),SEAM)
+	lettering(course.title if cue.is_empty() else cue,Vector2(x,y+13),37 if panel_h>=76 else 32,panel_w-26,WHITE)
 
 func draw_moves(x: float, y: float, width: float) -> void:
 	var left := limit-board.run.turns
@@ -393,22 +358,21 @@ func task_counter(g: Dictionary, x: float, y: float, w: float, tall: bool) -> vo
 	else:
 		lettering("%d/%d"%[g.done,g.total],at,31,w*0.49,DEEP)
 
-func status_strip(goals: Array, y: float, moves: bool, tall := false) -> void:
-	var start := 6.0
+func status_strip(goals: Array, y: float, tall := false) -> void:
+	var start := 20.0
 	var tower: bool=not goals.is_empty() and goals[0].kind=="rings"
 	var packed := goals.size()>3
-	if moves:
-		var width := 174.0 if goals.is_empty() else (132.0 if goals.size()<3 else 94.0)
-		draw_moves(start+width*0.5,y,width)
-		start+=width
-		box(Rect2(start,y-26,2,52),SEAM)
+	var width := 154.0 if goals.is_empty() else (125.0 if goals.size()<3 else 91.0)
+	draw_moves(start+width*0.5,y,width)
+	start+=width
+	box(Rect2(start,y-26,2,52),SEAM)
 	if goals.is_empty():
-		var x := (start+432)*0.5
+		var x := (start+414)*0.5
 		var label_width := minf(405-start-56,TITLE.get_string_size(finish_text(),HORIZONTAL_ALIGNMENT_LEFT,-1,30).x)
 		finish_icon(Vector2(x-label_width*0.5-7,y),55)
 		lettering(finish_text(),Vector2(x+30,y),30,405-start-56,DEEP)
 		return
-	var space := 426.0-start
+	var space := 412.0-start
 	var ring_width := minf(space,clampf(space-(goals.size()-1)*93,128,177)) if tower else 0.0
 	if tower and goals.size()==1:
 		ring_width=space
@@ -427,36 +391,53 @@ func status_strip(goals: Array, y: float, moves: bool, tall := false) -> void:
 			task_counter(g,start+w*0.5,y,w,tall)
 		start+=w
 
-func play_actions(y: float, paper: bool) -> void:
-	var ink := DEEP if paper else WHITE
-	var power := board.run.power()
-	var help := guide.bind("walk",course,board.floor_id,board.run)
-	var audio_key := "sound" if audio.enabled else "quiet"
-	var toggle := view_requested.emit.bind("sound")
-	if not power.is_empty():
-		quiet_button(Rect2(10,y-26,62,52),"","help",help,ink,"help")
-		quiet_button(Rect2(360,y-26,62,52),"",audio_key,toggle,ink,audio_key)
-		var rect := Rect2(85,y-26,262,52)
-		var palette := JADE if board.powered else (GOLD if board.selected else CREAM)
-		button(rect,"","power",power_pressed,palette)
-		var verb := "Cancel " if board.powered else ("Use " if board.selected else "Held • ")
-		lettering(verb+power.capitalize(),Vector2(233,y),30,184,WHITE if board.powered else PLUM)
-		mounted(FieldArt.icon(power),Vector2(116,y),36)
-	else:
-		quiet_button(Rect2(15,y-26,154,52),"Guide","help",help,ink,"help")
-		paw(Vector2(216,y),21,MUTED if paper else Color("80b5a1"))
-		quiet_button(Rect2(263,y-26,154,52),"Sound",audio_key,toggle,ink,audio_key)
+# Reserve one stable position per power that exists in this puzzle. Keep
+# counts visible across both boards, even when an ability is depleted.
+func walk_powers() -> Array[String]:
+	var result: Array[String]=[]
+	for kind: String in Items.POWERS:
+		for field: Dictionary in course.boards:
+			if kind in field.get("items",{}).values():
+				result.append(kind)
+				break
+	return result
 
-func hint_text(words: Array[String], y: float, paper: bool, height: float) -> void:
-	var demo := learning() and board.selected and not board.powered and board.run.turns==0
-	var x := 255.0 if demo else 216.0
-	var width := 306.0 if demo else 398.0
-	var gap := minf(34,height*0.42) if not words[1].is_empty() else 0.0
-	if demo:
-		jump_diagram(Vector2(55,y),minf(82,height-4))
-	lettering(words[0],Vector2(x,y-gap*0.5),34 if height>=70 else 30,width,DEEP if paper else WHITE)
-	if gap>0:
-		small(words[1],x,y+gap*0.5,19 if height>=68 else 17,width,PLUM if paper else HINT)
+func power_slot(rect: Rect2, kind: String, amount: int) -> void:
+	var active := board.active_power==kind
+	var id := "power_"+kind
+	var center := rect.get_center().round()
+	var face := center+Vector2(0,3 if held_id==id else 0)
+	if active:
+		cut(centered(face,rect.size-Vector2(4,0)),GOLD[0],10)
+		cut(centered(face,rect.size-Vector2(10,6)),EMERALD,8)
+	var icon := face-Vector2(4,11)
+	var tint := Color.WHITE if amount else Color("8eaca9")
+	draw_texture_rect(FieldArt.icon(kind),centered(icon,Vector2(54,54)),false,tint)
+	var badge := icon+Vector2(20,13)
+	cut(centered(badge,Vector2(26,24)),NIGHT,6)
+	cut(centered(badge,Vector2(22,20)),YELLOW if amount else Color("30544f"),5)
+	lettering(str(amount),badge,23,20,PLUM if amount else WHITE)
+	lettering(kind.capitalize(),face+Vector2(0,25),23,rect.size.x-10,WHITE if amount else Color("c7dcd2"))
+	if amount:
+		touch(rect,id,power_pressed.bind(kind))
+
+func play_actions(y: float) -> void:
+	var types := walk_powers()
+	if types.is_empty():
+		button(centered(Vector2(216,y),Vector2(231,70)),"Restart","again",leave_attempt.bind(true),GOLD,"again",40)
+		return
+	var held := board.run.powers()
+	var width := 76.0 if types.size()==3 else 92.0
+	var rack_width := types.size()*width+16
+	var restart_width := minf(185,388-rack_width)
+	var start := roundf((432-rack_width-14-restart_width)*0.5)
+	var rack := Rect2(start,y-47,rack_width,94)
+	trail_sign(rack,false)
+	for i in types.size():
+		var kind := types[i]
+		var area := Rect2(start+8+i*width,y-39,width,78)
+		power_slot(area,kind,held.count(kind))
+	button(Rect2(rack.end.x+14,y-36,restart_width,72),"Restart","again",leave_attempt.bind(true),GOLD,"again",36)
 
 func walk_view() -> void:
 	if board.riding:
@@ -467,88 +448,43 @@ func walk_view() -> void:
 func draw_playfield() -> void:
 	var goals := goal_items()
 	var loss := screen=="lost"
-	box(view_rect(),SPRUCE)
+	# Draw right up to the glass. Only interactive elements need to stay
+	# below the camera inset. The grid stays fixed when a power is picked up.
+	scenery(course.place,0.24)
 	if spread():
 		spread_playfield(goals,loss)
 		return
 	var top := board.position.y
 	var bottom := top+board.size.y
-	Places.backdrop(self,Rect2(0,0,432,top-86),course.place,0.25 if course.place=="home" else 0.12)
 	walk_heading(top-86)
-	stitched_paper(top-86,bottom)
-	status_strip(goals,top-38,true)
+	plaque(Rect2(12,top-85,408,80),CREAM)
+	status_strip(goals,top-44)
 	if loss:
+		cut(Rect2(10,bottom+3,412,size.y-bottom-8),SPRUCE,10)
 		retry_panel(bottom,size.y-bottom,goals)
 		return
-	var h := size.y-bottom
-	var footer := size.y-clampf(h*0.24,38,57)
-	var divider := footer-clampf(h*0.18,35,46)
-	hint_text(instructions(goals),(bottom+divider)*0.5,false,divider-bottom)
-	box(Rect2(24,divider,384,2),THREAD)
-	play_actions(footer,false)
+	play_actions(roundf((bottom+size.y)*0.5)-3)
 
 func spread_playfield(goals: Array, loss: bool) -> void:
-	var left := extra_pane
-	var cx := left.get_center().x
-	var headroom := board.position.y-left.position.y
-	var roomy := headroom>=54
-	for x in [left.position.x+5,left.end.x-7]:
-		for y in range(int(left.position.y)+6,int(left.end.y)-11,15):
-			box(Rect2(x,y,2,8),THREAD)
-	if roomy:
-		var left_y := left.position.y+headroom*0.5
-		var moves_left := limit-board.run.turns
-		lettering(str(moves_left),Vector2(cx-72,left_y),51,74,YELLOW)
-		lettering("move left" if moves_left==1 else "moves left",Vector2(cx+31,left_y+1),33,158,WHITE)
-		var info := Places.name_of(course.place)
-		if board.selected:
-			var n := board.highlights().size()
-			info="%d landing%s"%[n,"" if n==1 else "s"] if n>0 else "Use a power"
-		if not loss and not board.selected and not board.busy():
-			info="Tap Turing on the board"
-		lettering(info,Vector2(cx,left.end.y-headroom*0.5),31,left.size.x-25,WHITE)
 	var h := size.y
-	var top := clampf(h*0.43,83,h-(285 if loss else 306))
-	Places.backdrop(self,Rect2(0,0,432,top),course.place,0.25 if course.place=="home" else 0.12)
+	var top := clampf(h*0.38,88,h-302)
 	walk_heading(top)
-	stitched_paper(top,h)
-	var strip_h := minf(126,(h-top)*0.30)
-	status_strip(goals,top+strip_h*0.55,not roomy,strip_h>=105)
-	var base := top+strip_h
+	var strip_h := clampf(h*0.19,86,112)
+	plaque(Rect2(12,top,408,strip_h),CREAM)
+	status_strip(goals,top+strip_h*0.5,strip_h>=105)
+	var base := top+strip_h+12
 	if loss:
-		box(Rect2(30,base,372,2),SEAM)
-		retry_panel(base,h-base,goals,true)
+		plaque(Rect2(12,base,408,h-base-9),CREAM)
+		retry_panel(base,h-base-9,goals,true)
 		return
-	var footer := h-clampf((h-top)*0.13,40,59)
-	var divider := footer-clampf((h-top)*0.105,34,49)
-	var space := divider-base
-	var words := instructions(goals)
-	if roomy and words[0].begins_with("Tap Turing"):
-		if goals.is_empty():
-			words=["Two, then one across","Only the landing counts."]
-		else:
-			words=[objective(goals),"Stack the rings from largest to smallest." if board.run.rings_left()>0 else ""]
-	if goals.is_empty() and words[0]==finish_text():
-		words=["Only the landing counts.","Jump over obstacles in the way."]
-	box(Rect2(30,base,372,2),SEAM)
-	if space>=177 and course.boards.size()>1:
-		route_diagram(base+space*0.25,space*0.5)
-		base+=space*0.5
-		box(Rect2(55,base,322,2),SEAM)
-	elif space>=177 and not goals.is_empty() and not (learning() and board.selected):
-		# A route or an exit occupies the spare page. The only dog to tap
-		# is always the one on the playing board.
-		var y := base+space*0.25
-		finish_icon(Vector2(91,y),minf(88,space*0.43))
-		var target := "Finish at the basket" if finish_kind()=="basket" else "Finish at the flag"
-		lettering(target,Vector2(259,y-12),30,235,DEEP)
-		var detail := "All tasks complete" if objective(goals)==finish_text() else "Finish the tasks first."
-		small(detail,259,y+15,18,253,MUTED)
-		base+=space*0.5
-		box(Rect2(55,base,322,2),SEAM)
-	hint_text(words,(base+divider)*0.5,true,divider-base)
-	box(Rect2(30,divider,372,2),SEAM)
-	play_actions(footer,true)
+	var footer := h-clampf(h*0.18,75,106)
+	var space := footer-60-base
+	if course.boards.size()>1 and space>=123:
+		var height := minf(159,space)
+		var cy := base+space*0.5
+		plaque(centered(Vector2(216,cy),Vector2(368,height)),CREAM)
+		route_diagram(cy,height-14)
+	play_actions(roundf(footer))
 
 func route_diagram(y: float, height: float) -> void:
 	for i in 2:

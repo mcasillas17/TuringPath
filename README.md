@@ -19,13 +19,14 @@ On Mac, open **Turing Path.app** from the playtest folder. To run from source, d
 - **Go to walk** on the map opens a keypad for walks 1–840. Check the title and destination, then tap **Play walk**. On a keyboard, type a walk number directly from the title, map or Destinations and press Enter. G opens the keypad, Backspace erases a digit, Delete clears the number and Escape cancels. Direct jumps skip travel animations. The map remembers your last test walk separately from Continue. You still have to complete a walk to earn its checkmark or bandana.
 - **Daily Walk** gives everyone on this version the same puzzle for the UTC date. Your best move count for that day stays on the device.
 - **Journal** collects memories and eight keepsakes. New first visits record the walk and bandana worn in the photo. Earlier visits keep their existing progress without an inferred date or outfit. The journal counts all visits to a place, while the map counts the current stretch. Tap **Profile** to set a local name and avatar. After a win choose **Postcard** to save a spoiler-free PNG to Pictures. If the phone blocks direct saving, take a screenshot of the card.
-- **?** opens an illustrated field guide. During a puzzle or after a miss, **Guide** opens on the relevant rule and current exit. Tap Turing on the first turn of a teaching walk to see a short tip.
+- **Back** returns to the trail and the speaker toggles sound. **Restart** sits below the board. After you make a move, leaving asks for confirmation. Restarting on the second board also asks first.
+- **?** on the title screen opens the field guide. During a puzzle, tap the walk title for the relevant rules and exit. On a failed attempt, tap **Guide**. A short tip appears in the title sign on the first turn of teaching walks.
 - **Settings** under the gear lets you change sound effects, ambient motion and travel animations. Switch off ambient motion to stop the map scenery and skip the title and journal animations. Those preferences are saved locally. You can still tap a trip or crossing to skip it with animations enabled.
 - Use Tab or Shift+Tab to focus menu buttons, then press Enter or Space. Escape goes back. You can use the arrow keys to explore the trail.
 
 ### Tablets and foldables
 
-Rotate or resize while playing. A tall display stacks the board and controls. A wide or book-shaped display puts the board on the left and instructions on the right, leaving space across the center. The game fits the safe area and uses a separating cutout when one is reported. For a horizontal fold, open the gear on the title screen and turn on **Tabletop layout**. In portrait this puts the board above the fold and the controls below it. Turn it off to return to automatic layout. This option lasts for the session.
+Rotate or resize while playing. A tall display stacks the board and controls. A wide or book-shaped display puts the board on the left and controls on the right, leaving space across the center. The game fits the safe area and uses a separating cutout when one is reported. For a horizontal fold, open the gear on the title screen and turn on **Tabletop layout**. In portrait this puts the board above the fold and the controls below it. Turn it off to return to automatic layout. This option lasts for the session.
 
 ### Puzzle rules
 
@@ -37,8 +38,8 @@ Rotate or resize while playing. A tall display stacks the board and controls. A 
 - Level 21 introduces the ring tower. Land on red (large), yellow (medium), then blue (small). Each correct ring flies to the peg. An early visit leaves that ring in place. Complete the tower, then reach the checkered paw flag.
 - Levels 22–29 combine the tower with Fetch. The rings still go in order, but you can collect balls at any time. Finish at the basket with all three rings stacked and every ball fetched. The lawn grows to 6×6 at level 26.
 - Walks 30–200 introduce agility, digging, herding, terrain, traffic and powers on single grids. Visit every striped hoop. Dig at each mound for a bone and leave a hole that blocks future landings.
-- Walks 201–260 pair two boards of equal size. Mixed sizes begin at 261. Both boards stay in the same location and share the move budget and carried power. Tap the crossing animation to skip it. In Xochimilco a trajinera carries Turing between islands.
-- The move limit is the shortest solution plus a level-specific allowance. The last allowed move can win. There is no undo or timer. Restart begins the whole puzzle again, for free. Restarting on the second board asks first. Leaving a walk after making a move also asks for confirmation.
+- Walks 201–260 pair two boards of equal size. Mixed sizes begin at 261. Both boards stay in the same location and share the move budget and all collected powers. Tap the crossing animation to skip it. In Xochimilco a trajinera carries Turing between islands.
+- The move limit is the shortest solution plus a level-specific allowance. The last allowed move can win. There is no undo or timer. Restart begins the whole puzzle again, for free.
 
 ## Turing’s bandanas
 
@@ -75,7 +76,16 @@ Tap the same mud tile or moving vehicle again with its brush to rotate it a quar
 
 **Sheep** responds to a landing beside it. **Roam** also steps along its arrow on each distant turn, turning around at obstacles. Tap its tile again with Roam to rotate. Either type steps one square away from an adjacent Turing when possible. Landing directly on a sheep also moves it. Each sheep favors the open neighbor farthest from Turing, using his starting point for a direct landing. Ties favor east, south, west, then north. A penned sheep stays put.
 
-Turing carries one power for this level. A normal landing on another pickup leaves his old power on that square. Tap Turing, then **Use** and a highlighted target. Dash moves along a row or column, Diagonal along a diagonal. Only the landing matters. Bark spends a turn in place, breaks a targeted rock and scatters loose sheep. Target Turing himself to scatter sheep without breaking a rock. A truck reservation under him prevents Bark. Using a power consumes it. A new level or retry starts with an empty pocket.
+## Using powers
+
+The tray below the board shows the powers in this walk. Each pickup adds one use. Turing keeps every unused power across both boards of a puzzle. A retry or a new walk starts with an empty tray.
+
+Tap Turing, then a collected power to see its targets. Switch powers or tap the selected one again to cancel for free. Choosing a valid target spends **one move and one use** of that power.
+
+- **Dash** moves along a row or column. **Diagonal** moves along a diagonal. Only the landing matters.
+- **Bark** keeps Turing in place. Tap a rock to break it and scatter loose sheep, or tap Turing himself to scatter sheep. A truck reservation under Turing prevents Bark.
+
+Try **Go to walk → 69** to test collecting Dash and Diagonal together. The editor also lets you select each power during playtests.
 
 ## Saving and recovery
 
@@ -109,6 +119,7 @@ for suite in check designs field tower wardrobe progress workbench input daily j
 do
     godot --headless --script "res://tests/$suite.gd"
 done
+godot --headless --fixed-fps 60 --script res://tests/campaign_input.gd
 for suite in scenery hop board_journey journal walk_ui menus motion trail
 do
     godot --script "res://tests/$suite.gd"

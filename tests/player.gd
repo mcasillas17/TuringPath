@@ -64,6 +64,7 @@ func key(code: Key) -> void:
 
 func check_jump() -> void:
 	var before := app.selected
+	var resume := app.route_index
 	var focus := app.focus_index
 	await press("jump")
 	expect(app.screen=="jump" and app.jump_index()==-1,"Empty walk lookup")
@@ -82,7 +83,7 @@ func check_jump() -> void:
 	await press("digit_0")
 	await press("back")
 	expect(app.screen=="map" and app.selected==before and app.focus_index==focus,"Cancel preserves position")
-	expect(app.profile.get_value("walk","next")==before,"Preview leaves resume untouched")
+	expect(app.profile.get_value("walk","next")==resume,"Preview leaves resume untouched")
 	await press("jump")
 	for digit in ["8","4","0"]:
 		await press("digit_"+digit)
@@ -90,8 +91,8 @@ func check_jump() -> void:
 	expect(app.screen=="walk" and app.selected==839 and app.board.run.turns==0,"Start final walk without a flight")
 	expect(app.course==app.book.levels[839] and app.limit==app.book.answer.limit,"Use the chosen design and move allowance")
 	expect(app.complete.is_empty() and app.book.unlocked==["home"],"Lookup grants no wins or outfits")
-	expect(app.profile.get_value("walk","last")==839 and app.profile.get_value("walk","next")==before,"Jump stores a separate pin")
-	await press("map")
+	expect(app.profile.get_value("walk","last")==839 and app.profile.get_value("walk","next")==resume,"Jump stores a separate pin")
+	await press("back")
 	expect(app.screen=="map" and app.chapter==47 and app.focus_index==839,"Return to the chosen pin")
 	await key(KEY_G)
 	await key(KEY_1)
@@ -107,7 +108,7 @@ func check_jump() -> void:
 	await key(KEY_KP_2)
 	await key(KEY_KP_ENTER)
 	expect(app.screen=="walk" and app.selected==21,"Numpad with correction")
-	await press("map")
+	await press("back")
 	await press("show")
 	await key(KEY_6)
 	await key(KEY_ESCAPE)
@@ -117,7 +118,7 @@ func check_jump() -> void:
 	await key(KEY_1)
 	await key(KEY_ENTER)
 	expect(app.screen=="walk" and app.selected==0,"Type directly from title")
-	await press("map")
+	await press("back")
 
 func check_recovery() -> void:
 	# This puzzle permits fetching the ball before touching any ring.
@@ -155,7 +156,7 @@ func check_recovery() -> void:
 	expect(app.screen=="walk" and not board.frozen and board.run.turns==0 and board.run.remaining()==1,"Fresh retry with all objectives")
 
 func check_detour() -> void:
-	await press("map")
+	await press("back")
 	await key(KEY_6)
 	await key(KEY_9)
 	await key(KEY_7)
@@ -184,7 +185,7 @@ func play_level(index: int) -> void:
 		await tile(board.run.state.y)
 		expect(board.selected,"Select Turing on %d"%index)
 		if action>=Rules.USE:
-			await press("power")
+			await press("power_"+Rules.action_power(action))
 			expect(board.powered,"Use pocket item")
 		await tile(action%Rules.USE)
 		expect(board.busy() and not board.selected,"Accept action %d on %d"%[action,index+1])
@@ -194,6 +195,31 @@ func play_level(index: int) -> void:
 			await click(Vector2(215,380))
 			expect(not board.riding and not board.selected,"Skippable crossing resets selection")
 	expect(app.screen=="won" and app.complete.has(index),"Won on %d"%[index+1])
+
+func check_inventory() -> void:
+	app.start_level(68)
+	await render()
+	for pickup in [28,20]:
+		await tile(app.board.run.state.y)
+		await tile(pickup)
+		app.board.advance_time(1.0)
+		await render()
+	var run := app.board.run
+	expect(run.powers()==["dash","diagonal"] and run.turns==2,"Carry both powers")
+	await tile(run.state.y)
+	await press("power_dash")
+	expect(app.board.highlights()==run.targets("dash") and app.board.active_power=="dash","Select Dash")
+	await press("power_diagonal")
+	expect(app.board.highlights()==run.targets("diagonal") and app.board.active_power=="diagonal","Switch to Diagonal")
+	await press("power_diagonal")
+	expect(not app.board.powered and run.turns==2 and run.powers().size()==2,"Cancel without spending a turn")
+	await press("power_dash")
+	await tile(app.board.highlights()[0])
+	app.board.advance_time(1.0)
+	await render()
+	expect(run.turns==3 and run.powers()==["diagonal"] and not app.board.selected,"One use costs one turn")
+	await press("again")
+	expect(app.board.run.turns==0 and app.board.run.powers().is_empty(),"Restart clears the whole inventory")
 
 func start() -> void:
 	root.size=Vector2i(432,844)
@@ -222,7 +248,7 @@ func start() -> void:
 	expect(app.screen=="confirm","Restart warns before losing the second board")
 	await press("stay")
 	expect(app.screen=="walk" and app.board.run==prior,"Resume same attempt")
-	await press("map")
+	await press("back")
 	expect(app.screen=="confirm","Confirm leaving an unfinished puzzle")
 	app.back()
 	await render()
@@ -245,12 +271,19 @@ func start() -> void:
 	expect(app.screen=="walk","Play opens walk")
 	await tile(5)
 	expect(app.board.run.turns==0 and not app.board.busy(),"No auto-selection")
+	var before_sound := app.board.run
+	await press("quiet")
+	expect(app.audio.enabled and app.board.run==before_sound,"Enable sound without leaving the board")
+	await press("sound")
+	expect(not app.audio.enabled and app.board.run==before_sound,"Mute without spending a move")
 	await press("help")
 	expect(app.screen=="guide" and not app.board.visible,"Guide hides the board")
 	await press("back")
 	expect(app.screen=="walk" and app.board.visible,"Resume")
-	await press("map")
-	expect(app.screen=="map","Map button")
+	await press("back")
+	expect(app.screen=="map","Back to the trail")
+	await check_inventory()
+	await press("back")
 	await check_jump()
 	await press("show")
 	await press("next")
@@ -285,7 +318,7 @@ func start() -> void:
 	for action: int in app.Solver.solve(app.course).route:
 		app.board.tap(app.board.run.state.y)
 		if action>=64:
-			app.board.toggle_power()
+			app.board.toggle_power(Rules.action_power(action))
 		app.board.tap(action%64)
 		app.board.advance_time(2)
 	expect(app.screen=="won" and app.profile.has_section_key("daily",day) and app.complete.is_empty(),"Daily win independent of story")

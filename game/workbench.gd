@@ -482,11 +482,11 @@ func draw_game() -> void:
 		var intro: Variant = floor_data.get("note",level.get("note"))
 		if intro is String and not intro.is_empty():
 			note = intro
-	if not run.power().is_empty():
+	if not run.powers().is_empty():
 		if not board.selected:
-			note = "Tap Turing to move or use his power."
+			note = "Tap Turing to move or choose a power."
 		elif board.powered:
-			match run.power():
+			match board.active_power:
 				"bark": note = "Tap a rock to break it, or Turing to scatter sheep."
 				"dash": note = "Choose a square in this row or column."
 				"diagonal": note = "Choose a square on either diagonal."
@@ -551,10 +551,20 @@ func draw_game() -> void:
 		action("First level" if last else "Next level  →",part(y,h,1,2),choose.bind(0 if last else book.current+1),GREEN,MILK)
 	elif over:
 		action("Retry",row(y,h),restart,GREEN,MILK)
-	elif not run.power().is_empty():
-		action("Restart",part(y,h,0,2),restart,MILK,TEAL).disabled = board.busy()
-		var label := ("Cancel " if board.powered else "Use ") + run.power().capitalize()
-		action(label,part(y,h,1,2),board.toggle_power,GREEN,MILK,15).disabled = not board.selected or run.targets(true).is_empty()
+	elif not run.powers().is_empty():
+		var inventory := run.powers()
+		var powers := Items.POWERS.filter(func(kind: String) -> bool: return kind in inventory)
+		action("Restart",part(y,h,0,1+powers.size()),restart,MILK,TEAL).disabled = board.busy()
+		for i in powers.size():
+			var kind: String=powers[i]
+			var active := board.active_power==kind
+			var label := ("Cancel " if active else "Use ") + kind.capitalize()
+			if powers.size()>1:
+				label = ("✓ " if active else "")+kind.capitalize()
+			if inventory.count(kind)>1:
+				label+=" ×%d"%inventory.count(kind)
+			var chip := action(label,part(y,h,i+1,1+powers.size()),board.toggle_power.bind(kind),GREEN,MILK,13 if powers.size()>1 else 15)
+			chip.disabled = not board.selected or run.targets(kind).is_empty()
 	else:
 		action("Restart",row(y,h),restart,MILK,TEAL).disabled = board.busy()
 	if not mobile:
@@ -740,7 +750,7 @@ func describe_route() -> String:
 	for move: int in book.answer.route:
 		var prev_floor := example.state.x
 		var cell := move % Rules.USE
-		var prefix := example.power().capitalize()+" " if move>=Rules.USE else ""
+		var prefix := Rules.action_power(move).capitalize()+" " if move>=Rules.USE else ""
 		example.play_action(move)
 		coords.append(prefix+coordinate_of(cell,prev_floor))
 		if prev_floor != example.state.x:

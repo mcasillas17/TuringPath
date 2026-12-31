@@ -54,7 +54,7 @@ static func route(level: Dictionary, solution: Dictionary) -> String:
 		var floor_id := run.state.x
 		var target := action%Rules.USE
 		var step := cell(target,side)
-		var held := run.power()
+		var held := Rules.action_power(action)
 		var powered := action>=Rules.USE
 		if powered:
 			step = held.capitalize()+"("+step+")"
@@ -138,15 +138,15 @@ static func row(level: Dictionary, number: int, solution: Dictionary) -> PackedS
 	elif number==47 or number==77:
 		prompt = ["First "+sizes[0],"Are the far edges and corners still comfortable to tap?"]
 	elif number==56:
-		prompt = ["Two powers","Which shortcut should Turing spend before picking up the second power?"]
+		prompt = ["Two powers","Which power should Turing use first?"]
 	elif number in [211,212]:
 		prompt = ["Carry a power","Will players save the pickup for the next board?"]
 	elif "bark" in lessons and "rock" not in lessons:
 		prompt = ["Bark at sheep","Can Turing send a sheep home without landing beside it?"]
 	elif number==69:
-		prompt = ["Power swap","Can players trade Diagonal for Dash and return for the dropped power?"]
+		prompt = ["Carry both powers","Can players collect both powers before choosing one?"]
 	elif number==538:
-		prompt = ["Swap and return","Do players remember where Dash landed after the trade?"]
+		prompt = ["Save a power","Which powers can Turing bring to the second board?"]
 	elif number==261:
 		prompt = ["Changing board size","Is the move count easy to follow when the board grows?"]
 	var example := route(level,solution)

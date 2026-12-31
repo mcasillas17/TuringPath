@@ -40,7 +40,7 @@ func start(items := {}, goal := 4, balls := [], tower := {}, crossing := false) 
 func begin(tile: int, power := false) -> void:
 	board.tap(board.run.state.y)
 	if power:
-		board.toggle_power()
+		board.toggle_power(board.run.powers()[0])
 	check(tile in board.highlights(),"Legal tap %s"%tile)
 	board.tap(tile)
 

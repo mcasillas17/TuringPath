@@ -6,9 +6,9 @@ const Walk := preload("res://journey/walk.gd")
 const TEACHING := {
 	1:"jump",11:"ball",21:"ring",30:"hoop",33:"tunnel_a",36:"mud",
 	40:"tunnel_a",41:"blue",43:"green",45:"dash",51:"diagonal",53:"dog",
-	55:"scooter",56:"swap",69:"swap",71:"dig",75:"bark",81:"sheep",
+	55:"scooter",56:"inventory",69:"inventory",71:"dig",75:"bark",81:"sheep",
 	85:"roam",88:"bark",91:"gate",101:"ice1",141:"bike",201:"lift",
-	211:"dash",212:"diagonal",261:"sign",538:"swap"
+	211:"dash",212:"diagonal",261:"sign",538:"inventory"
 }
 var app := Walk.new()
 var checks := 0
@@ -37,18 +37,18 @@ func verify(level: Dictionary, plan: Dictionary) -> void:
 		app.board.floor_id=index
 		app.board.selected=true
 		var goals := app.goal_items()
-		var words := app.instructions(goals)
-		if "Tap a blue square" in words and app.day.is_empty():
+		var cue := app.walk_cue()
+		if cue=="Two, then one across" and app.day.is_empty():
 			prompts+=1
 			check(app.selected<2,"Routine prompt beyond intro")
 		if run.rings_left()>0 and run.remaining()>0:
-			check(app.objective(goals).ends_with("anytime"),"Fetch should be independent")
+			check(goals[0].kind=="rings" and goals[1].kind=="balls","Show both independent goals")
 		app.guide("lost" if checks%2==0 else "walk",level,index,run)
 		var keys := app.tips.map(func(tip: Array) -> String: return tip[0])
 		check(landing in keys.slice(0,3) and "jump" in keys and app.guide_page==0,"Missing exit or L lesson")
-		if not run.power().is_empty():
+		for kind: String in run.powers():
 			held+=1
-			check(run.power() in keys.slice(0,3),"Missing held power")
+			check(kind in keys.slice(0,3),"Missing held power")
 		check(run.play_action(action),"Guide changed the state")
 		checks+=1
 	check(run.won(),"Solution no longer finishes the board")

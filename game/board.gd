@@ -60,7 +60,10 @@ var swap_from := -1:
 		swap_from = tile
 		queue_redraw()
 var selected := false
-var powered := false
+var active_power := ""
+var powered: bool:
+	get: return not active_power.is_empty()
+var _action := -1
 var _using_power := false
 var _bark := false
 var _tunnel_exit := -1
@@ -126,7 +129,7 @@ func setup(level: Dictionary, budget: int, edit_floor: int = -1, replay: Array =
 	_facing_age = 0.0
 	hop_target = -1
 	selected = false
-	powered = false
+	active_power = ""
 	_using_power = false
 	_bark = false
 	_tunnel_exit = -1
@@ -156,13 +159,13 @@ func busy() -> bool:
 
 func highlights() -> Array[int]:
 	if run != null and selected and not busy():
-		return run.targets(powered)
+		return run.targets(active_power)
 	return []
 
-func toggle_power() -> void:
-	if not selected or busy() or replaying or run.power().is_empty() or run.targets(true).is_empty():
+func toggle_power(kind: String) -> void:
+	if not selected or busy() or replaying or frozen or kind not in run.powers() or run.targets(kind).is_empty():
 		return
-	powered = not powered
+	active_power = "" if active_power==kind else kind
 	changed.emit()
 	queue_redraw()
 
@@ -178,11 +181,11 @@ func tap(tile: int) -> void:
 	if replaying or busy() or run == null or run.won() or run.lost():
 		return
 	if tile in highlights():
-		take_off(tile + (Rules.USE if powered else 0))
+		take_off(Rules.action_code(tile,active_power))
 	elif tile == run.state.y:
 		attention_time = 0.0
 		selected = not selected
-		powered = false
+		active_power = ""
 		changed.emit()
 		queue_redraw()
 	elif immersive and tile >= 0:
@@ -193,9 +196,10 @@ func tap(tile: int) -> void:
 func take_off(action: int) -> void:
 	attention_time = 0.0
 	selected = false
-	powered = false
+	active_power = ""
+	_action = action
 	_using_power = action >= Rules.USE
-	_bark = _using_power and run.power()=="bark"
+	_bark = Rules.action_power(action)=="bark"
 	hop_target = action%Rules.USE
 	_tunnel_exit = -1
 	_slide.clear()
@@ -224,7 +228,7 @@ func land() -> void:
 		_landing_item = ""
 	hop_target = -1
 	elapsed = 0
-	if not run.move_to(dest,_using_power):
+	if not run.play_action(_action):
 		replaying = false
 		_route.clear()
 		push_error("Replay tried an illegal move.")

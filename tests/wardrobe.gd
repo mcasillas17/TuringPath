@@ -29,7 +29,7 @@ func win(app: Workbench, number: int) -> void:
 	for target: int in app.book.answer.route:
 		app.board.tap(app.board.run.state.y)
 		if target>=Rules.USE:
-			app.board.toggle_power()
+			app.board.toggle_power(Rules.action_power(target))
 		app.board.tap(target%Rules.USE)
 		app.board.advance_time(3.0)
 		if app.board.riding:

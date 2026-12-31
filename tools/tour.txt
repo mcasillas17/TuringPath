@@ -3,7 +3,7 @@
 # 1–6 balls, T tower, H hoop, D dig, A tunnel (AA for both), M slide, I ice
 # V blue truck, G green truck, S scooter, U dog, B tamalero on a bike
 # F Dash, X Diagonal, R Bark + rock, L Bark at sheep, P pen, W roaming sheep, K plate + gate
-# Z is the hand-set power swap at the lift.
+# Z is the hand-set power collection at the lift.
 # f and x ask the player to carry Dash or Diagonal to the next board
 
 [park]

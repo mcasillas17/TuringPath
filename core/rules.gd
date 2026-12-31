@@ -5,7 +5,7 @@ extends RefCounted
 ## The count above them tracks rings still on the board, in fixed size order.
 ## Every edge costs one move. Reaching the lift is the edge to the next floor.
 const Items := preload("res://core/items.gd")
-# 0..63 address a regular landing. 64..127 use the held power at that cell.
+# Each block of 64 actions names one move type. Block zero is the normal L.
 const USE := 64
 const STEPS := [Vector2i(1, -2), Vector2i(2, -1), Vector2i(2, 1), Vector2i(1, 2),
 	Vector2i(-1, 2), Vector2i(-2, 1), Vector2i(-2, -1), Vector2i(-1, -2)]
@@ -130,8 +130,18 @@ static func collect(board: Dictionary, at: Vector3i, cell: int) -> Vector3i:
 	at.y = cell
 	return at
 
-## Enumerate the same transitions for hints, actual turns and solver replays.
-## The full state includes the mutable items and the one-slot pocket.
+static func action_power(action: int) -> String:
+	var slot := floori(float(action)/USE)-1
+	return Items.POWERS[slot] if slot>=0 and slot<Items.POWERS.size() else ""
+
+static func action_code(tile: int, kind: String) -> int:
+	if kind.is_empty():
+		return tile
+	var slot := Items.POWERS.find(kind)
+	return tile + (slot+1)*USE if slot>=0 else -1
+
+## Enumerate every usable power independently so the solver sees the same
+## alternatives as the player. Multiple charges of one kind share targets.
 static func options(design: Dictionary, at: Vector3i, field: Dictionary, motion: Dictionary = {}) -> Dictionary:
 	var choices := {}
 	if complete(design,at,field):
@@ -139,41 +149,46 @@ static func options(design: Dictionary, at: Vector3i, field: Dictionary, motion:
 	var side: int = side(design,at.x)
 	var here := Vector2i(at.y%side,floori(float(at.y)/side))
 	var board: Dictionary = design.boards[at.x]
-	var held: String = field.get(Items.POCKET,"")
+	var held := Items.inventory(field)
 	var plans := Items.traffic(board,field,side)
 	var actions: Array[int] = []
 	for offset: Vector2i in STEPS:
 		var p := here + offset
 		if p.x>=0 and p.y>=0 and p.x<side and p.y<side:
 			actions.append(p.x + p.y*side)
-	if held == "bark":
-		# Bark spends a turn standing still, so Turing must be safe where he is.
+	if "bark" in held:
+		# A truck can prevent a stationary bark without blocking other powers.
+		var safe := true
 		for plan: Array in plans.values():
-			if plan[0] == at.y:
-				held = ""
-	if held == "bark":
-		for pos: int in field:
-			if field[pos] == "rock":
-				actions.append(pos+USE)
-		if field.values().any(Items.sheep):
-			actions.append(at.y+USE)
-	elif not held.is_empty():
+			if plan[0]==at.y:
+				safe=false
+		if safe:
+			for pos: int in field:
+				if field[pos]=="rock":
+					actions.append(action_code(pos,"bark"))
+			if field.values().any(Items.sheep):
+				actions.append(action_code(at.y,"bark"))
+	if "dash" in held or "diagonal" in held:
 		for pos in side*side:
+			if pos==at.y:
+				continue
 			var dx := absi(pos%side-here.x)
 			var dy := absi(floori(float(pos)/side)-here.y)
-			if pos != at.y and ((held=="dash" and (dx==0 or dy==0)) or (held=="diagonal" and dx==dy)):
-				actions.append(pos+USE)
+			if (dx==0 or dy==0) and "dash" in held:
+				actions.append(action_code(pos,"dash"))
+			elif dx==dy and "diagonal" in held:
+				actions.append(action_code(pos,"diagonal"))
 	for action in actions:
 		var tile := action%USE
-		var powered := action>=USE
-		var bark := powered and held=="bark"
+		var spent := action_power(action) if action>=USE else ""
+		var bark := spent=="bark"
 		var dest := at.y if bark else Items.slide(board,field,plans,tile,side)
 		if dest < 0:
 			continue
 		var next_items := field
 		if not field.is_empty():
 			var moves := {}
-			next_items = Items.after(board,field,plans,side,at.y,dest,powered,tile if bark else -1,moves)
+			next_items = Items.after(board,field,plans,side,at.y,dest,spent,tile if bark else -1,moves)
 			if not moves.is_empty():
 				motion[action] = moves
 			if next_items.has("invalid"):
@@ -181,16 +196,16 @@ static func options(design: Dictionary, at: Vector3i, field: Dictionary, motion:
 		var next := at if bark else collect(board,at,dest)
 		if at.x+1 < design.boards.size() and finished(design,next,next_items):
 			next = enter(design,at.x+1)
-			var carry: String = next_items.get(Items.POCKET,"")
+			var carry := Items.inventory(next_items)
 			next_items = starting_items(design,next.x)
 			if not carry.is_empty():
-				next_items[Items.POCKET] = carry
+				Items.carry(next_items,carry)
 				next_items.sort()
 		choices[action] = [next,next_items]
 	return choices
 
-func power() -> String:
-	return items.get(Items.POCKET,"")
+func powers() -> Array[String]:
+	return Items.inventory(items)
 
 func won() -> bool:
 	return complete(level,state,items)
@@ -205,19 +220,19 @@ func _available() -> Dictionary:
 func lost() -> bool:
 	return not won() and (turns >= limit or _available().is_empty())
 
-func targets(powered := false) -> Array[int]:
+func targets(kind := "") -> Array[int]:
 	var out: Array[int] = []
 	if turns < limit:
 		for action: int in _available():
-			if (action >= USE) == powered:
+			if action_power(action)==kind:
 				out.append(action%USE)
 	return out
 
-func move_to(cell: int, powered := false) -> bool:
+func move_to(cell: int, kind := "") -> bool:
 	var width := side(level,state.x)
 	if cell < 0 or cell >= width*width:
 		return false
-	return play_action(cell+USE if powered else cell)
+	return play_action(action_code(cell,kind))
 
 func play_action(action: int) -> bool:
 	if turns >= limit or not _available().has(action):

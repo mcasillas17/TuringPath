@@ -150,7 +150,7 @@ class Course:
 		for action: int in route:
 			var landing := action % Rules.USE
 			if action >= Rules.USE:
-				required.erase(run.power())
+				required.erase(Rules.action_power(action))
 			var plans := Items.traffic(board,run.items,side)
 			for pos: int in plans:
 				if Items.distance_squared(run.state.y,pos,side)==5 or Items.distance_squared(run.state.y,plans[pos][0],side)==5:
@@ -184,12 +184,11 @@ class Course:
 		return true
 
 	func build() -> Dictionary:
-		# Take Diagonal to Dash, leave it there, and come back for it.
+		# Gather both movement powers on the way to the balls.
 		if level==69:
 			return {"start":17,"goal":10,"blocked":[2,7,9,14,21,23,26,32],
 				"balls":[18,25],"items":{20:"dash",28:"diagonal"}}
-		# At the lift, pocket Dash, trade it for Diagonal, then return to
-		# the same square under power to collect Dash for the exit.
+		# Two pickups, with a chance to keep a power for the next board.
 		if code=="Z":
 			return {"start":22,"goal":17,"blocked":[3,4,9,14,19,20,21,25,26,27,28],
 				"balls":[1,8,35],"items":{33:"dash",29:"diagonal"}}
@@ -285,7 +284,7 @@ func uses_features(entry: Dictionary, answer: Dictionary, carry: bool) -> bool:
 		var f := run.state.x
 		var side := Rules.side(entry,f)
 		if action >= Rules.USE:
-			powers.erase(run.power())
+			powers.erase(Rules.action_power(action))
 		var plans := Items.traffic(entry.boards[f],run.items,side)
 		for tile: int in plans:
 			if Items.distance_squared(run.state.y,tile,side)==5 or Items.distance_squared(run.state.y,plans[tile][0],side)==5:
@@ -298,7 +297,7 @@ func uses_features(entry: Dictionary, answer: Dictionary, carry: bool) -> bool:
 		visits.erase([f,"ice" if item.begins_with("ice") else item])
 		if not run.play_action(action):
 			return false
-		if f != run.state.x and carry and run.power().is_empty():
+		if f != run.state.x and carry and run.powers().is_empty():
 			return false
 	return powers.is_empty() and visits.is_empty()
 

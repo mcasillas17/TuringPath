@@ -184,7 +184,7 @@ func _draw() -> void:
 				draw_rect(hit.surface.grow(4),NIGHT,false,7)
 				draw_rect(hit.surface.grow(4),YELLOW,false,3)
 				break
-	if notice_time>0:
+	if notice_time>0 and screen!="walk":
 		var y := size.y-133.0
 		if screen=="title" and spread():
 			y=size.y-275

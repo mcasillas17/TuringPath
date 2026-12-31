@@ -48,7 +48,7 @@ func _initialize() -> void:
 		rise=maxi(rise,answer.minimum-previous_min)
 		previous_min=answer.minimum
 		if number==69:
-			check(answer.limit==10 and no_trade(level)==11,"Power swap must matter within the move limit")
+			check(answer.limit==9 and one_at_a_time(level)==11,"Collecting both powers should matter within the move limit")
 	for n: int in Worksheet.DEBUTS:
 		var feature: String = Worksheet.DEBUTS[n]
 		check(first.get(feature)==n,"%s should first appear at %d, found %s"%[feature,n,first.get(feature)])
@@ -68,9 +68,8 @@ func _initialize() -> void:
 	print("Largest increase ",rise,", longest two-board Fetch streak ",longest,", ",errors," failures")
 	quit(int(errors>0))
 
-# Search walk 69 again, forbidding trades but permitting spending a power
-# on the way to another. A longer budget would let players skip the lesson.
-func no_trade(level: Dictionary) -> int:
+# Compare against routes that never hold two powers simultaneously.
+func one_at_a_time(level: Dictionary) -> int:
 	var start := [Rules.enter(level,0),Rules.starting_items(level,0)]
 	var frontier := [start]
 	var seen := {start:true}
@@ -79,9 +78,9 @@ func no_trade(level: Dictionary) -> int:
 		for here: Array in frontier:
 			var options := Rules.options(level,here[0],here[1])
 			for action: int in options:
-				if action<Rules.USE and here[1].has(Rules.Items.POCKET) and here[1].get(action,"") in Rules.Items.POWERS:
-					continue
 				var after: Array = options[action]
+				if Rules.Items.inventory(after[1]).size()>1:
+					continue
 				if Rules.complete(level,after[0],after[1]):
 					return turn
 				if not seen.has(after):

@@ -175,9 +175,9 @@ func tour(shape: Vector2i, tag: String) -> void:
 		app.board.advance_time(1.0)
 	app.board.skip_ride()
 	app.board.tap(app.board.run.state.y)
-	check(app.goal_items().size()==3 and app.board.floor_id==1 and app.board.run.power()=="diagonal","Three tasks and held power")
+	check(app.goal_items().size()==3 and app.board.floor_id==1 and "diagonal" in app.board.run.powers(),"Three tasks and held power")
 	await snap("power")
-	app.power_pressed()
+	app.power_pressed("diagonal")
 	await snap("powered")
 	app.start_level(400)
 	for action in app.book.answer.route:

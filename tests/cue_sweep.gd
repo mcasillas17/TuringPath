@@ -24,7 +24,7 @@ func _initialize() -> void:
 		for input: int in answer.route:
 			board.tap(board.run.state.y)
 			if input>=64:
-				board.toggle_power()
+				board.toggle_power(Board.Rules.action_power(input))
 			board.tap(input%64)
 			board.advance_time(2.0)
 			if board.riding:

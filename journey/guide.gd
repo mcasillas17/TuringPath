@@ -19,10 +19,10 @@ const LESSONS := {
 	"sheep":["Round them up","Land on or beside sheep to","push them away. Guide one","sheep into each pen."],
 	"roam":["Wandering sheep","These sheep move even","when you’re far away. They","reverse at obstacles."],
 	"gate":["Hold the gate","Keep a sheep on the plate","to open the gate. It shuts","when the sheep moves."],
-	"dash":["Dash","Pick up the arrow. Tap","Turing, then Use Dash for","a row or column jump."],
-	"diagonal":["Diagonal","Pick up the arrow, then tap","Turing and Use Diagonal","for one diagonal jump."],
-	"bark":["Bark","Tap Turing, then Use Bark.","Tap a rock to break it or tap","Turing to scatter sheep."],
-	"swap":["Swap powers","Land on a new power to","swap it for the one you hold.","You can come back for it."],
+	"dash":["Dash","Pick up the arrow. Tap","Turing, then Dash for","a row or column jump."],
+	"diagonal":["Diagonal","Pick up the arrow, then tap","Turing and Diagonal","for one diagonal jump."],
+	"bark":["Bark","Tap Turing, then Bark.","Tap a rock to break it or tap","Turing to scatter sheep."],
+	"inventory":["Carry powers","Keep every pickup this walk.","Tap Turing, then a power.","Using it costs one move."],
 	"sign":["Two stops","Both boards share a move","limit. Each retry takes you","back to board one."]
 }
 var guide_from := "title"
@@ -58,7 +58,7 @@ func finish_lesson(course: Dictionary, floor_id: int, tasks_left: bool) -> Array
 			return [kind,name_text,"Land here for board two.","The grid changes to %d × %d."%[next_side,next_side],"Save moves for both."]
 		if not tasks_left:
 			return [kind,name_text,"Land here for board two.","Both boards share the","same move limit."]
-		return [kind,name_text,"Finish your tasks and land","here. Your power and spare","moves go to board two."]
+		return [kind,name_text,"Finish your tasks and land","here. Your powers and spare","moves go to board two."]
 	if kind=="basket":
 		return [kind,"Back to the basket","When all tasks are done,","land on the basket. Save a","move for the trip back."]
 	var heading := "Find the door" if kind=="exit" else "Reach the flag"
@@ -90,14 +90,14 @@ func board_lessons(course: Dictionary, floor_id: int, run: Rules) -> void:
 		present[key]=true
 		if kind in Items.POWERS:
 			powers+=1
-	# Keep the held power (including one from board one), the trick on
+	# Keep held powers (including any from board one), the trick on
 	# this board and the outstanding tasks ahead of completed objectives.
 	var priorities := {}
-	var held := run.power() if run else ""
-	if held!="":
-		priorities[held]=true
-	if powers>1 or (powers>0 and held!="" and held not in kinds):
-		priorities.swap=true
+	var held := run.powers() if run else []
+	for kind: String in held:
+		priorities[kind]=true
+	if powers>1 or held.size()>1 or (powers>0 and held.any(func(k: String) -> bool: return k not in kinds)):
+		priorities.inventory=true
 	if present.has("green") and not present.has("blue"):
 		priorities.green=true
 	for mechanic: String in ["gate","roam","tunnel_a","mud","ice1","blue","scooter","bike","dog","bark","dash","diagonal"]:
@@ -167,7 +167,7 @@ func lesson_icon(key: String, center: Vector2, d: float) -> void:
 		"again": glyph("again",center,d/19,EMERALD)
 		"ball": item("ball",center,d*1.3)
 		"ring": mounted(preload("res://game/ring_art.gd").tower(3),center,d)
-		"swap":
+		"inventory":
 			mounted(FieldArt.icon("dash"),center-Vector2.ONE*d*0.19,d*0.56)
 			mounted(FieldArt.icon("diagonal"),center+Vector2.ONE*d*0.19,d*0.56)
 		_: mounted(FieldArt.icon(key),center,d*0.93)

@@ -165,24 +165,38 @@ static func herd(board: Dictionary, items: Dictionary, dog: int, origin: int, si
 			return false
 	return true
 
-static func after(board: Dictionary, before: Dictionary, plans: Dictionary, side: int, origin: int, dest: int, powered: bool, bark_target: int, motion: Dictionary) -> Dictionary:
+# Negative keys are inventory slots, separate from the board. A canonical
+# order lets the solver merge paths that picked up the same set in any order.
+static func inventory(field: Dictionary) -> Array[String]:
+	var held: Array[String] = []
+	while field.has(POCKET-held.size()):
+		held.append(field[POCKET-held.size()])
+	return held
+
+static func carry(field: Dictionary, held: Array[String]) -> void:
+	for i in held.size():
+		field[POCKET-i] = held[i]
+
+static func after(board: Dictionary, before: Dictionary, plans: Dictionary, side: int, origin: int, dest: int, spent: String, bark_target: int, motion: Dictionary) -> Dictionary:
 	var items := before.duplicate()
-	if powered:
-		items.erase(POCKET)
+	var pickup: String = before.get(dest,"") if bark_target<0 else ""
+	if not spent.is_empty() or pickup in POWERS:
+		var held := inventory(before)
+		if not spent.is_empty():
+			held.erase(spent)
+			items.erase(POCKET-held.size())
+		if pickup in POWERS:
+			items.erase(dest)
+			held.append(pickup)
+			held.sort()
+		carry(items,held)
 	var bark := bark_target >= 0
 	if bark:
 		if items.get(bark_target) == "rock":
 			items.erase(bark_target)
 	else:
-		var kind: String = items.get(dest,"")
-		if kind in POWERS:
-			var old: String = items.get(POCKET,"")
-			items[POCKET] = kind
-			if old.is_empty():
-				items.erase(dest)
-			else:
-				items[dest] = old
-		elif kind=="dig":
+		var kind := pickup
+		if kind=="dig":
 			items[dest] = "pit"
 		elif kind=="hoop":
 			items.erase(dest)

@@ -198,7 +198,7 @@ func play() -> void:
 		await press("Use Dash")
 		await tap_tile(13)
 		app.board.advance_time(1.0)
-		check(app.board.run.won() and app.board.run.power()=="", "Pick up and use both powers")
+		check(app.board.run.won() and app.board.run.powers().is_empty(), "Pick up and use both powers")
 		app.choose(20)
 		await press("Editor")
 		await press("Tower")

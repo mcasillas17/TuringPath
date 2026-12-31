@@ -113,7 +113,7 @@ func review() -> void:
 	expect(app.board.attention_time==0 and app.board.selected,"Selection immediately removes ear marks")
 	app.board.tap(5)
 	app.board.advance_time(1.0)
-	expect(app.instructions(app.goal_items())[0]=="Tap Turing again","First walk explains reselection")
+	expect(app.walk_cue()=="Tap Turing again","First walk explains reselection")
 	app.retry()
 	expect(not app.entering and app.board.attention_time==0,"Instant restart")
 	finish(app.book.answer.route)
