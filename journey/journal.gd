@@ -1,4 +1,4 @@
-extends "res://journey/atlas.gd"
+extends "res://journey/trail.gd"
 
 const CAPTIONS := {
 	"home":"One paw on the door. Both eyes on me.",

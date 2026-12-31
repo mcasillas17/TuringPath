@@ -1,7 +1,5 @@
 extends "res://journey/results.gd"
 
-const Flight := preload("res://journey/flight.gd")
-const FLIGHT_SECONDS := 3.5
 var pressed_at := Vector2.ZERO
 var dragging := false
 var held := false
@@ -81,7 +79,7 @@ func settings_view() -> void:
 	var rows := [
 		["sound","Sound effects","Paws, barks and passing traffic",audio.enabled],
 		["ambient","Ambient motion","Wags, scenery and menu animations",ambient_motion],
-		["travel","Travel animations","Flights and rides between boards",travel_motion],
+		["travel","Travel animations","Flights, road trips and crossings",travel_motion],
 		["fold","Tabletop layout","In portrait, keep the board on top",tabletop]
 	]
 	plaque(area,CREAM)
@@ -114,7 +112,7 @@ func goto(view: String) -> void:
 		layout_board()
 	if name_box and view!="profile":
 		name_box.hide()
-	if view=="flight":
+	if view in ["flight","ride"]:
 		audio.play("travel")
 	if view=="title":
 		outfit=book.outfit(false)
@@ -141,11 +139,10 @@ func _process(delta: float) -> void:
 			queue_redraw()
 	var showing_notice := notice_time>0
 	notice_time=maxf(0,notice_time-delta)
-	if screen=="flight" and age>=FLIGHT_SECONDS:
-		finish_flight()
-	if screen=="map" and not held and absf(velocity)>2:
-		move_map(delta*velocity)
-		velocity*=exp(-6.2*delta)
+	if screen in ["flight","ride"] and age>=Transit.length(vehicle):
+		finish_trip()
+	if screen=="map":
+		advance_trail(delta,held or multitouch)
 	# Give brief entrances a frame per tick, including their last resting
 	# frame. Once settled, idle sprite frames need only the slower cadence.
 	var duration := 0.29
@@ -153,7 +150,9 @@ func _process(delta: float) -> void:
 		duration=0.90
 	elif screen=="title":
 		duration=0.68
-	var in_motion := (entering and ambient_motion and age-delta<duration) or screen=="flight"
+	elif screen=="map":
+		duration=0.46
+	var in_motion := (entering and ambient_motion and age-delta<duration) or screen in ["flight","ride"]
 	if in_motion or (showing_notice and notice_time==0) or ((ambient_motion or screen=="profile") and clock-last_redraw>=0.075):
 		last_redraw=clock
 		queue_redraw()
@@ -176,18 +175,8 @@ func _draw() -> void:
 		"guide": guide_view()
 		"walk": walk_view()
 		"lost","won": result_view()
-		"flight":
-			scenery("sky")
-			var mexico := region(find_chapter(flight_to))
-			var offset := extra_pane.get_center()-size*0.5 if spread() else Vector2.ZERO
-			Flight.draw(self,age/FLIGHT_SECONDS,mexico,offset)
-			var banner := size.y*0.45 if spread() else size.y*0.14
-			signboard(Rect2(54,banner-39,324,110))
-			lettering("Next stop",Vector2(216,banner-7),30,246,YELLOW)
-			lettering("Mexico City" if mexico else "Washington",Vector2(216,banner+34),53,274,WHITE)
-			note_sign("Tap to skip",Vector2(216,banner+122 if spread() else size.y-67),283)
-			touch(view_rect(),"land",finish_flight)
-	if spread() and not compact() and screen not in ["confirm","walk","lost","won","title","flight","profile","closet","map","jump","card"]:
+		"flight","ride": travel_view()
+	if spread() and not compact() and screen not in ["confirm","walk","lost","won","title","flight","ride","profile","closet","map","jump","card"]:
 		companion()
 	if not focus_id.is_empty():
 		for hit: Dictionary in hits:
@@ -321,7 +310,7 @@ func back() -> void:
 		"title": return
 		"directory": goto("map")
 		"jump": goto(jump_from)
-		"flight": finish_flight()
+		"flight","ride": finish_trip()
 		"confirm": goto("walk")
 		"walk":
 			if board.riding:
@@ -410,4 +399,4 @@ func _input(event: InputEvent) -> void:
 				KEY_RIGHT: swipe(1)
 				KEY_UP, KEY_DOWN:
 					if screen=="map":
-						move_map(106*zoom*(1 if event.keycode==KEY_UP else -1))
+						move_map(stride()*(1 if event.keycode==KEY_UP else -1))

@@ -1,5 +1,6 @@
 extends "res://journey/canvas.gd"
 
+const Transit := preload("res://journey/transit.gd")
 const Designs := preload("res://core/designs.gd")
 const Catalog := Designs.Catalog
 const Rules := Designs.Rules
@@ -7,7 +8,6 @@ const Solver := Designs.Solver
 const Items := Rules.Items
 const TOURS := ["First walks","Side by side","Grand tour"]
 const TOUR_RANGES := ["1–200","201–520","521–840"]
-const PIN_COLORS := [Color("ffc452"),Color("fff8c2"),Color("d97736")]
 var book: Designs
 var chapters: Array[Dictionary] = []
 var complete := {}
@@ -21,8 +21,9 @@ var zoom := 1.0
 var focus_index := 0.0
 var velocity := 0.0
 var screen := "title"
-var flight_to := -1
-var flight_play := false
+var destination := -1
+var play_on_arrival := false
+var vehicle := ""
 var last_chapter := 0
 var day := ""
 var profile := ConfigFile.new()
@@ -125,10 +126,11 @@ func first_unplayed(id: int) -> int:
 
 func travel(index: int, play: bool = false) -> void:
 	var dest := find_chapter(index)
-	if travel_motion and region(last_chapter)!=region(dest):
-		flight_to = index
-		flight_play = play
-		goto("flight")
+	vehicle=Transit.mode(chapters[last_chapter].place,chapters[dest].place,region(last_chapter)!=region(dest))
+	if travel_motion and not vehicle.is_empty():
+		destination=index
+		play_on_arrival=play
+		goto("flight" if vehicle=="plane" else "ride")
 	else:
 		arrive(index,play)
 
@@ -143,9 +145,9 @@ func arrive(index: int, play: bool) -> void:
 	else:
 		goto("map")
 
-func finish_flight() -> void:
-	if screen=="flight":
-		arrive(flight_to,flight_play)
+func finish_trip() -> void:
+	if screen in ["flight","ride"]:
+		arrive(destination,play_on_arrival)
 
 func neighbor(step: int) -> void:
 	var id := clampi(chapter+step,0,chapters.size()-1)
@@ -306,160 +308,3 @@ func page_nav(center: Vector2, width: float, pages: int) -> void:
 	square(center.x-width/2+26,center.y,"prev",turn_page.bind(-1))
 	square(center.x+width/2-26,center.y,"next",turn_page.bind(1))
 	note_sign("Page %d of %d" % [directory_page+1,pages],center,width-128,28)
-
-func pin(index: float) -> Vector2:
-	var local := index-float(chapters[chapter].start)
-	var y := size.y*0.5+(focus_index-index)*106*zoom
-	return Vector2(216+sin(local*1.05-0.25)*119*minf(zoom,1.0),y).round()
-
-func move_map(dy: float) -> void:
-	var c := chapters[chapter]
-	focus_index=clampf(focus_index+dy/(106*zoom),c.start,c.last)
-	queue_redraw()
-
-func magnify(factor: float, anchor_y: float) -> void:
-	var old := zoom
-	zoom=clampf(zoom*factor,0.72,1.55)
-	move_map((anchor_y-size.y*0.5)*(1-zoom/old))
-
-func trail_backdrop(place: String) -> void:
-	scenery(place,0.08)
-	# Keep the skyline and fade the painted path into the map's green ink.
-	var r := view_rect()
-	var ink := Color("153f43")
-	var sky := Color(ink,0.35)
-	var horizon := r.position.y+r.size.y*0.61
-	var area := PackedVector2Array([r.position,Vector2(r.end.x,r.position.y),Vector2(r.end.x,horizon),Vector2(r.position.x,horizon)])
-	draw_polygon(area,PackedColorArray([sky,sky,ink,ink]))
-	box(Rect2(r.position.x,horizon,r.size.x,r.end.y-horizon),ink)
-	var grid := Color("fff4d711")
-	for x in range(floori(r.position.x),ceili(r.end.x),52):
-		box(Rect2(x,r.position.y,1,r.size.y),grid)
-	for y in range(floori(r.position.y),ceili(r.end.y),52):
-		box(Rect2(r.position.x,y,r.size.x,1),grid)
-
-func trail_view() -> void:
-	var c := chapters[chapter]
-	trail_backdrop(c.place)
-	var nearest := clampi(roundi(focus_index),c.start,c.last)
-	var radius := clampf(zoom*33,26,39)
-	var top := 1.0 if spread() else 164.0
-	var bottom := size.y-2 if spread() else size.y-164
-	var start := maxi(c.start,floori(focus_index-9))
-	var end := mini(c.last,ceili(focus_index+9))
-	# A few fading paw prints lead into and out of each stretch.
-	for side in [-1,1]:
-		var endpoint := pin(c.start if side==1 else c.last)
-		for i in 6:
-			var walk := endpoint+Vector2((11 if i%2==0 else -11)+sin(i*0.8)*22,side*(73+i*36))
-			if walk.y>top+20 and walk.y<bottom-20:
-				paw(walk,28,Color(PARCHMENT,0.50-i*0.075))
-	var points := PackedVector2Array()
-	for n in range(start*20,end*20+1):
-		var point := pin(n/20.0)
-		if point.y>top and point.y<bottom:
-			points.append(point)
-	if points.size()>1:
-		draw_polyline(points,Color("321b2bd2"),19)
-		draw_polyline(points,Color("fed38c"),13)
-		for i in range(0,points.size(),3):
-			draw_circle(points[i],3,Color("a66741"))
-	for index in range(start,end+1):
-		var point := pin(index)
-		if point.y<top+maxf(50,radius+10) or point.y>bottom-radius-15:
-			continue
-		if held_id=="level%d"%index:
-			point.y+=3
-		var highlight := index==selected
-		var won := index in complete
-		var pal := PIN_COLORS if highlight else (JADE if won else CREAM)
-		if index==nearest:
-			# The white brackets follow the preview. Gold stays with Turing.
-			var d := radius+13
-			glyph("next",point-Vector2(d,0),1.6,WHITE)
-			glyph("prev",point+Vector2(d,0),1.6,WHITE)
-		if highlight:
-			draw_circle(point,radius+7+(2*sin(clock*4) if ambient_motion else 0.0),Color("fff59dad"))
-		draw_circle(point+Vector2(0,6),radius+2,NIGHT)
-		draw_circle(point+Vector2(0,4),radius,pal[2])
-		draw_circle(point,radius+2,NIGHT)
-		draw_circle(point,radius-1,pal[1])
-		draw_circle(point+Vector2(0,2),radius-5,pal[0])
-		lettering(str(index+1),point,35,radius*1.65,WHITE if won and not highlight else PLUM)
-		if won:
-			var offset := point+Vector2(0.74,0.74)*radius
-			draw_circle(offset,12,NIGHT)
-			draw_circle(offset,10,MINT)
-			glyph("check",offset,1)
-		if highlight:
-			var pup := point+Vector2(94 if point.x<216 else -94,-3)
-			sitting(pup,83,idle_pose())
-			touch(centered(pup,Vector2(62,70)),"pup",level_chosen.emit.bind(index))
-		touch(centered(point,Vector2.ONE*radius*2.1),"level%d"%index,level_chosen.emit.bind(index))
-	trail_controls(nearest)
-
-func trail_controls(nearest: int) -> void:
-	var c := chapters[chapter]
-	var mid := extra_pane.get_center() if spread() else size*0.5
-	var width := minf(extra_pane.size.x-28,400) if spread() else 400.0
-	var separation := minf(240,extra_pane.size.y*0.38) if spread() else size.y*0.5-47
-	var top := mid.y-separation
-	var base := mid.y+separation
-	var x := mid.x-width/2
-	square(x+25,top,"home",view_requested.emit.bind("title"))
-	var locate := Rect2(x+63,top-27,width*0.39,54)
-	button(locate,"","locate",arrive.bind(selected,false),CREAM)
-	var center := locate.get_center()+Vector2(0,3 if held_id=="locate" else 0)
-	paw(Vector2(locate.position.x+22,center.y),24,PLUM)
-	lettering("Find Turing",center+Vector2(14,-1),26,locate.size.x-44,PLUM)
-	var other := Rect2(locate.end.x+11,top-27,x+width-locate.end.x-11,54)
-	if selected!=route_index:
-		var action := "Next · Walk %d" if selected+1==route_index else "Back to walk %d"
-		button(other,action%(route_index+1),"route",travel.bind(route_index),JADE,"",26)
-	else:
-		cut(other,DEEP)
-		small("Drag the trail",other.get_center().x,top-11,17,other.size.x-16,WHITE)
-		small("or tap a number.",other.get_center().x,top+10,17,other.size.x-16,WHITE)
-
-	# Keep the chapter arrows with their destination, away from Play.
-	var y := top+83
-	var header := centered(Vector2(mid.x,y),Vector2(width-121,84))
-	var face := header
-	face.position.y+=roundf((1.0-settle(0.18))*9)
-	trail_sign(face,false)
-	var baseline := face.get_center().y
-	lettering(Places.name_of(c.place),Vector2(mid.x,baseline-15),36,header.size.x-27,WHITE)
-	var progress := "%d–%d   ·   This stretch %d/%d"%[c.start+1,c.last+1,c.count,c.last-c.start+1]
-	small(progress,mid.x,baseline+19,17,header.size.x-25,YELLOW)
-	touch(header,"where",directory)
-	if chapter>0:
-		square(x+25,y,"prev",neighbor.bind(-1))
-	if chapter+1<chapters.size():
-		square(x+width-25,y,"next",neighbor.bind(1))
-
-	var tall := spread() and separation>180
-	var card := centered(Vector2(mid.x,base-(126 if tall else 83)),Vector2(width,164 if tall else 86))
-	plaque(card)
-	var title := card.get_center()
-	var play_at := title
-	var title_width := width-32
-	var play_width := width-86
-	if tall:
-		title.y-=39
-		play_at.y+=31
-	else:
-		play_width=width*0.43
-		title_width=width-play_width-36
-		title.x-=play_width*0.5+4
-		play_at.x=card.end.x-play_width/2-13
-	var name_text: String = book.levels[nearest].title
-	var split := name_text.find(" ",maxi(1,floori(name_text.length()*0.5)-3))
-	if not tall and split>0 and TITLE.get_string_size(name_text,HORIZONTAL_ALIGNMENT_LEFT,-1,26).x>title_width:
-		lettering(name_text.left(split),title-Vector2(0,14),29,title_width,DEEP)
-		lettering(name_text.substr(split+1),title+Vector2(0,14),29,title_width,DEEP)
-	else:
-		lettering(name_text,title,35,title_width,DEEP)
-	button(centered(play_at,Vector2(play_width,55)),"Play walk %d"%(nearest+1),"playpin",level_chosen.emit.bind(nearest),GOLD,"play",31)
-	var w := (width-12)*0.5
-	button(Rect2(x,base-27,w,54),"Destinations","show",directory,JADE,"",30)
-	button(Rect2(x+w+12,base-27,w,54),"Go to walk","jump",open_jump,JADE,"",30)

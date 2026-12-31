@@ -2,18 +2,25 @@
 
 Take Turing, a blue merle Miniature American Shepherd, from his Redmond apartment to Marymoor Park, across Washington and on to Mexico City. This offline Godot 4.7.2 playtest has 840 walks with 1,480 boards, 16 illustrated locations and a Daily Walk.
 
+<p align="center">
+  <img src="docs/screens/marymoor.png" alt="Turing on the Marymoor Park trail at walk 25" width="30%">
+  <img src="docs/screens/ferry.png" alt="Turing on the bow of the ferry to Bainbridge Island" width="30%">
+  <img src="docs/screens/xochimilco.png" alt="Lily pad trail on the Xochimilco canals" width="30%">
+</p>
+
 ## Play
 
 On Mac, open **Turing Path.app** from the playtest folder. To run from source, double-click **Play.command** or open **project.godot** and press **F5**. Use **Editor.command** for the level designer. See [mobile and desktop builds](docs/EXPORT.md) for packaging, Android installation considerations and iOS signing.
 
 - **Start walking** opens your first walk. **Continue** shows the next campaign walk and its location. Replaying an earlier puzzle or trying a later one keeps this place on the trail. Starting a walk begins a fresh attempt.
-- **Map** opens the trail. Drag vertically, pinch to zoom and swipe sideways to change chapters. Tap a numbered pin to play it. **Find Turing** centers the selected pin. White arrows follow the walk in the preview as you scroll. **Back to walk** returns to your campaign pin. On desktop, scroll to pan or hold Command or Ctrl while scrolling to zoom.
-- **Go to walk** on the map opens a keypad for walks 1–840. Check the title and destination, then tap **Play walk**. On a keyboard, type a walk number directly from the title, map or Destinations and press Enter. G opens the keypad, Backspace erases a digit, Delete clears the number and Escape cancels. Direct jumps skip the flight. The map remembers your last test walk separately from Continue. You still have to complete a walk to earn its checkmark or bandana.
-- **Destinations** shows 48 chapters in three tours. Use the tour tabs and page arrows to jump ahead. All walks are open for playtesting. Crossing between Washington and Mexico triggers a flight. Tap to skip.
+- **Map** opens the trail. Drag vertically to see Turing hop between walks, pinch to zoom and swipe sideways to change chapters. Tap a numbered marker, Turing or **Play** to start. **My trail** centers the selected walk. On a detour, the pin shows your campaign walk number instead. Tap it to return. On desktop, scroll to pan or hold Command or Ctrl while scrolling to zoom.
+- **Places** or the location sign opens all 48 chapters across three tours. Use the tour tabs and page arrows to jump ahead. On a two-pane display, tap the postcard to visit the next stop. All walks are open for playtesting.
+- **Travel** with Turing by ferry around the islands, by trajinera on the canals, by bus into town and by plane between Washington and Mexico. Tap anywhere to skip a trip.
+- **Go to walk** on the map opens a keypad for walks 1–840. Check the title and destination, then tap **Play walk**. On a keyboard, type a walk number directly from the title, map or Destinations and press Enter. G opens the keypad, Backspace erases a digit, Delete clears the number and Escape cancels. Direct jumps skip travel animations. The map remembers your last test walk separately from Continue. You still have to complete a walk to earn its checkmark or bandana.
 - **Daily Walk** gives everyone on this version the same puzzle for the UTC date. Your best move count for that day stays on the device.
 - **Journal** collects memories and eight keepsakes. New first visits record the walk and bandana worn in the photo. Earlier visits keep their existing progress without an inferred date or outfit. The journal counts all visits to a place, while the map counts the current stretch. Tap **Profile** to set a local name and avatar. After a win choose **Postcard** to save a spoiler-free PNG to Pictures. If the phone blocks direct saving, take a screenshot of the card.
 - **?** opens an illustrated field guide. During a puzzle or after a miss, **Guide** opens on the relevant rule and current exit. Tap Turing on the first turn of a teaching walk to see a short tip.
-- **Settings** under the gear lets you change sound effects, ambient motion and travel animations. Switch off ambient motion to skip the title and journal animations. Those preferences are saved locally. You can still tap a flight or crossing to skip it with animations enabled.
+- **Settings** under the gear lets you change sound effects, ambient motion and travel animations. Switch off ambient motion to stop the map scenery and skip the title and journal animations. Those preferences are saved locally. You can still tap a trip or crossing to skip it with animations enabled.
 - Use Tab or Shift+Tab to focus menu buttons, then press Enter or Space. Escape goes back. You can use the arrow keys to explore the trail.
 
 ### Tablets and foldables
@@ -102,10 +109,10 @@ for suite in check designs field tower wardrobe progress workbench input daily j
 do
     godot --headless --script "res://tests/$suite.gd"
 done
-for suite in scenery hop board_journey journal walk_ui menus motion
+for suite in scenery hop board_journey journal walk_ui menus motion trail
 do
     godot --script "res://tests/$suite.gd"
 done
 ```
 
-Run the final seven suites with a graphical display. See the [UI review](docs/UI-REVIEW.md) to repeat the screenshot checks. The journey suite solves every original puzzle and replays the worksheet moves, independently of saved edits. The guide suite checks first lessons, carried powers, prompts and matching exits during every stored solution. The layout suite tests selection, rotation during a jump, hinge clearance and tabletop controls.
+Run the final eight suites with a graphical display. See the [UI review](docs/UI-REVIEW.md) to repeat the screenshot checks. The journey suite solves every original puzzle and replays the worksheet moves, independently of saved edits. The guide suite checks first lessons, carried powers, prompts and matching exits during every stored solution. The layout suite tests selection, rotation during a jump, hinge clearance and tabletop controls.

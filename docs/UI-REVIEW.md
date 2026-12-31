@@ -12,7 +12,7 @@ The board stays in place during play and after a failed attempt. The illustratio
 | Retry | A failed attempt keeps the final position visible and explains the outstanding tasks. Guide opens on the same board. On board two, the retry warns that both boards will restart. |
 | First visit | A taped snapshot and caption appear with the next action. The journal remembers the first visit’s bandana. Older records without this information remain unstamped. |
 | Repeat visit | Turing looks at the exit or delivers the ball. Next is available immediately. A newly earned bandana has an optional Wear action. |
-| Map and Go to walk | The selected pin stays with Turing. White arrows and a title follow the nearest pin as the map scrolls. Entering 697 waits for confirmation. The map remembers the detour, and Continue remembers the campaign. |
+| Map and Go to walk | Turing hops to the nearest marker as the ticket changes. Tap him, the marker or the ticket’s Play button to begin. Entering 697 waits for confirmation. The map remembers the detour, and Continue remembers the campaign. |
 | Journal and Bandanas | Journal counts all visits to each place. The map counts this stretch. Check Profile, Wearing, Preview and the separate action to view a milestone walk. |
 | Crossings | Skip the first elevator at 201 or let it play. In Xochimilco check the boat’s reflection and water lilies. |
 | Settings | Each row is tappable, with labeled switches. The tabletop preference lasts for the session. |
@@ -27,10 +27,17 @@ The second review found three things that interrupted the walk. A yellow border 
 - A follow-up inspection found that the short-screen crop put Turing on the fence. Check his paws and the ball against the path on short phones and portrait tablets. On a small board the marks beside his ear should stand out from the texture of the floor.
 - The motion suite takes 54 samples. It checks live controls at 0, 80, 180, 350 and 800 ms on the title, opening walk, first visit, replay, reward, basket and Daily Walk screens. It checks that disabling ambient motion yields identical images over time. It also changes layout during a win and taps Next walk on the first frame.
 
+## Traveling with Turing
+
+- Drag along the trail at Marymoor. Turing should land above the highlighted number as the distant trees move more slowly. His bandana should match your choice. Use **My trail** to recenter him. On a detour, the pin should name the campaign walk.
+- From the last marker in a chapter, travel from Marymoor to Redmond by bus, from Kirkland to Bainbridge by ferry, from Cascade Pass to Xochimilco by plane and from Xochimilco to Coyoacán by trajinera. Skip once, then let the return trip run. Switch to a folded layout mid-trip and check that the destination stays in view.
+- With travel animations off, changing places should take you there directly. With ambient motion off, leave the trail still and check that the scenery remains steady. A direct lookup should always bypass the trip.
+- The trail suite inspected 862 rendered frames and 11,673 actions across seven simulated layouts. It checked the first and last walks of all 48 chapters, both zoom extremes, the four vehicles, a change of display during a trip and the separation between browsing and Continue.
+
 ## Checks and limits
 
-- The Godot screenshot suite covers 15 screens in 40 states across seven layouts. It captured 280 frames and inspected 1,501 controls, including full-screen skip actions. It checks placement, center taps, artwork overlap and the size of menu hit rectangles. One custom stress fixture carries a power from a 4×4 board to an 8×8 board with three goals. It is separate from the campaign.
-- The player suite exercises 522 clicks, including ball-first collection, exhausting a move budget, retry after viewing help, returning to the route after restarting during a detour, and wearing a reward. Journal tests cover 975 input and layout checks.
+- The Godot screenshot suite covers 15 screens in 40 states across seven layouts. It captured 280 frames and inspected 1,495 controls, including full-screen skip actions. It checks placement, center taps, artwork overlap and the size of menu hit rectangles. One custom stress fixture carries a power from a 4×4 board to an 8×8 board with three goals. It is separate from the campaign.
+- The player suite exercises 522 clicks, including ball-first collection, exhausting a move budget, retry after viewing help, returning to the route after restarting during a detour, and wearing a reward. Journal tests cover 973 input and layout checks.
 - The guide suite walks 15,061 campaign moves and nine daily solutions. It checks the current exit and any held power on page one, plus both play and retry entry points for 28 teaching walks. The routine blue-square prompt appeared five times across the stored campaign solutions, all in walks 1 and 2. These counts describe automated routes.
 - The narrowest standard capture was 320 × 568. Other captures cover portrait and landscape phones, portrait and landscape tablets, a book fold and a tabletop fold. Keyboard appearance, safe areas and hinge geometry were simulated.
 - Thirteen selected foreground and background pairs measured at least 5.73:1. The benchmark for ordinary text was 4.5:1 from [WCAG contrast guidance](https://www.w3.org/WAI/WCAG22/Understanding/contrast-minimum.html). These measurements use palette colors. They exclude artwork, individual rasterized edge pixels and native system widgets.
@@ -48,6 +55,7 @@ Run the following from a fresh import with a graphical display. Give the command
 ```sh
 godot --script res://tests/menus.gd -- /absolute/path/to/empty-folder
 godot --script res://tests/motion.gd -- /absolute/path/to/another-empty-folder
+godot --script res://tests/trail.gd -- /absolute/path/to/empty-trail-folder
 ```
 
 The [playtest guide](../README.md) lists the interaction and solver suites. The captures use an isolated player profile. They show staged game states and never credit a level to the real player.
