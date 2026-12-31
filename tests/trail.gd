@@ -46,7 +46,7 @@ func frame(name: String) -> void:
 			check(minf(conflict.size.x,conflict.size.y)<3,"Overlap "+hit.id+" "+str(conflict))
 		seen.append(rect)
 	if app.screen=="map":
-		check(has("playpin") and has("jump") and has("show"),"Missing map controls")
+		check(has("playpin") and has("locate") and not has("jump") and has("show"),"Missing map controls")
 		if app.spread() or app.page_slide==1:
 			check(has("level%d"%app.focus_index),"Missing stamp")
 		elif app.zoom<=1.0 and app.page_slide==0:
@@ -75,12 +75,21 @@ func fit(label: String) -> void:
 
 func examine() -> void:
 	app.profile=ConfigFile.new()
+	app.complete.clear()
+	app.route_index=0
+	for visit in app.chapters:
+		visit.count=0
 	for i in app.chapters.size():
 		var c := app.chapters[i]
 		var pins := [c.start,c.last]
 		if i<16:
 			pins.insert(1,floori((c.start+c.last)*0.5))
 		for index: int in pins:
+			# Recreate a campaign that has reached this point in order.
+			for prior in range(app.route_index,index):
+				app.complete[prior]=true
+				app.chapters[app.find_chapter(prior)].count+=1
+			app.route_index=index
 			app.arrive(index,false)
 			app.age=1.5
 			await frame("%03d-%s"%[index+1,c.place] if form=="phone" and index==c.start else "")
@@ -223,11 +232,6 @@ func interactions() -> void:
 	app.travel(55,true)
 	app._process(4.0)
 	check(app.selected==55 and app.screen=="walk" and app.board.run.turns==0,"Automatic arrival starts intended puzzle")
-	app.arrive(120,false)
-	app.open_jump()
-	app.jump_digits="56"
-	app.play_jump()
-	check(app.selected==55 and app.screen=="walk","Lookup bypasses transfers")
 	app.travel_motion=false
 	for row: Array in RIDES:
 		app.arrive(row[0],false)
@@ -245,6 +249,10 @@ func park_return() -> void:
 	fit("square")
 	app.profile=ConfigFile.new()
 	app.ambient_motion=true
+	app.complete.clear()
+	for visit in app.chapters:
+		visit.count=0
+	app.route_index=10
 	app.arrive(10,false)
 	await frame("fetch-field")
 	check(has("site10"),"Fetch Field and Turing visible at entry")
@@ -253,11 +261,11 @@ func park_return() -> void:
 	var edge := Vector2(-81,348)
 	app.magnify(1.35,edge)
 	check(app.zoom>1,"Map responds to pinch outside the central strip")
-	app.open_jump()
-	app.jump_digits="221"
-	app.play_jump()
+	app.complete.erase(220)
+	app.route_index=220
+	app.start_level(220)
 	app.finish_walk()
-	check(app.screen=="won" and 220 in app.complete,"Direct walk marked complete")
+	check(app.screen=="won" and 220 in app.complete,"Next walk marked complete")
 	app.goto("map")
 	check(app.previous_visit==0 and app.revealed==1,"Win before opening the park still lifts the clouds")
 	app.goto("title")
@@ -266,6 +274,7 @@ func park_return() -> void:
 	app.profile.erase_section("discoveries")
 	app.save_profile()
 	app.load_campaign()
+	app.route_index=10
 	app.arrive(10,false)
 	check(app.previous_visit==1 and app.revealed==1,"Pre-map saves retain previously completed visits")
 

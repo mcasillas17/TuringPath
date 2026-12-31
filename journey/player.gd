@@ -172,7 +172,6 @@ func _draw() -> void:
 		"settings": settings_view()
 		"confirm": confirm_view()
 		"map": trail_view()
-		"jump": jump_view()
 		"directory": directory_view()
 		"closet": closet_view()
 		"album": album_view()
@@ -182,7 +181,7 @@ func _draw() -> void:
 		"walk": walk_view()
 		"lost","won": result_view()
 		"flight","ride": travel_view()
-	if spread() and not compact() and screen not in ["confirm","walk","lost","won","title","flight","ride","profile","closet","map","jump","card"]:
+	if spread() and not compact() and screen not in ["confirm","walk","lost","won","title","flight","ride","profile","closet","map","card"]:
 		companion()
 	if not focus_id.is_empty():
 		for hit: Dictionary in hits:
@@ -327,7 +326,6 @@ func back() -> void:
 			else:
 				goto("title")
 		"directory": goto("map")
-		"jump": goto(jump_from)
 		"flight","ride": finish_trip()
 		"confirm": goto("walk")
 		"walk":
@@ -344,25 +342,6 @@ func back() -> void:
 # Tab cycles through the same actions a finger can reach. Never leave
 # focus on a disappearing map pin, and keep keyboard use out of name entry.
 func menu_key(event: InputEventKey) -> bool:
-	if screen in ["map","directory","title","jump"] and not (event.ctrl_pressed or event.meta_pressed or event.alt_pressed):
-		var code := event.keycode
-		var number := -1
-		if code>=KEY_0 and code<=KEY_9:
-			number=code-KEY_0
-		elif code>=KEY_KP_0 and code<=KEY_KP_9:
-			number=code-KEY_KP_0
-		if screen!="jump" and (number>=0 or code==KEY_G):
-			open_jump()
-			if code==KEY_G:
-				return true
-		if screen=="jump":
-			if number>=0 or code in [KEY_BACKSPACE,KEY_DELETE]:
-				focus_id=""
-				edit_jump(str(number) if number>=0 else ("erase" if code==KEY_BACKSPACE else "clear"))
-				return true
-			if code in [KEY_ENTER,KEY_KP_ENTER] and focus_id.is_empty():
-				play_jump()
-				return true
 	if event.keycode==KEY_TAB:
 		if hits.is_empty():
 			return false

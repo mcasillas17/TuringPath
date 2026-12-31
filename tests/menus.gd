@@ -83,16 +83,13 @@ func tour(shape: Vector2i, tag: String) -> void:
 	await snap("title")
 	app.goto("settings")
 	await snap("settings")
+	for i in 21:
+		app.complete[i]=true
+		app.chapters[app.find_chapter(i)].count+=1
+	app.route_index=21
 	app.arrive(21,false)
 	app.zoom=1.0
 	await snap("map")
-	app.open_jump()
-	await snap("jump")
-	app.jump_digits="841"
-	await snap("invalid")
-	app.jump_digits="697"
-	await snap("preview")
-	app.back()
 	app.magnify(0.72,app.map_area().get_center())
 	await snap("zoom")
 	app.open_section(1)
@@ -116,9 +113,14 @@ func tour(shape: Vector2i, tag: String) -> void:
 	app.edit_name()
 	await snap("profile")
 	app.goto("title")
+	app.complete.clear()
+	for visit in app.chapters:
+		visit.count=0
+	app.route_index=400
 	app.travel(400)
 	app.age=1.6
 	await snap("plane")
+	app.route_index=21
 	app.start_level(21)
 	await snap("walk")
 	app.board.tap(app.board.run.state.y)
@@ -140,6 +142,7 @@ func tour(shape: Vector2i, tag: String) -> void:
 	await snap("retry-guide")
 	app.daily_walk()
 	await snap("daily")
+	app.route_index=699
 	app.start_level(699)
 	app.board.tap(app.board.run.state.y)
 	await snap("harvest")
@@ -150,6 +153,7 @@ func tour(shape: Vector2i, tag: String) -> void:
 			app.board.skip_ride()
 			await snap("harvest-two")
 			break
+	app.route_index=200
 	app.start_level(200)
 	for action: int in app.book.answer.route:
 		app.board.take_off(action)
@@ -182,6 +186,7 @@ func tour(shape: Vector2i, tag: String) -> void:
 	await snap("power")
 	app.power_pressed("diagonal")
 	await snap("powered")
+	app.route_index=400
 	app.start_level(400)
 	for action in app.book.answer.route:
 		app.board.take_off(action)
@@ -193,6 +198,7 @@ func tour(shape: Vector2i, tag: String) -> void:
 			app.leave_attempt(true)
 			await snap("confirm")
 			break
+	app.route_index=0
 	app.start_level(0)
 	app.board.tap(5)
 	await snap("miss")
@@ -205,6 +211,7 @@ func tour(shape: Vector2i, tag: String) -> void:
 	await snap("win")
 	await app.print_postcard()
 	await snap("postcard")
+	app.route_index=9
 	app.start_level(9)
 	for action in app.book.answer.route:
 		app.board.take_off(action)
@@ -213,6 +220,7 @@ func tour(shape: Vector2i, tag: String) -> void:
 	await snap("reward")
 	app.put_on_reward()
 	await snap("wear")
+	app.route_index=10
 	app.start_level(10)
 	for action in app.book.answer.route:
 		app.board.take_off(action)
@@ -220,6 +228,7 @@ func tour(shape: Vector2i, tag: String) -> void:
 	await snap("memory")
 	app.album()
 	await snap("record")
+	app.route_index=21
 	app.start_level(21)
 	for action in app.book.answer.route:
 		app.board.take_off(action)
@@ -259,7 +268,7 @@ func review() -> void:
 	await tour(Vector2i(713,817),"book")
 	await tour(Vector2i(400,840),"tabletop")
 	check(small.is_empty(),"Undersized tap targets")
-	check(seen.size()==15,"Missing screen "+str(seen.keys()))
+	check(seen.size()==14,"Missing screen "+str(seen.keys()))
 	surface.queue_free()
 	await process_frame
 	for file in DirAccess.get_files_at(folder):

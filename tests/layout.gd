@@ -56,6 +56,7 @@ func check_shapes() -> void:
 	root.add_child(shell)
 	player.audio.enabled=false
 	player.board.set_process(false)
+	player.route_index=21
 	player.start_level(21)
 	var ref := player.board.run
 	var shapes := [Vector2i(320,740),Vector2i(393,852),Vector2i(768,1024),Vector2i(1280,800),Vector2i(844,390),Vector2i(690,829),Vector2i(850,880),Vector2i(1040,810),Vector2i(1536,2048),Vector2i(344,882)]
@@ -84,18 +85,13 @@ func check_shapes() -> void:
 	player.toggle_tabletop()
 	check(not player.spread(),"Return to one column")
 	player.goto("map")
-	player.open_jump()
-	player.edit_jump("8")
-	player.edit_jump("4")
+	player.open_section(1)
+	player._process(1)
 	await resize_game(Vector2i(850,800),Rect2(0,27,850,735),[Rect2(414,0,22,800)])
-	check(player.spread() and player.jump_digits=="84","Opening a fold preserves the walk number")
-	for hit: Dictionary in player.hits:
-		if hit.id=="digit_0":
-			await click(player.get_global_transform()*hit.rect.get_center())
-			break
-	check(player.jump_index()==839,"Complete number on the keypad after unfolding")
+	check(player.spread() and player.focus_index==21,"Opening a fold preserves the current stamp")
+	check(not player.hits.any(func(hit: Dictionary) -> bool: return hit.id=="level22"),"Next stamp stays locked")
 	await resize_game(Vector2i(390,837),Rect2(0,40,390,770))
-	check(not player.spread() and player.jump_index()==839,"Folding back keeps the preview")
+	check(not player.spread() and player.focus_index==21,"Folding back keeps the preview")
 	shell.queue_free()
 	await process_frame
 	for file in DirAccess.get_files_at(folder):

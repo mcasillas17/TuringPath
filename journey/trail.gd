@@ -56,15 +56,15 @@ func field_rect() -> Rect2:
 	return r
 
 func goto(view: String) -> void:
-	var returning := screen in ["jump","directory"] and not map_key.is_empty()
-	var after_win := screen=="won"
+	var returning := screen=="directory" and not map_key.is_empty()
+	var after_win := screen=="won" and day.is_empty()
 	super.goto(view)
 	if screen!="map":
 		return
 	if returning:
 		previous_visit=revealed
 		return
-	if after_win and selected+1==route_index and route_index<=chapters[chapter].last:
+	if after_win and advanced_route and route_index<=chapters[chapter].last:
 		focus_index=route_index
 	else:
 		focus_index=selected
@@ -93,7 +93,7 @@ func goto(view: String) -> void:
 
 func arrive(index: int, play: bool) -> void:
 	# A directory selection can replace the current painting, unlike Back.
-	if not play:
+	if not play and walk_unlocked(index):
 		map_key=""
 	super.arrive(index,play)
 
@@ -117,7 +117,7 @@ func load_landscape() -> void:
 func load_campaign() -> void:
 	super.load_campaign()
 	# Only wins from before the illustrated maps count as already seen.
-	# A new win via Next or direct lookup still gets its first reveal.
+	# A new win via Next or Continue still gets its first reveal.
 	if profile.has_section("discoveries"):
 		return
 	var visits := {}
@@ -143,19 +143,19 @@ func overview_zoom() -> float:
 func open_section(id: int) -> void:
 	if id<0 or id>=sections.size() or sections[id].visit>revealed:
 		return
+	var site := sections[id]
+	var target := playable_in(site)
+	if target<0:
+		say("Unlocks after walk %d"%site.start)
+		return
 	if not page_open and not spread():
 		return_camera=camera_at
 		return_zoom=zoom
 		slide_page(true)
 	var origin: Vector2=current_section().at
 	section_id=id
-	var site := current_section()
-	if focus_index<site.start or focus_index>site.last:
-		focus_index=site.start
-		for index in range(site.start,site.last+1):
-			if index not in complete:
-				focus_index=index
-				break
+	if focus_index<site.start or focus_index>site.last or not walk_unlocked(focus_index):
+		focus_index=target
 	var aim: Vector2=site.at
 	if not spread():
 		aim.y-=.05
@@ -175,6 +175,8 @@ func close_page() -> void:
 	queue_redraw()
 
 func preview_stamp(index: int) -> void:
+	if not walk_unlocked(index):
+		return
 	focus_index=index
 	queue_redraw()
 
@@ -307,7 +309,7 @@ func trail_view() -> void:
 			if j not in complete:
 				done=false
 				break
-		wooden_sign(row[1],s.name,i==section_id,done,"site%d"%s.start,open_section.bind(i))
+		wooden_sign(row[1],s.name,i==section_id,done,playable_in(s)<0,"site%d"%s.start,open_section.bind(i))
 	map_header(header,pane.size.x,map_key,directory)
 	if spread():
 		var paper := view_rect()

@@ -209,6 +209,8 @@ func title_view() -> void:
 	title_portrait(middle,diameter)
 	var first := complete.is_empty() and not profile.has_section_key("walk","next")
 	var label := "Start walking" if first else "Continue · Walk %d" % (route_index+1)
+	if route_index in complete:
+		label="Replay · Walk %d"%(route_index+1)
 	var place := Places.name_of(book.levels[route_index].place)
 	title_action(Rect2(34,start,364,80),label,place,"play",travel.bind(route_index,true),GOLD,"play")
 	var best := int(profile.get_value("daily",Time.get_date_string_from_system(true),0))
@@ -297,7 +299,8 @@ func closet_view() -> void:
 	else:
 		var walk: int = Designs.MILESTONES.find_key(style)
 		small("Finish walk %d to unlock" % walk,216,y+104,19,341)
-		button(target,"View walk %d" % walk,"unlock",travel.bind(walk-1,false),GOLD,"map",31)
+		var destination_index := walk-1 if walk_unlocked(walk-1) else route_index
+		button(target,"View walk %d" % (destination_index+1),"unlock",travel.bind(destination_index,false),GOLD,"map",31)
 	var auto := book.favorite=="auto"
 	button(Rect2(49,y+199,334,56),"Match the location","auto",wear.bind("auto"),JADE if auto else CREAM,"check" if auto else "",30)
 
@@ -437,10 +440,9 @@ func album_view() -> void:
 			var count: int = c.last-c.start+1
 			total+=count
 			done+=c.count
-			if c.count<count and destination<0:
-				destination=first_unplayed(id)
-	if destination<0:
-		destination=chapters[album_page].start
+			var available := playable_in(c)
+			if destination<0 or available==route_index:
+				destination=available
 	scenery(place)
 	box(view_rect(),Color("2019366d"))
 	album_header()
@@ -473,7 +475,11 @@ func album_view() -> void:
 		lettering("All visits · %d / %d walks"%[done,total],Vector2(216,bottom-(98 if short else 113)),30,333,EMERALD)
 		var nav := bottom-(47 if short else 56)
 		square(69,nav,"prev",album_turn.bind(-1))
-		button(Rect2(107,nav-28,218,56),"View walk %d"%(destination+1),"visit",travel.bind(destination),GOLD,"map",30)
+		if destination>=0:
+			button(Rect2(107,nav-28,218,56),"View walk %d"%(destination+1),"visit",travel.bind(destination),GOLD,"map",30)
+		else:
+			glyph("lock",Vector2(129,nav),1.6,PLUM)
+			lettering("Opens at walk %d"%(chapters[album_page].start+1),Vector2(230,nav),26,169,PLUM)
 		square(363,nav,"next",album_turn.bind(1))
 	button(Rect2(61,h-82,310,57),"Scrapbook" if medals else "Keepsakes","switch",switch_album,JADE,"book" if medals else "heart",32)
 

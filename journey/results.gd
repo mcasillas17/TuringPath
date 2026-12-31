@@ -6,9 +6,19 @@ var print_image: Image
 var print_texture: Texture2D
 var print_name := ""
 
+func next_walk() -> int:
+	if not day.is_empty():
+		return -1
+	if advanced_route:
+		return route_index if route_index not in complete else -1
+	if walk_unlocked(selected+1):
+		return selected+1
+	return route_index if route_index not in complete else -1
+
 func onward() -> void:
-	if day.is_empty() and selected+1<book.levels.size():
-		travel(selected+1,true)
+	var target := next_walk()
+	if target>=0:
+		travel(target,true)
 	else:
 		view_requested.emit("title")
 
@@ -95,7 +105,7 @@ func result_view() -> void:
 		return
 	journal_cover()
 	var daily := not day.is_empty()
-	var last := not daily and selected+1==book.levels.size()
+	var last := not daily and next_walk()<0
 	var h := size.y
 	var photo := first_memory and not daily
 	var actions_y := h-clampf(h*0.156,105,146)
@@ -146,8 +156,11 @@ func result_view() -> void:
 		small(result_detail(),216,caption_y,21,382,HINT)
 	if badge:
 		reward_strip(badge_y)
-	var next := not last and not daily
+	var target := next_walk()
+	var next := target>=0
 	var action := "Next walk" if next else "Home"
+	if next and target!=selected+1:
+		action="Continue · Walk %d"%(target+1)
 	button(centered(Vector2(216,actions_y),Vector2(338,65)),action,"nextwalk",onward,GOLD,"play" if next else "home",37)
 	quiet_button(Rect2(13,alternate-27,116,54),"Map","leave",goto.bind("map"))
 	quiet_button(Rect2(131,alternate-27,170,54),"Postcard","postcard",print_postcard)

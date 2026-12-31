@@ -56,6 +56,8 @@ func _play_board_effect(event: String) -> void:
 		audio.play(event)
 
 func start_level(index: int) -> void:
+	if not walk_unlocked(index):
+		return
 	day=""
 	chapter=find_chapter(index)
 	last_chapter=chapter

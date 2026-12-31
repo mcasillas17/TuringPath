@@ -103,6 +103,7 @@ func review() -> void:
 	app._process(0.65)
 	app._process(0.01)
 	expect(app.last_redraw<app.clock,"Idle redraw throttling resumes")
+	app.route_index=0
 	app.start_level(0)
 	expect(app.board.attention_time>0 and app.board.highlights().is_empty(),"First cue never selects")
 	await sequence("walk","again")
@@ -123,15 +124,19 @@ func review() -> void:
 	await capture("book",100)
 	expect(app.spread() and app.pick(control("nextwalk").get_center()).get("id")=="nextwalk","Resize during entrance")
 	fit(PHONE)
+	app.route_index=0
 	app.start_level(0)
 	finish(app.book.answer.route)
 	await sequence("replay","nextwalk")
+	app.route_index=9
 	app.start_level(9)
 	finish(app.book.answer.route)
 	expect(app.reward=="park","Reward is available")
 	await sequence("reward","nextwalk")
+	app.route_index=10
 	app.start_level(10)
 	finish(app.book.answer.route)
+	app.route_index=21
 	app.start_level(21)
 	expect(app.board.attention_time==0 and app.board.highlights().is_empty(),"Quiet park start")
 	app.board.tap(24)
@@ -149,6 +154,7 @@ func review() -> void:
 	app.daily_walk()
 	finish(app.Solver.solve(app.course).route)
 	await sequence("daily","nextwalk")
+	app.route_index=200
 	app.start_level(200)
 	for action: int in app.book.answer.route:
 		app.board.take_off(action)
@@ -158,10 +164,12 @@ func review() -> void:
 			break
 	expect(app.board.floor_id==1 and app.board.attention_time==0 and app.board.highlights().is_empty(),"Quiet arrival on board two")
 	await capture("board-two",500)
+	app.route_index=699
 	app.start_level(699)
 	app.board.tap((app.board.run.state.y+1)%64)
 	await capture("crowded",0)
 	expect(not app.board.selected and app.board.attention_tile==app.board.run.state.y,"Miss cues Turing on a dense board")
+	app.route_index=0
 	app.start_level(0)
 	finish(app.book.answer.route)
 	await capture("instant",0)
