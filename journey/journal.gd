@@ -24,6 +24,8 @@ var album_page := 0
 var medals := false
 var name_box: LineEdit
 var selected_avatar := 0
+var exit_panel := Rect2()
+signal exit_requested
 
 # The two parts of the park sign land separately. Letters have independent
 # spacing so the dark keylines never close the counters on a narrow cover.
@@ -207,6 +209,21 @@ func title_view() -> void:
 			middle=extra_pane.get_center()+Vector2(0,extra_pane.size.y*0.09)
 			note_sign("%d / %d walks"%[complete.size(),book.levels.size()],Vector2(216,(logo_y+120+start)/2),284,31)
 	title_portrait(middle,diameter)
+	if screen=="quit":
+		# Keep the controls in the same thumb area, clear of the fold.
+		hits.clear()
+		box(view_rect(),Color("17132e60"))
+		exit_panel=Rect2(26,start+5,380,235)
+		plaque(exit_panel)
+		var center := exit_panel.get_center()
+		lettering("Exit Turing Path?",center-Vector2(0,67),42,331,DEEP)
+		small("Tap Exit or use Back again.",216,center.y-25,19,330,PLUM)
+		for side in [-1,1]:
+			box(Rect2(216+side*86-64,center.y+10,128,2),SEAM)
+		glyph("heart",center+Vector2(0,11),2.0,PLUM)
+		button(centered(center+Vector2(-86,63),Vector2(158,60)),"Stay","stay",goto.bind("title"),GOLD,"play",34)
+		button(centered(center+Vector2(86,63),Vector2(158,60)),"Exit","exit",exit_requested.emit,JADE,"",34)
+		return
 	var first := complete.is_empty() and not profile.has_section_key("walk","next")
 	var label := "Start walking" if first else "Continue · Walk %d" % (route_index+1)
 	if route_index in complete:

@@ -6,6 +6,7 @@ var app: Player
 var failures := 0
 var folder := "user://journey-test-%d"%Time.get_ticks_usec()
 var clicks := 0
+var exits := 0
 
 func _initialize() -> void:
 	call_deferred("start")
@@ -30,7 +31,7 @@ func render() -> void:
 	await process_frame
 	await process_frame
 
-func click(point: Vector2) -> void:
+func click(point: Vector2, cancel := false) -> void:
 	var motion := InputEventMouseMotion.new()
 	motion.position=point
 	motion.global_position=point
@@ -41,6 +42,7 @@ func click(point: Vector2) -> void:
 		event.global_position=point
 		event.button_index=MOUSE_BUTTON_LEFT
 		event.pressed=down
+		event.canceled=cancel and not down
 		root.push_input(event,true)
 	clicks+=1
 	await render()
@@ -178,9 +180,42 @@ func check_inventory() -> void:
 	await press("again")
 	expect(app.board.run.turns==0 and app.board.run.powers().is_empty(),"Restart clears the whole inventory")
 
+func check_system_back() -> void:
+	app.exit_requested.connect(func() -> void: exits+=1)
+	app.system_back()
+	await render()
+	expect(app.screen=="quit" and exits==0,"First Back asks before closing")
+	# Android cancels the emulated pointer at the screen edge before
+	# delivering the Back gesture. It must not act like an outside tap.
+	await click(Vector2(1,420),true)
+	expect(app.screen=="quit" and not app.held and exits==0,"Gesture cancellation leaves the panel open")
+	app._process(10.0)
+	expect(app.screen=="quit","The player can take time to read the question")
+	await press("stay")
+	expect(app.screen=="title" and exits==0,"Stay cancels exit")
+	app.system_back()
+	await render()
+	await click(Vector2(391,41))
+	expect(app.screen=="title" and exits==0,"Outside tap dismisses without opening settings")
+	app.system_back()
+	await render()
+	await key(KEY_ESCAPE)
+	expect(app.screen=="title" and exits==0,"Escape dismisses the question")
+	app.system_back()
+	await render()
+	await press("exit")
+	expect(exits==1,"The exit button confirms")
+	app.goto("title")
+	app.system_back()
+	app.system_back()
+	expect(exits==2,"A second system Back confirms")
+	app.goto("title")
+	await render()
+
 func start() -> void:
 	root.size=Vector2i(432,844)
 	await boot()
+	await check_system_back()
 	await press("settings")
 	expect(app.screen=="settings","Title settings button")
 	await press("ambient")

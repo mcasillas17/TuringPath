@@ -81,8 +81,16 @@ func tour(shape: Vector2i, tag: String) -> void:
 	app.goto("title")
 	shell.fit_screen()
 	await snap("title")
+	shell.notification(Node.NOTIFICATION_WM_GO_BACK_REQUEST)
+	check(app.screen=="quit","Back opens the exit question")
+	await snap("exit-prompt")
+	check(app.hits.map(func(h: Dictionary) -> String: return h.id)==["stay","exit"],"Only exit choices are active")
+	shell.notification(Node.NOTIFICATION_APPLICATION_PAUSED)
+	check(app.screen=="title","Switching apps cancels exit")
 	app.goto("settings")
 	await snap("settings")
+	shell.notification(Node.NOTIFICATION_WM_GO_BACK_REQUEST)
+	check(app.screen=="title","Backing out of a menu never arms exit")
 	for i in 21:
 		app.complete[i]=true
 		app.chapters[app.find_chapter(i)].count+=1
@@ -273,7 +281,7 @@ func review() -> void:
 	await tour(Vector2i(713,817),"book")
 	await tour(Vector2i(400,840),"tabletop")
 	check(small.is_empty(),"Undersized tap targets")
-	check(seen.size()==14,"Missing screen "+str(seen.keys()))
+	check(seen.size()==15,"Missing screen "+str(seen.keys()))
 	surface.queue_free()
 	await process_frame
 	for file in DirAccess.get_files_at(folder):

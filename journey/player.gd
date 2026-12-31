@@ -110,7 +110,11 @@ func settings_view() -> void:
 		button(Rect2(76,size.y-78,280,54),"Done","done",goto.bind("title"),GOLD,"check",32)
 
 func goto(view: String) -> void:
+	var exit_overlay := view=="quit" or screen=="quit"
 	super.goto(view)
+	if exit_overlay:
+		# The title stays in place behind the question.
+		entering=false
 	focus_id=""
 	board.visible=view in ["walk","lost"]
 	board.frozen=view=="lost"
@@ -168,7 +172,7 @@ func _draw() -> void:
 		return
 	hits.clear()
 	match screen:
-		"title": title_view()
+		"title","quit": title_view()
 		"settings": settings_view()
 		"confirm": confirm_view()
 		"map": trail_view()
@@ -181,7 +185,7 @@ func _draw() -> void:
 		"walk": walk_view()
 		"lost","won": result_view()
 		"flight","ride": travel_view()
-	if spread() and not compact() and screen not in ["confirm","walk","lost","won","title","flight","ride","profile","closet","map","card"]:
+	if spread() and not compact() and screen not in ["confirm","walk","lost","won","title","quit","flight","ride","profile","closet","map","card"]:
 		companion()
 	if not focus_id.is_empty():
 		for hit: Dictionary in hits:
@@ -189,7 +193,7 @@ func _draw() -> void:
 				draw_rect(hit.surface.grow(4),NIGHT,false,7)
 				draw_rect(hit.surface.grow(4),YELLOW,false,3)
 				break
-	if notice_time>0 and screen!="walk":
+	if notice_time>0 and screen not in ["walk","quit"]:
 		var y := size.y-133.0
 		if screen=="title" and spread():
 			y=size.y-275
@@ -272,7 +276,9 @@ func release_at(pos: Vector2) -> void:
 	var displacement := pressed_at-pos
 	var key := held_id
 	held_id=""
-	if screen=="map" and dragging:
+	if screen=="quit" and not dragging and key.is_empty() and not exit_panel.has_point(pressed_at) and not exit_panel.has_point(pos):
+		goto("title")
+	elif screen=="map" and dragging:
 		if page_open and -displacement.y>46 and absf(displacement.x)<absf(displacement.y):
 			close_page()
 		elif (page_open or (spread() and not map_area().has_point(pressed_at))) and absf(displacement.x)>61 and absf(displacement.x)>absf(displacement.y):
@@ -292,7 +298,14 @@ func _gui_input(event: InputEvent) -> void:
 		return
 	if event is InputEventMouseButton:
 		if event.button_index==MOUSE_BUTTON_LEFT:
-			if event.pressed:
+			# Android takes the pointer away when an edge swipe becomes
+			# a Back gesture. A cancelled press must never activate a tap.
+			if event.canceled:
+				held=false
+				held_id=""
+				velocity=Vector2.ZERO
+				queue_redraw()
+			elif event.pressed:
 				begin(event.position)
 			else:
 				release_at(event.position)
@@ -316,6 +329,14 @@ func _gui_input(event: InputEvent) -> void:
 	elif event is InputEventPanGesture and screen=="map":
 		pan_map(-event.delta*13)
 		accept_event()
+
+# Android's Back button and completed edge gestures share one notification.
+# Escape still dismisses the question without closing the desktop game.
+func system_back() -> void:
+	match screen:
+		"title": goto("quit")
+		"quit": exit_requested.emit()
+		_: back()
 
 func back() -> void:
 	match screen:

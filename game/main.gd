@@ -15,6 +15,7 @@ func _ready() -> void:
 	if not player:
 		player=Player.new()
 	add_child(player)
+	player.exit_requested.connect(get_tree().quit)
 	player.layout_requested.connect(fit_screen)
 	resized.connect(fit_screen)
 	fit_screen()
@@ -56,9 +57,8 @@ func apply_layout(frame: Rect2, cutouts: Array) -> void:
 
 func _notification(what: int) -> void:
 	if what==NOTIFICATION_WM_GO_BACK_REQUEST and player:
-		if player.screen=="title":
-			get_tree().quit()
-		else:
-			player.back()
+		player.system_back()
+	elif what in [NOTIFICATION_APPLICATION_PAUSED,NOTIFICATION_APPLICATION_FOCUS_OUT] and player and player.screen=="quit":
+		player.goto("title")
 	elif what==NOTIFICATION_APPLICATION_RESUMED and player:
 		fit_screen.call_deferred()
