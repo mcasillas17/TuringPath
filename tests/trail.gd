@@ -4,7 +4,8 @@ extends SceneTree
 const Main := preload("res://game/main.gd")
 const PHONES := {
 	"phone":Vector2i(390,844),"narrow":Vector2i(320,568),"landscape":Vector2i(844,390),
-	"tablet":Vector2i(768,1024),"wide":Vector2i(1024,768),"book":Vector2i(713,817),"tabletop":Vector2i(400,840)
+	"tablet":Vector2i(768,1024),"wide":Vector2i(1024,768),"book":Vector2i(713,817),"tabletop":Vector2i(400,840),
+	"square":Vector2i(600,560)
 }
 const RIDES := [[39,40,"bus"],[54,55,"ferry"],[119,120,"plane"],[134,135,"trajinera"]]
 var app := Main.Player.new()
@@ -240,6 +241,34 @@ func interactions() -> void:
 	await frame("")
 	check(quiet==surface.get_texture().get_image().get_data(),"No incidental motion when disabled")
 
+func park_return() -> void:
+	fit("square")
+	app.profile=ConfigFile.new()
+	app.ambient_motion=true
+	app.arrive(10,false)
+	await frame("fetch-field")
+	check(has("site10"),"Fetch Field and Turing visible at entry")
+	app.magnify(.1,app.map_area().get_center())
+	await frame("overview")
+	var edge := Vector2(-81,348)
+	app.magnify(1.35,edge)
+	check(app.zoom>1,"Map responds to pinch outside the central strip")
+	app.open_jump()
+	app.jump_digits="221"
+	app.play_jump()
+	app.finish_walk()
+	check(app.screen=="won" and 220 in app.complete,"Direct walk marked complete")
+	app.goto("map")
+	check(app.previous_visit==0 and app.revealed==1,"Win before opening the park still lifts the clouds")
+	app.goto("title")
+	app.goto("map")
+	check(app.previous_visit==1 and app.revealed==1,"Riverside reveal happens only once")
+	app.profile.erase_section("discoveries")
+	app.save_profile()
+	app.load_campaign()
+	app.arrive(10,false)
+	check(app.previous_visit==1 and app.revealed==1,"Pre-map saves retain previously completed visits")
+
 func tour() -> void:
 	var args := OS.get_cmdline_user_args()
 	if not args.is_empty():
@@ -263,6 +292,7 @@ func tour() -> void:
 		await examine()
 	await stamp_coverage()
 	await interactions()
+	await park_return()
 	surface.queue_free()
 	await process_frame
 	for file in DirAccess.get_files_at(folder):

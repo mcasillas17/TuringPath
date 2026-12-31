@@ -19,10 +19,10 @@
 - Controls hidden by the journal on a short screen.
 
 ### Task 1: Landmark catalog
-- [ ] In tests/landmarks.gd check all indices exactly once, all three Marymoor sections and 16 places. Run godot --headless --script res://tests/landmarks.gd and see missing catalog.
-- [ ] Implement journey/landmarks.gd with sections(chapters: Array[Dictionary], place: String) returning ordered ranges and anchors. Rerun for zero failures and commit.
+- [x] In tests/landmarks.gd check all indices exactly once, all three Marymoor sections and 16 places. Run godot --headless --script res://tests/landmarks.gd and see missing catalog.
+- [x] Implement journey/landmarks.gd with sections(chapters: Array[Dictionary], place: String) returning ordered ranges and anchors. Rerun for zero failures and commit.
 
 ### Task 2: Illustrated travel and journal
-- [ ] In tests/trail.gd, tests/player.gd and tests/menus.gd replace chain assertions with landmark, pan, zoom, tap, detour, reveal, and safe bounds checks. Run godot --script res://tests/trail.gd to confirm the old map fails.
-- [ ] Add art/worlds textures, render the scene and book in journey/trail.gd with helper scripts, integrate journey/player.gd, journey/atlas.gd and journey/walk.gd. Preserve existing travel and direct number selection. Test every size, inspect actual renders and commit.
-- [ ] Run all README suites, verify the signed Android playtest locally and document interactions and checks.
+- [x] In tests/trail.gd, tests/player.gd and tests/menus.gd replace chain assertions with landmark, pan, zoom, tap, detour, reveal, and safe bounds checks. Run godot --script res://tests/trail.gd to confirm the old map fails.
+- [x] Add art/worlds textures, render the scene and book in journey/trail.gd with helper scripts, integrate journey/player.gd, journey/atlas.gd and journey/walk.gd. Preserve existing travel and direct number selection. Test every size, inspect actual renders and commit.
+- [x] Run all README suites, verify the signed Android playtest locally and document interactions and checks.

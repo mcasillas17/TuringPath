@@ -29,7 +29,13 @@ func current_section() -> Dictionary:
 	return sections[section_id]
 
 func map_area() -> Rect2:
-	return extra_pane if spread() else Rect2(Vector2.ZERO,size)
+	if spread():
+		return extra_pane
+	# Signs and gestures use the full safe width, even when the navigation
+	# controls stay centered in a narrower column.
+	if safe_page.has_area():
+		return Rect2(safe_page.position.x,0,safe_page.size.x,size.y)
+	return Rect2(Vector2.ZERO,size)
 
 func map_width() -> float:
 	# A portrait tablet can have extra horizontal space outside the
@@ -65,8 +71,11 @@ func goto(view: String) -> void:
 	load_landscape()
 	section_id=site_for(focus_index)
 	var previous_site := site_for(selected)
-	previous_visit=discovery()
+	previous_visit=clampi(int(profile.get_value("discoveries",map_key,0)),0,2)
 	revealed=maxi(previous_visit,current_section().visit)
+	for site in sections:
+		if chapters[site.chapter].count>0:
+			revealed=maxi(revealed,site.visit)
 	if revealed>previous_visit:
 		profile.set_value("discoveries",map_key,revealed)
 		save_profile()
@@ -105,14 +114,18 @@ func load_landscape() -> void:
 		full.x*=.5
 	panel_uv=Rect2(Vector2(full.x*half,0),full).grow(-3)
 
-func discovery() -> int:
-	# Old profiles have no map settings. Recover their highest completed
-	# visit from the same stamps that decorate the book.
-	var result := clampi(int(profile.get_value("discoveries",map_key,0)),0,2)
-	for site in sections:
-		if chapters[site.chapter].count>0:
-			result=maxi(result,site.visit)
-	return result
+func load_campaign() -> void:
+	super.load_campaign()
+	# Only wins from before the illustrated maps count as already seen.
+	# A new win via Next or direct lookup still gets its first reveal.
+	if profile.has_section("discoveries"):
+		return
+	var visits := {}
+	for c in chapters:
+		var visit := int(visits.get(c.place,0))
+		if visit==0 or c.count>0:
+			profile.set_value("discoveries",c.place,visit)
+		visits[c.place]=visit+1
 
 func site_for(index: int) -> int:
 	for i in sections.size():
@@ -187,7 +200,8 @@ func ease_camera(target: Vector2, scale_to: float, origin: Vector2) -> void:
 func map_extent() -> Vector2:
 	var pane := map_area()
 	var base := map_width()
-	var h := clampf(pane.size.y-(0 if spread() else 105),pane.size.x*.94,base*1.59)
+	var min_width := pane.size.x if spread() else size.x
+	var h := clampf(pane.size.y-(0 if spread() else 105),min_width*.94,base*1.59)
 	return Vector2(base,h)*zoom
 
 func constrain_camera() -> void:

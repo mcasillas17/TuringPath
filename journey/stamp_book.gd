@@ -49,7 +49,7 @@ func wooden_sign(r: Rect2, label: String, current: bool, done: bool, id: String,
 		cut(centered(check,Vector2(26,26)),NIGHT,7)
 		cut(centered(check,Vector2(22,22)),EMERALD,5)
 		glyph("check",check,1.3,WHITE)
-	touch(r,id,action)
+	touch(r,id,action,extra_pane if spread() else safe_page)
 
 func map_footer(play: Callable, locate: Callable) -> void:
 	var base := size.y-93
