@@ -12,10 +12,24 @@ python3 tools/package.py mac android ios \
 
 List only the targets you need. If the standard templates are already installed, omit `--templates`. Set `GODOT_BIN` to override `/Applications/Godot.app/Contents/MacOS/Godot`.
 
+## Android phone playtests
+
+To keep progress between builds, use the dedicated **Turing Path Playtest** app. Build it on the same Mac and increase the build number for each update.
+
+```sh
+python3 tools/package.py android --android-playtest 2 \
+  --templates "$HOME/Downloads/Godot_v4.7.2-stable_export_templates.tpz" \
+  --output exports/phone
+```
+
+Transfer `exports/phone/TuringPath-playtest.apk` to the phone, open it with the phone’s file manager and choose **Install** or **Update**. Leave the existing playtest installed when updating. The optimized APK supports ARM64 and ARMv7. Its app ID is `org.turingpath.game.playtest`. It can coexist with the debug app and starts with separate saves.
+
+The first playtest build creates a dedicated test key under `~/Library/Application Support/Turing Path/Android Playtest/`. Keep that folder private and back up both files together. Subsequent builds reuse the key. A different key cannot update the installed app. Neither file belongs in Git, the APK or the transfer folder.
+
 ## Outputs
 
 - **Mac** — Open `Turing Path.app` locally. `TuringPath-Mac.zip` holds the same universal Apple Silicon and Intel app. It is ad-hoc signed for local testing. It has no Developer ID signature or notarization. The build checks the signature and launches the exported game headlessly with disposable settings.
-- **Android** — `TuringPath-debug.apk` targets ARM64 Android phones, tablets and foldables. The build uses the installed Android SDK, JDK and a temporary debug signing key. It verifies the finished APK with `apksigner`. Each build gets a different key, so it cannot update a previously installed copy signed with another key. Removing an installed copy can erase local game progress. No device connection is required.
+- **Android debug** — Without `--android-playtest`, `TuringPath-debug.apk` targets ARM64 Android phones, tablets and foldables. The debug build uses a temporary signing key and cannot update a copy signed with a different key. Removing an installed copy can erase local game progress. Both Android builds verify the APK with `apksigner`. No device connection is required.
 - **iOS** — Extract `TuringPath-iOS.zip` and open `TuringPath.xcodeproj` in Xcode. The archive contains project files, frameworks and game data. The Apple team is blank. Choose your own team and bundle identifier in Xcode before building for a device. The script checks Xcode project syntax without signing, building an IPA or contacting a developer account.
 
 The iOS project supports iPhone and iPad in landscape and portrait. The supplied 4.7.2 library has ARM64 device code and x86_64 simulator code. The packager checks the actual library and sets the simulator architecture accordingly. Use a compatible Intel or Rosetta simulator destination or a signed device build. An ARM64-only simulator needs an engine template with the matching simulator slice.

@@ -7,6 +7,9 @@ exports/
 
 # Device data and Godot signing material stay out of the project history.
 export_credentials.cfg
+*.apk
+*.aab
+playtest.pass
 *.keystore
 *.jks
 *.p12

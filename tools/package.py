@@ -8,6 +8,7 @@ import os
 from pathlib import Path
 import plistlib
 import re
+import secrets
 import shutil
 import subprocess
 import tempfile
@@ -19,9 +20,10 @@ VERSION = "4.7.2.stable"
 ARCHIVE_SHA256 = "f298490b8d44d934be425a5a65a51bf15f422428b229a06a6e11d9ffea248011"
 TEMPLATES = {"mac": "macos.zip", "android": "android_debug.apk", "ios": "ios.zip"}
 APP_SUPPORT = Path("Library/Application Support/Godot")
+PLAYTEST_ID = "org.turingpath.game.playtest"
 
 
-def stage(src, dest):
+def stage(src, dest, playtest_build=None):
     # Allow-list only runtime files. Do not copy the editor's .godot data,
     # export credentials, user saves, conflict copies, tests or editor plugins.
     for folder in ("core", "game", "journey", "art"):
@@ -48,16 +50,32 @@ def stage(src, dest):
     presets = presets.replace('application/app_store_team_id=""', 'application/app_store_team_id="UNASSIGNED"')
     presets = presets.replace('adaptive_foreground_432x432="res://art/app-icon.png"',
                               'adaptive_foreground_432x432="res://art/android-icon.png"')
+    if playtest_build:
+        # Give phone playtests their own save directory and update stream.
+        options = {
+            "package/unique_name": json.dumps(PLAYTEST_ID),
+            "package/name": '"Turing Path Playtest"',
+            "version/code": str(playtest_build),
+            "version/name": f'"1.0.0-playtest.{playtest_build}"',
+            "architectures/armeabi-v7a": "true",
+        }
+        for key, value in options.items():
+            presets, count = re.subn(rf"(?m)^{re.escape(key)}=.*$", f"{key}={value}", presets)
+            if count != 1:
+                raise SystemExit(f"Expected exactly one Android setting for {key}")
     (dest / "export_presets.cfg").write_text(presets)
     audio = [p.relative_to(src).as_posix() for p in (src / "art/foley").glob("*.wav")]
     return [p.relative_to(src).as_posix() for p in data] + audio + ["art/type/Godot-notices.txt"]
 
 
-def prepare_templates(source, destination, platforms):
+def prepare_templates(source, destination, platforms, playtest_build=None):
     destination.mkdir(parents=True)
+    templates = dict(TEMPLATES)
+    if playtest_build:
+        templates["android"] = "android_release.apk"
     if source.is_dir():
         for target in platforms:
-            name = TEMPLATES[target]
+            name = templates[target]
             shutil.copyfile(source / name, destination / name)
         return
     with source.open("rb") as stream:
@@ -68,7 +86,7 @@ def prepare_templates(source, destination, platforms):
         raise SystemExit("Expected the official Godot 4.7.2 standard export templates archive.")
     with zipfile.ZipFile(source) as archive:
         for target in platforms:
-            name = TEMPLATES[target]
+            name = templates[target]
             with archive.open("templates/" + name) as entry, (destination / name).open("wb") as output:
                 shutil.copyfileobj(entry, output)
 
@@ -77,6 +95,34 @@ def check_assets(filenames, expected):
     missing = [path for path in expected if path.encode() not in filenames]
     if missing:
         raise SystemExit(f"Missing resources in package: {missing}")
+
+
+def playtest_signing(java):
+    """Reuse a test-only key across installs without touching the SDK debug key."""
+    folder = Path.home() / "Library/Application Support/Turing Path/Android Playtest"
+    folder.mkdir(mode=0o700, parents=True, exist_ok=True)
+    key = folder / "playtest.keystore"
+    password = folder / "playtest.pass"
+    alias = "turing-playtest"
+    if key.exists() != password.exists():
+        raise SystemExit(f"Incomplete signing files. Restore the original pair in {folder}.")
+    if not key.exists():
+        secret = secrets.token_urlsafe(32)
+        with tempfile.TemporaryDirectory(dir=folder) as tmp:
+            generated = Path(tmp) / key.name
+            subprocess.run([java / "bin/keytool", "-genkeypair", "-keystore", generated,
+                            "-alias", alias, "-storetype", "PKCS12", "-storepass:env", "TP_PASS",
+                            "-keyalg", "RSA", "-keysize", "3072", "-validity", "10000",
+                            "-dname", "CN=Turing Path Playtest"],
+                           env={"TP_PASS": secret, "JAVA_HOME": str(java)}, check=True, timeout=60)
+            generated.chmod(0o600)
+            with password.open("x") as out:
+                password.chmod(0o600)
+                out.write(secret)
+            generated.rename(key)
+    return {"GODOT_ANDROID_KEYSTORE_RELEASE_PATH": str(key),
+            "GODOT_ANDROID_KEYSTORE_RELEASE_USER": alias,
+            "GODOT_ANDROID_KEYSTORE_RELEASE_PASSWORD": password.read_text().strip()}
 
 
 def configure_xcode(ios):
@@ -109,13 +155,15 @@ def build(args, temp):
            "TMPDIR": str(temp) + "/", "GODOT_SILENCE_ROOT_WARNING": "1"}
     platforms = args.platforms
     settings = home / APP_SUPPORT
-    prepare_templates(args.templates, settings / "export_templates" / VERSION, platforms)
-    assets = stage(ROOT, project)
+    prepare_templates(args.templates, settings / "export_templates" / VERSION, platforms, args.android_playtest)
+    assets = stage(ROOT, project, args.android_playtest)
 
     def run(*command):
         result = subprocess.run(command, env=env, cwd=temp, capture_output=True, text=True, timeout=180)
         log = result.stdout + result.stderr
         if result.returncode or "ERROR:" in log:
+            if env.get("GODOT_ANDROID_KEYSTORE_RELEASE_PASSWORD"):
+                log = log.replace(env["GODOT_ANDROID_KEYSTORE_RELEASE_PASSWORD"], "[redacted]")
             raise SystemExit(log + f"\n{command[0]} exited with status {result.returncode}")
 
     def godot(*args):
@@ -150,9 +198,20 @@ def build(args, temp):
         run("/usr/bin/ditto", "-c", "-k", "--keepParent", app, output / "TuringPath-Mac.zip")
         shutil.copytree(app, output / app.name, symlinks=True)
     if "android" in platforms:
-        apk = temp / "TuringPath-debug.apk"
-        print("Exporting ARM64 Android debug APK…", flush=True)
-        godot("--export-debug", "Android", apk)
+        if args.android_playtest:
+            apk = temp / "TuringPath-playtest.apk"
+            print(f"Exporting Android playtest {args.android_playtest}…", flush=True)
+            signing = playtest_signing(java)
+            env.update(signing)
+            try:
+                godot("--export-release", "Android", apk)
+            finally:
+                for name in signing:
+                    env.pop(name)
+        else:
+            apk = temp / "TuringPath-debug.apk"
+            print("Exporting ARM64 Android debug APK…", flush=True)
+            godot("--export-debug", "Android", apk)
         signer = sorted((sdk / "build-tools").glob("*/apksigner"))[-1]
         run(signer, "verify", apk)
         with zipfile.ZipFile(apk) as package:
@@ -181,7 +240,12 @@ if __name__ == "__main__":
     parser.add_argument("--templates", type=Path, default=Path.home() / APP_SUPPORT / "export_templates" / VERSION,
                         help="Standard Godot 4.7.2 .tpz archive or extracted template directory")
     parser.add_argument("--output", type=Path, default=ROOT / "exports", help="Destination for the finished packages")
+    parser.add_argument("--android-playtest", type=int, metavar="BUILD",
+                        help="Build an optimized APK with a reusable local test key and this Android version code")
     args = parser.parse_args()
+    if args.android_playtest is not None and ("android" not in args.platforms or
+                                              not 1 <= args.android_playtest <= 2_100_000_000):
+        parser.error("--android-playtest requires android and a build number between 1 and 2100000000.")
     if not args.templates.exists():
         parser.error("Supply --templates with the standard Godot 4.7.2 archive or directory.")
     if "mac" in args.platforms and (args.output / "Turing Path.app").exists():
