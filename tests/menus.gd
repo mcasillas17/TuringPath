@@ -211,6 +211,11 @@ func tour(shape: Vector2i, tag: String) -> void:
 	await snap("win")
 	await app.print_postcard()
 	await snap("postcard")
+	for i in range(1,9):
+		app.book.current=i
+		app.book.record_completion()
+		app.complete[i]=true
+		app.chapters[0].count+=1
 	app.route_index=9
 	app.start_level(9)
 	for action in app.book.answer.route:

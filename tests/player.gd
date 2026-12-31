@@ -295,6 +295,13 @@ func start() -> void:
 	expect(app.audio._next==cue,"No street sound on restart")
 	app.audio.enabled=false
 	for index in [0,9,21,29,40,52,54,68,70,74,80,87,90,100,140,200,210,260,537,695,839]:
+		if index==9:
+			# Complete the apartment before testing the first reward.
+			for earlier in range(1,9):
+				app.book.current=earlier
+				app.book.record_completion()
+				app.complete[earlier]=true
+				app.chapters[0].count+=1
 		await play_level(index)
 		if index==0:
 			expect(app.first_memory and app.profile.get_value("memories","home").walk==1,"First place gets a memory")
@@ -307,18 +314,18 @@ func start() -> void:
 			await press("wear")
 			expect(app.book.favorite=="park" and app.board.outfit=="park","Wear directly on the reward")
 			expect(app.profile.get_value("memories","home").style=="home","Original outfit stays on the first memory")
-	expect(app.book.unlocked==["home","park","redmond","orcas"],"Only reached milestones")
+	expect(app.book.unlocked==["home","park"],"Skipping ahead cannot earn later rewards")
 	app.wear("park")
 	app.queue_free()
 	await process_frame
 	await boot()
 	expect(app.author()=="Turing" and app.book.favorite=="park","Profile and outfit survive a restart")
-	expect(app.complete.size()==21 and app.profile.has_section_key("daily",day),"Story and daily survive")
-	expect(app.route_index==1 and app.selected==839,"Out-of-order wins never replace Continue")
+	expect(app.complete.size()==29 and app.profile.has_section_key("daily",day),"Story and daily survive")
+	expect(app.route_index==10 and app.selected==839,"Out-of-order wins never replace Continue")
 	app.profile.erase_section_key("walk","last")
 	app.profile.set_value("walk","next",696)
 	app.load_route()
-	expect(app.route_index==1 and app.selected==1,"Ignore a locked map pin from a legacy profile")
+	expect(app.route_index==10 and app.selected==10,"Ignore a locked map pin from a legacy profile")
 	app.queue_free()
 	await process_frame
 	for file in DirAccess.get_files_at(folder):

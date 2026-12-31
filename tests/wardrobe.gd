@@ -60,7 +60,10 @@ func exercise() -> void:
 		for tick in 100:
 			app.board.advance_time(0.5)
 		check(app.board.run.won() and app.book.unlocked == ["home"],"Solver cannot earn a reward")
-	win(app,9)
+	win(app,20)
+	check(app.book.unlocked==["home"] and app.reward.is_empty(),"An out-of-order win cannot release Snowman")
+	for number in range(1,10):
+		win(app,number)
 	check(app.book.unlocked == ["home"],"No early unlock")
 	win(app,10)
 	app.update_view()
@@ -79,8 +82,11 @@ func exercise() -> void:
 	app.queue_free()
 	app = open_game()
 	check(app.board.outfit == "home" and app.book.favorite == "home" and app.book.unlocked.has("park"),"Favorite and unlocks survive a new launch")
-	win(app,20)
+	for number in range(11,20):
+		win(app,number)
 	check(app.reward == "snow" and app.board.outfit == "home","Unlocking the snowman keeps the chosen outfit")
+	win(app,20)
+	check(app.reward.is_empty(),"The old milestone win cannot grant the reward twice")
 	app.wear("snow")
 	app.choose(0)
 	check(app.board.outfit == "snow" and not app.book.dirty(),"Snowman can be worn at home")
@@ -107,9 +113,15 @@ func exercise() -> void:
 	app.wear("orcas")
 	check(app.wardrobe.page==3 and app.board.outfit=="orcas" and "orcas" not in app.book.unlocked,"Preview the final locked print")
 	app.toggle_wardrobe()
+	var through := 20
 	for number: int in Designs.MILESTONES:
 		if number<=20 or number>app.book.originals.size():
 			continue
+		# Seed earlier wins, then play the real milestone through the board.
+		for index in range(through,number-1):
+			app.book.current=index
+			app.book.record_completion()
+		through=number
 		win(app,number)
 		check(app.reward==Designs.MILESTONES[number],"Unlock the style at level %d" % number)
 	var collection := Designs.new(folder)
@@ -123,7 +135,8 @@ func exercise() -> void:
 		file.store_string(bad)
 		file.close()
 		var restored := Designs.new(folder)
-		check(restored.favorite == "auto" and restored.unlocked == ["home"], "Invalid wardrobe falls back to starter")
+		var expected := "snow" if bad.contains('"favorite":"snow"') else "auto"
+		check(restored.favorite==expected and restored.unlocked==collection.unlocked,"Restore only valid preferences without dropping earned rewards")
 	app.queue_free()
 	await process_frame
 	for file in DirAccess.get_files_at(folder):

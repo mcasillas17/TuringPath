@@ -283,7 +283,7 @@ func trail_view() -> void:
 		Atmosphere.draw(self,map_key,scene,clock)
 	var cloud_line := draw_clouds(scene)
 	var saved := outfit
-	outfit=book.favorite if book.favorite!="auto" else (map_key if map_key in book.unlocked else "home")
+	outfit=book.outfit_for(map_key)
 	var visible_sites := []
 	if not page_open and page_slide<=0.01:
 		for i in sections.size():
@@ -367,7 +367,7 @@ func travel_view() -> void:
 	var focus := 0.33 if vehicle=="ferry" or vehicle=="trajinera" else 0.22
 	Places.backdrop(self,Rect2(frame.position-Vector2(shift,0),frame.size+Vector2(46,0)),scenery_key,focus)
 	var saved := outfit
-	outfit=book.favorite if book.favorite!="auto" else (place if place in book.unlocked else "home")
+	outfit=book.outfit_for(place)
 	Transit.travel(self,vehicle,t,forward)
 	outfit=saved
 	var y := size.y*0.50 if spread() else size.y*0.14

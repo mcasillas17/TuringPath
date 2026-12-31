@@ -78,17 +78,29 @@ func check_progression() -> void:
 	check(app.route_index==1,"A replay cannot skip a walk")
 	# An old profile may have a win beyond the first gap, plus a saved
 	# bookmark pointing even farther ahead. Neither can unlock a new walk.
-	for legacy in [2,4]:
+	for legacy in [2,4,19]:
 		app.book.select(legacy)
 		app.book.record_completion()
 	app.book.select(21)
 	app.book.record_completion()
+	app.profile.set_value("player","portrait","snow")
+	app.profile.set_value("player","avatar",2)
+	var old := FileAccess.open(folder.path_join("wardrobe.json"),FileAccess.WRITE)
+	old.store_string(JSON.stringify({"unlocked":["home","snow"],"favorite":"snow"}))
+	old.close()
 	app.profile.set_value("walk","last",720)
 	app.profile.set_value("walk","next",720)
 	app.profile.set_value("discoveries","park",2)
 	app.save_profile()
 	await boot()
 	check(app.route_index==1 and app.selected==1,"Ignore stale bookmarks")
+	check(app.book.unlocked==["home"] and app.book.favorite=="auto" and 19 in app.complete,"Keep an old win but lock the skipped reward")
+	app.closet()
+	app.wardrobe_index=2
+	await frame()
+	check(not has("equip") and not has("auto") and has("unlock"),"Locked print shows only campaign progress")
+	app.wear("snow")
+	check(app.book.outfit(false)=="home","A locked favorite cannot be restored")
 	app.goto("map")
 	app.directory()
 	await frame()
@@ -101,6 +113,7 @@ func check_progression() -> void:
 	app.open_section(2)
 	check(app.section_id==1 and app.focus_index==21,"Swiping cannot unlock Agility")
 	win(21)
+	check(app.book.unlocked==["home"] and app.board.outfit=="home","A future park win cannot unlock or wear a print")
 	app.onward()
 	check(app.screen=="walk" and app.selected==1,"Continue from a detached replay returns to the first gap")
 	win(1)
@@ -114,12 +127,21 @@ func check_progression() -> void:
 	check(app.route_index==5,"Replay preserves the first open walk")
 	for i in range(5,10):
 		win(i)
+	check(app.reward=="park" and app.book.unlocked==["home","park"],"Earn Tennis Ball at walk 10")
 	check(app.route_index==10,"Finish the apartment to unlock Marymoor")
 	app.onward()
 	check(app.selected==10 and app.screen=="walk","Across a chapter boundary")
 	app.exit_walk()
 	app.open_section(1)
 	check(app.focus_index==21,"A partially locked section selects a playable stamp")
+	check(app.portrait_index()==0,"A locked portrait falls back to Red Heart")
+	check(app.next_bandana().contains("1–20"),"Journal shows the full range when the milestone was won early")
+	for i in range(10,19):
+		win(i)
+	check(app.reward=="snow" and app.book.unlocked==["home","park","snow"],"Reach the previously won Snowman milestone")
+	app.put_on_reward()
+	await boot()
+	check(app.route_index==20 and app.book.favorite=="snow" and app.portrait_index()==2,"Restored print persists and the old win counts")
 	app.queue_free()
 	await process_frame
 	for file in DirAccess.get_files_at(folder):

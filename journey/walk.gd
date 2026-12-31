@@ -88,7 +88,7 @@ func begin_attempt(arriving: bool) -> void:
 	reward=""
 	first_memory=false
 	board.setup(course,limit)
-	board.outfit=book.favorite if book.favorite!="auto" else (course.place if course.place in book.unlocked else "home")
+	board.outfit=book.outfit_for(course.place)
 	collect_feedback()
 	goto("walk")
 	entering=arriving

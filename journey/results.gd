@@ -275,6 +275,8 @@ func finish_pose(pic: Rect2, photo: bool) -> void:
 		sitting(foot-Vector2(0,d*0.445),d,pose)
 
 func put_on_reward() -> void:
+	if reward not in book.unlocked:
+		return
 	wear(reward)
 	if book.wardrobe_error.is_empty():
 		board.outfit=reward
@@ -295,18 +297,3 @@ func reward_strip(y: float) -> void:
 		small("Wearing",336,y+13,17,98,DEEP)
 	else:
 		button(Rect2(284,y-26,108,52),"Wear","wear",put_on_reward,JADE,"",30)
-
-func scarf_patch(center: Vector2, style: String) -> void:
-	var colors: Array=Bandana.FABRIC.get(style,[Color("2597b1"),Color("1d6688"),Color("69d4e0")])
-	var pattern: Array=Bandana.PRINTS.get(style,["  RRR  ","  WWW  ","  K K  ","   C   ","  RRR  "," WWKWW ","  WWW  "])
-	for row in 15:
-		var half := 11-maxi(0,row-4)
-		box(Rect2(center.x-3*half-3,center.y-25+3*row,6*half+6,6),INK)
-	for row in 15:
-		var half := 11-maxi(0,row-4)
-		box(Rect2(center.x-3*half,center.y-23+3*row,6*half,3),colors[2] if row<2 else (colors[1] if row>=12 else colors[0]))
-	for j in pattern.size():
-		for i in pattern[j].length():
-			var key: String=pattern[j][i]
-			if Bandana.INK.has(key):
-				box(Rect2(center+Vector2((i-3)*3-1,(j-3)*3-5),Vector2(3,3)),Bandana.INK[key])

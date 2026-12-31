@@ -128,6 +128,11 @@ func review() -> void:
 	app.start_level(0)
 	finish(app.book.answer.route)
 	await sequence("replay","nextwalk")
+	for i in range(1,9):
+		app.book.current=i
+		app.book.record_completion()
+		app.complete[i]=true
+		app.chapters[0].count+=1
 	app.route_index=9
 	app.start_level(9)
 	finish(app.book.answer.route)
@@ -169,7 +174,7 @@ func review() -> void:
 	app.board.tap((app.board.run.state.y+1)%64)
 	await capture("crowded",0)
 	expect(not app.board.selected and app.board.attention_tile==app.board.run.state.y,"Miss cues Turing on a dense board")
-	app.route_index=0
+	app.load_route()
 	app.start_level(0)
 	finish(app.book.answer.route)
 	await capture("instant",0)

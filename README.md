@@ -44,9 +44,11 @@ Rotate or resize while playing. A tall display stacks the board and controls. A 
 
 ## Turing’s bandanas
 
-Open **Bandanas** or tap Turing on the title screen. **Red Heart** is available from the start. Complete walk 10 to unlock **Tennis Ball** and walk 20 for **Snowman**. The remaining prints unlock at walks 30, 70, 115, 155, 200, 275, 355, 455, 575, 615, 720, 765 and 840. Solver replays and browsing the map earn nothing.
+Open **Bandanas** or tap Turing on the title screen. Start with **Red Heart**. Complete walks 1–10 to earn **Tennis Ball** and 1–20 for **Snowman**. The remaining prints unlock as you finish every walk through 30, 70, 115, 155, 200, 275, 355, 455, 575, 615, 720, 765 and 840. A locked print shows your progress. Tap **View trail** to find the first unfinished walk.
 
-Tap **Wear** on a reward to equip it immediately, or choose a favorite later. **Match the location** picks a print for each place. Matching uses Red Heart until the location’s print unlocks. The editor can preview all 16. Unlocks and the selected style live on this device in `user://edits/wardrobe.json`. The journal, local profile, Daily Walk records, sound setting and resume point use `user://trail.cfg`.
+Earlier playtest wins count, even if you skipped ahead. For example, if you already won walk 20 but missed walk 19, Snowman stays locked until you finish 1–19. You won’t need to replay 20. Solver replays and browsing the map earn nothing.
+
+Tap **Wear** on a reward to equip it immediately, or choose a favorite later. **Match the location** picks a print for each place and uses Red Heart until that print unlocks. The editor can preview all 16. The game checks wins in `user://edits/progress.json` for unlocks and stores your choice in `user://edits/wardrobe.json`. The journal, local profile, Daily Walk records, sound setting and resume point use `user://trail.cfg`.
 
 ## Build a puzzle
 
