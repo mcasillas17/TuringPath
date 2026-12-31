@@ -23,7 +23,7 @@ func _initialize() -> void:
 func check(ok: bool, message: String) -> void:
 	if not ok:
 		if failures<12:
-			printerr("FAIL ",form," ",app.screen," ",app.nearest_stop()+1," ",message)
+			printerr("FAIL ",form," ",app.screen," ",app.focus_index+1," ",message)
 		failures+=1
 
 func frame(name: String) -> void:
@@ -45,7 +45,15 @@ func frame(name: String) -> void:
 			check(minf(conflict.size.x,conflict.size.y)<3,"Overlap "+hit.id+" "+str(conflict))
 		seen.append(rect)
 	if app.screen=="map":
-		check(app.hits.any(func(hit: Dictionary) -> bool: return hit.id=="level%d"%app.nearest_stop()),"Missing preview pin")
+		check(has("playpin") and has("jump") and has("show"),"Missing map controls")
+		if app.spread() or app.page_slide==1:
+			check(has("level%d"%app.focus_index),"Missing stamp")
+		elif app.zoom<=1.0 and app.page_slide==0:
+			for stop: Dictionary in app.sections:
+				check(has("site%d"%stop.start)==(stop.visit<=app.revealed),"Visibility of "+stop.name)
+
+func has(key: String) -> bool:
+	return app.hits.any(func(h: Dictionary) -> bool: return h.id==key)
 
 func press(key: String) -> void:
 	for hit: Dictionary in app.hits:
@@ -65,6 +73,7 @@ func fit(label: String) -> void:
 	shell.fit_screen()
 
 func examine() -> void:
+	app.profile=ConfigFile.new()
 	for i in app.chapters.size():
 		var c := app.chapters[i]
 		var pins := [c.start,c.last]
@@ -73,7 +82,25 @@ func examine() -> void:
 		for index: int in pins:
 			app.arrive(index,false)
 			app.age=1.5
-			await frame("%03d-%s"%[index+1,c.place] if i<16 and form=="phone" else "")
+			await frame("%03d-%s"%[index+1,c.place] if form=="phone" and index==c.start else "")
+			check(app.map_sheet!=null,"Missing map")
+			check(app.revealed==floori(i/16.0),"Discoveries stay in the visited place")
+			if index==c.start and form=="phone" and i<16:
+				var old_image := surface.get_texture().get_image().get_data()
+				app._process(.83)
+				await frame("")
+				check(old_image!=surface.get_texture().get_image().get_data(),"Ambient details animate in "+c.place)
+			if not app.spread():
+				check(app.painting().position.x<=app.view_rect().position.x+1 and app.painting().end.x>=app.view_rect().end.x-1,"Artwork must fill the tablet")
+			if i==1 and index==24:
+				check(app.revealed==0,"Later visits must still be hidden")
+
+			app.magnify(0.1,app.map_area().get_center())
+			await frame("full-"+c.place if i>=32 and index==c.start and form=="phone" else "")
+			if not app.spread():
+				press("site%d"%app.current_section().start)
+				app._process(1.0)
+				await frame("stamps" if index==24 else "")
 	for row: Array in RIDES:
 		app.arrive(row[0],false)
 		app.travel(row[1])
@@ -85,43 +112,108 @@ func examine() -> void:
 		app.travel(row[0])
 		app._process(4.0)
 		check(app.screen=="map" and app.selected==row[0],"Automatic return")
-	app.arrive(21,false)
-	for z in [0.72,1.55]:
-		app.zoom=z
-		for offset in [-0.49,0.0,0.49]:
-			app.focus_index=21.0+offset
-			app.age=1.5
+	for z in [0.1,4.0]:
+		app.magnify(z,app.map_area().get_center())
+		for offset in [Vector2(-500,-400),Vector2(900,750),Vector2(-500,0)]:
+			app.pan_map(offset)
 			await frame("")
-	app.zoom=1.0
+
+func stamp_coverage() -> void:
+	fit("phone")
+	var resume := app.route_index
+	var total := 0
+	for id in range(32,48):
+		app.arrive(app.chapters[id].start,false)
+		for n in app.sections.size():
+			app.open_section(n)
+			app._process(.6)
+			await frame("")
+			var site := app.sections[n]
+			for k in range(site.start,site.last+1):
+				press("level%d"%k)
+				check(app.focus_index==k and app.route_index==resume,"Selectable stamp %d"%(k+1))
+				total+=1
+	check(total==840,"Every walk must have a selectable stamp")
+	app.arrive(21,false)
+	app.open_section(1)
+	app._process(.14)
+	await frame("sliding")
+	check(not has("level21"),"Moving stamps cannot take input")
+	app._process(.34)
+	await frame("")
+	var loaded := ConfigFile.new()
+	check(loaded.load(app.profile_path)==OK and loaded.get_value("discoveries","park")==2,"Revealed park saved")
+	check(not loaded.has_section_key("walk","next"),"Map exploration alone never advances Continue")
+	fit("landscape")
+	await frame("")
+	check(has("level21") and not app.page_open,"Opening a fold keeps the selection")
+	fit("phone")
+	await frame("")
+	check(not app.page_open,"Return to phone without an orphaned page")
+	app.arrive(0,false)
+	var original := app.focus_index
+	var original_zoom := app.zoom
+	var a := Vector2(91,460)
+	var b := Vector2(287,483)
+	for finger in 2:
+		var event := InputEventScreenTouch.new()
+		event.index=finger
+		event.position=a if finger==0 else b
+		event.pressed=true
+		app._input(event)
+	var motion := InputEventScreenDrag.new()
+	motion.index=1
+	motion.position=b+Vector2(80,0)
+	app._input(motion)
+	for finger in 2:
+		var event := InputEventScreenTouch.new()
+		event.index=finger
+		event.pressed=false
+		app._input(event)
+	check(app.zoom>original_zoom and app.focus_index==original and not app.multitouch and not app.held,"Pinch without selection")
 
 func interactions() -> void:
 	fit("phone")
 	app.arrive(21,false)
 	var resume := app.route_index
-	app.begin(Vector2(184,384))
-	app.drag_to(Vector2(184,492))
-	app.release_at(Vector2(184,492))
-	app.velocity=0.0
-	app._process(0.15)
-	check(app.dog_index==22 and app.hop_clock<0.29,"Bound to the next marker")
-	await frame("hop")
-	app._process(0.55)
-	await frame("arrival")
+	var here := app.map_area().get_center()
+	app.magnify(2.0,here)
+	var before := app.camera_at
+	app.begin(here)
+	app.drag_to(here+Vector2(-112,64))
+	app.release_at(here+Vector2(-112,64))
+	check(app.camera_at!=before and app.chapter==1 and not app.page_open,"Free pan stays in the park")
 	check(app.selected==21 and app.route_index==resume,"Browsing leaves both saved positions intact")
-	press("playpin")
-	check(app.screen=="walk" and app.selected==22 and app.route_index==resume,"Ticket launches preview")
-	app.exit_walk()
-	await frame("")
+	app.magnify(0.1,here)
+	await frame("park")
+	press("site20")
+	app._process(1)
+	await frame("page")
 	press("level23")
-	check(app.screen=="walk" and app.selected==23,"Direct pin launches its walk")
+	check(app.screen=="map" and app.focus_index==23 and app.selected==21,"Stamp previews a walk")
+	await frame("")
+	press("playpin")
+	check(app.screen=="walk" and app.selected==23 and app.route_index==resume,"Play selected stamp")
 	app.exit_walk()
+	app.arrive(220,false)
 	await frame("")
-	press("pup")
-	check(app.screen=="walk" and app.selected==23,"Turing launches the same walk")
+	check(app.revealed>=1,"Second visit")
+	app.arrive(540,false)
+	await frame("")
+	check(app.revealed==2,"Third visit")
+	app.arrive(21,false)
+	app.magnify(0.1,app.map_area().get_center())
+	await frame("")
+	check(app.revealed==2 and has("site540"),"Old walks keep discoveries")
+	press("site540")
+	app._process(1)
+	await frame("")
+	check(app.focus_index==540 and app.route_index==resume,"Browse visits without changing Continue")
+	app.back()
+	check(not app.page_open and app.screen=="map","Dismiss page")
 	app.arrive(39,false)
-	await frame("")
-	press("nextstop")
-	check(app.vehicle=="bus" and app.screen=="ride","Travel from the final marker")
+	app.travel(40)
+	check(app.vehicle=="bus" and app.screen=="ride","Trip from the park")
 	fit("book")
 	await frame("fold")
 	app.back()
@@ -169,6 +261,7 @@ func tour() -> void:
 	for label: String in PHONES:
 		fit(label)
 		await examine()
+	await stamp_coverage()
 	await interactions()
 	surface.queue_free()
 	await process_frame

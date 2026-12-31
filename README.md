@@ -3,9 +3,9 @@
 Take Turing, a blue merle Miniature American Shepherd, from his Redmond apartment to Marymoor Park, across Washington and on to Mexico City. This offline Godot 4.7.2 playtest has 840 walks with 1,480 boards, 16 illustrated locations and a Daily Walk.
 
 <p align="center">
-  <img src="docs/screens/marymoor.png" alt="Turing on the Marymoor Park trail at walk 25" width="30%">
+  <img src="docs/screens/marymoor.png" alt="Ring Meadow at Marymoor Park on the first visit" width="30%">
   <img src="docs/screens/ferry.png" alt="Turing on the bow of the ferry to Bainbridge Island" width="30%">
-  <img src="docs/screens/xochimilco.png" alt="Lily pad trail on the Xochimilco canals" width="30%">
+  <img src="docs/screens/xochimilco.png" alt="All six Xochimilco landmarks along the canals" width="30%">
 </p>
 
 ## Play
@@ -13,12 +13,13 @@ Take Turing, a blue merle Miniature American Shepherd, from his Redmond apartmen
 On Mac, open **Turing Path.app** from the playtest folder. To run from source, double-click **Play.command** or open **project.godot** and press **F5**. Use **Editor.command** for the level designer. See [mobile and desktop builds](docs/EXPORT.md) for packaging, Android installation considerations and iOS signing.
 
 - **Start walking** opens your first walk. **Continue** shows the next campaign walk and its location. Replaying an earlier puzzle or trying a later one keeps this place on the trail. Starting a walk begins a fresh attempt.
-- **Map** opens the trail. Drag vertically to see Turing hop between walks, pinch to zoom and swipe sideways to change chapters. Tap a numbered marker, Turing or **Play** to start. **My trail** centers the selected walk. On a detour, the pin shows your campaign walk number instead. Tap it to return. On desktop, scroll to pan or hold Command or Ctrl while scrolling to zoom.
-- **Places** or the location sign opens all 48 chapters across three tours. Use the tour tabs and page arrows to jump ahead. On a two-pane display, tap the postcard to visit the next stop. All walks are open for playtesting.
+- **Map** opens a landscape you can drag in any direction. Pinch to zoom out and see more of it. Tap Turing’s portrait to recenter. On desktop, drag or scroll to pan and hold Command or Ctrl while scrolling to zoom.
+- **Wooden signs** open pages of numbered stamps. Tap a number to preview the walk and **Play** or **Replay** to begin. A green paw marks each win. A check on a sign means the entire section is complete. Swipe sideways on the page to browse nearby landmarks, or down to close it. On wide and folding screens the map and stamps appear together.
+- **Destinations** opens from the folded map in the upper right. Choose any of 48 visits across three tours. Later visits lift the clouds over new landmarks. Each place remembers the highest visit you have explored, including playtest detours. The map has 87 landmarks in all. Use **Back to walk** on a detour to return to the campaign.
 - **Travel** with Turing by ferry around the islands, by trajinera on the canals, by bus into town and by plane between Washington and Mexico. Tap anywhere to skip a trip.
-- **Go to walk** on the map opens a keypad for walks 1–840. Check the title and destination, then tap **Play walk**. On a keyboard, type a walk number directly from the title, map or Destinations and press Enter. G opens the keypad, Backspace erases a digit, Delete clears the number and Escape cancels. Direct jumps skip travel animations. The map remembers your last test walk separately from Continue. You still have to complete a walk to earn its checkmark or bandana.
+- **#** on the map opens a keypad for walks 1–840. Check the title and destination, then tap **Play walk**. On a keyboard, type a walk number directly from the title, map or Destinations and press Enter. G opens the keypad, Backspace erases a digit, Delete clears the number and Escape cancels. Direct jumps skip travel animations. The map remembers your last test walk separately from Continue. You still have to complete a walk to earn its checkmark or bandana.
 - **Daily Walk** gives everyone on this version the same puzzle for the UTC date. Your best move count for that day stays on the device.
-- **Journal** collects memories and eight keepsakes. New first visits record the walk and bandana worn in the photo. Earlier visits keep their existing progress without an inferred date or outfit. The journal counts all visits to a place, while the map counts the current stretch. Tap **Profile** to set a local name and avatar. After a win choose **Postcard** to save a spoiler-free PNG to Pictures. If the phone blocks direct saving, take a screenshot of the card.
+- **Journal** collects memories and eight keepsakes. New first visits record the walk and bandana worn in the photo. Earlier visits keep their existing progress without an inferred date or outfit. The journal counts all visits to a place, while a stamp page counts its own landmark. Tap **Profile** to set a local name and avatar. After a win choose **Postcard** to save a spoiler-free PNG to Pictures. If the phone blocks direct saving, take a screenshot of the card.
 - **Back** returns to the trail and the speaker toggles sound. **Restart** sits below the board. After you make a move, leaving asks for confirmation. Restarting on the second board also asks first.
 - **?** on the title screen opens the field guide. During a puzzle, tap the walk title for the relevant rules and exit. On a failed attempt, tap **Guide**. A short tip appears in the title sign on the first turn of teaching walks.
 - **Settings** under the gear lets you change sound effects, ambient motion and travel animations. Switch off ambient motion to stop the map scenery and skip the title and journal animations. Those preferences are saved locally. You can still tap a trip or crossing to skip it with animations enabled.
@@ -33,7 +34,7 @@ Rotate or resize while playing. A tall display stacks the board and controls. A 
 - Start each turn by tapping Turing. Tap a highlighted square to move, or tap Turing again to cancel. A tap before selection brings up three small marks beside his ear. Only a valid landing or power use spends a move. Every possible landing has blue shading and inset corners, including occupied squares.
 - Move two squares in one direction and one across. Each jump costs one move. Only the landing matters. Turing keeps facing the way he jumped for 0.15 seconds before looking back at you. Taps during the jump, pause and turn are ignored. Start the next move once Turing faces you again.
 - Collect every ball before returning to the toy basket. When Turing lands on a ball, it arcs into the basket while he turns around. All colors play the same way. Visiting the basket early leaves the puzzle open.
-- When moves or landings run out, the final position stays visible. **Try again** starts on board one and restores the full move budget. A checkmark on the map marks a completed puzzle. Wins save immediately on this device. You can tap **Next walk** as soon as the journal opens, even while the paw stamp lands. Restarting keeps your checkmarks.
+- When moves or landings run out, the final position stays visible. **Try again** starts on board one and restores the full move budget. A paw on its stamp marks a completed puzzle. Wins save immediately on this device. You can tap **Next walk** as soon as the journal opens, even while the paw stamp lands. Restarting keeps your stamps.
 - Levels 1–10 are apartment door puzzles. Levels 11–20 are Fetch at Marymoor Park. The board grows from 4×4 to 5×5 at level 16.
 - Level 21 introduces the ring tower. Land on red (large), yellow (medium), then blue (small). Each correct ring flies to the peg. An early visit leaves that ring in place. Complete the tower, then reach the checkered paw flag.
 - Levels 22–29 combine the tower with Fetch. The rings still go in order, but you can collect balls at any time. Finish at the basket with all three rings stacked and every ball fetched. The lawn grows to 6×6 at level 26.
@@ -115,7 +116,7 @@ Run from the project directory with Godot on your PATH. On macOS you can replace
 ```sh
 set -e
 godot --headless --import
-for suite in check designs field tower wardrobe progress workbench input daily journey_rules guide_sweep player layout pacing foley_events cue_sweep foley journey
+for suite in check landmarks designs field tower wardrobe progress workbench input daily journey_rules guide_sweep player layout pacing foley_events cue_sweep foley journey
 do
     godot --headless --script "res://tests/$suite.gd"
 done
