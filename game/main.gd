@@ -48,6 +48,7 @@ func apply_layout(frame: Rect2, cutouts: Array) -> void:
 	player.scale=Vector2.ONE*factor
 	player.position=(main.get_center()-player.size*factor*0.5).round()
 	player.world_rect=Rect2(-player.position/factor,size/factor)
+	player.safe_page=Rect2((main.position-player.position)/factor,main.size/factor)
 	player.extra_pane=Rect2()
 	if pages.size()>1:
 		player.extra_pane=Rect2((pages[1].position-player.position)/factor,pages[1].size/factor)

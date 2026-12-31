@@ -294,12 +294,12 @@ func start() -> void:
 	expect(app.screen=="flight","Trip to Mexico")
 	await press("land")
 	expect(app.screen=="map" and app.region(app.chapter),"Skip flight")
-	var initial := app.focus_index
+	app.magnify(1.33,Vector2(216,390))
+	var initial := app.camera_at
 	app.begin(Vector2(213,411))
 	app.drag_to(Vector2(208,635))
 	app.release_at(Vector2(208,635))
-	expect(app.focus_index>initial and app.screen=="map","Drag map without entering level")
-	app.magnify(1.33,390)
+	expect(app.camera_at!=initial and app.screen=="map","Drag map without entering level")
 	expect(app.zoom>1.0,"Zoom")
 	await press("home")
 	await press("scarf")

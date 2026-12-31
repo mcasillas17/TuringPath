@@ -51,6 +51,7 @@ const ICONS := {
 const PALETTE := {"r":CORAL,"R":Color("ac3848"),"G":Color("67c675"),"p":Color("66cfe2"),"o":Color("953b33"),"W":WHITE,"Y":YELLOW,"b":Color("da8644")}
 signal layout_requested
 var extra_pane := Rect2()
+var safe_page := Rect2()
 var world_rect := Rect2()
 var tabletop := false
 var ambient_motion := true
@@ -198,7 +199,7 @@ func note_sign(value: String, center: Vector2, width: float, pts := 29) -> void:
 	signboard(centered(center,Vector2(w,46)))
 	lettering(value,center,pts,w-38,WHITE)
 
-func touch(rect: Rect2, id: String, call: Callable) -> void:
+func touch(rect: Rect2, id: String, call: Callable, bounds := Rect2()) -> void:
 	# Pad independently of the artwork. Keep the original for hit precedence
 	# when two buttons are close, especially pagers and the map header.
 	# In 568 × 320 landscape the short pane is only 276 pixels across.
@@ -207,6 +208,8 @@ func touch(rect: Rect2, id: String, call: Callable) -> void:
 	var padded := centered(rect.get_center(),extent)
 	if id not in ["land","skip"]:
 		var pane := extra_pane if extra_pane.has_point(rect.get_center()) else Rect2(Vector2.ZERO,size)
+		if bounds.has_area():
+			pane=bounds
 		# At a pane edge put the extra space on the inside. Intersecting
 		# here would trim the target of a back or paging button.
 		padded.size=padded.size.min(pane.size)

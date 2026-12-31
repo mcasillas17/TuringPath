@@ -35,8 +35,14 @@ func refresh_layout() -> void:
 	held_id=""
 	fingers.clear()
 	multitouch=false
-	velocity=0.0
+	velocity=Vector2.ZERO
 	hits.clear()
+	if spread() and page_open:
+		page_open=false
+		page_slide=0.0
+		slide_time=1
+		camera_time=1
+		zoom=overview_zoom()
 	layout_board()
 	queue_redraw()
 
@@ -225,7 +231,7 @@ func pick(pos: Vector2) -> Dictionary:
 func begin(pos: Vector2) -> void:
 	focus_id=""
 	held=true
-	velocity=0
+	velocity=Vector2.ZERO
 	pressed_at=pos
 	last_pointer=pos
 	dragging=false
@@ -240,16 +246,16 @@ func drag_to(pos: Vector2) -> void:
 	if pressed_at.distance_to(pos)>10:
 		dragging=true
 		held_id=""
-	if dragging and screen=="map" and absf(pos.y-pressed_at.y)>absf(pos.x-pressed_at.x):
-		var dy := pos.y-last_pointer.y
-		move_map(dy)
-		velocity=clampf(dy*1000.0/maxi(16,now-ticks),-2200,2200)
+	if dragging and screen=="map" and not page_open and map_area().has_point(pressed_at):
+		var change := pos-last_pointer
+		pan_map(change)
+		velocity=(change*1000/maxi(16,now-ticks)).limit_length(2100) if ambient_motion else Vector2.ZERO
 	last_pointer=pos
 	ticks=now
 
 func swipe(direction: int) -> void:
 	match screen:
-		"map": neighbor(direction)
+		"map": open_section(section_id+direction)
 		"directory": turn_page(direction)
 		"album":
 			if not medals:
@@ -262,12 +268,19 @@ func release_at(pos: Vector2) -> void:
 		return
 	held=false
 	if Time.get_ticks_msec()-ticks>95:
-		velocity=0
+		velocity=Vector2.ZERO
 	var hit := pick(pos)
 	var displacement := pressed_at-pos
 	var key := held_id
 	held_id=""
-	if absf(displacement.x)>61 and absf(displacement.x)>1.5*absf(displacement.y):
+	if screen=="map" and dragging:
+		if page_open and -displacement.y>46 and absf(displacement.x)<absf(displacement.y):
+			close_page()
+		elif (page_open or (spread() and not map_area().has_point(pressed_at))) and absf(displacement.x)>61 and absf(displacement.x)>absf(displacement.y):
+			swipe(signi(int(displacement.x)))
+	elif screen=="map" and page_open and key.is_empty() and pressed_at.y<size.y-100-book_height():
+		close_page()
+	elif absf(displacement.x)>61 and absf(displacement.x)>1.5*absf(displacement.y):
 		swipe(signi(int(displacement.x)))
 	elif not dragging and not key.is_empty() and hit.get("id","")==key:
 		if screen!="walk" or not board.busy() or board.riding:
@@ -289,9 +302,9 @@ func _gui_input(event: InputEvent) -> void:
 			var direction := 1 if event.button_index==MOUSE_BUTTON_WHEEL_DOWN else -1
 			if screen=="map":
 				if event.ctrl_pressed or event.meta_pressed:
-					magnify(1.15 if direction<0 else 0.87,event.position.y)
+					magnify(1.15 if direction<0 else 0.87,event.position)
 				else:
-					move_map(direction*65*event.factor)
+					pan_map(Vector2(0,direction*65*event.factor))
 			else:
 				swipe(direction)
 			accept_event()
@@ -299,15 +312,20 @@ func _gui_input(event: InputEvent) -> void:
 		drag_to(event.position)
 		mouse_default_cursor_shape=Control.CURSOR_POINTING_HAND if not pick(event.position).is_empty() else Control.CURSOR_ARROW
 	elif event is InputEventMagnifyGesture and screen=="map":
-		magnify(event.factor,event.position.y)
+		magnify(event.factor,event.position)
 		accept_event()
 	elif event is InputEventPanGesture and screen=="map":
-		move_map(event.delta.y*13)
+		pan_map(-event.delta*13)
 		accept_event()
 
 func back() -> void:
 	match screen:
 		"title": return
+		"map":
+			if page_open:
+				close_page()
+			else:
+				goto("title")
 		"directory": goto("map")
 		"jump": goto(jump_from)
 		"flight","ride": finish_trip()
@@ -373,7 +391,7 @@ func _input(event: InputEvent) -> void:
 			fingers.erase(event.index)
 		if fingers.size()>=2 and screen=="map":
 			multitouch=true
-			velocity=0
+			velocity=Vector2.ZERO
 			held=false
 			held_id=""
 		elif fingers.is_empty():
@@ -385,7 +403,11 @@ func _input(event: InputEvent) -> void:
 			var new_points := fingers.values()
 			var distance: float = points[0].distance_to(points[1])
 			var center: Vector2 = (new_points[0]+new_points[1])*0.5
-			magnify(new_points[0].distance_to(new_points[1])/maxf(1,distance),(get_global_transform_with_canvas().affine_inverse()*center).y)
+			var inverse := get_global_transform_with_canvas().affine_inverse()
+			var anchor := inverse*center
+			if map_area().has_point(anchor):
+				magnify(new_points[0].distance_to(new_points[1])/maxf(1,distance),anchor)
+				pan_map(anchor-inverse*((points[0]+points[1])*.5))
 	elif event is InputEventKey and event.pressed and not event.echo:
 		if event.keycode==KEY_ESCAPE:
 			back()
@@ -399,4 +421,4 @@ func _input(event: InputEvent) -> void:
 				KEY_RIGHT: swipe(1)
 				KEY_UP, KEY_DOWN:
 					if screen=="map":
-						move_map(stride()*(1 if event.keycode==KEY_UP else -1))
+						pan_map(Vector2(0,70 if event.keycode==KEY_UP else -70))

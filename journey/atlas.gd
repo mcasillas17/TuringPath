@@ -18,8 +18,8 @@ var directory_page := 0
 var jump_from := "map"
 var jump_digits := ""
 var zoom := 1.0
-var focus_index := 0.0
-var velocity := 0.0
+var focus_index := 0
+var velocity := Vector2.ZERO
 var screen := "title"
 var destination := -1
 var play_on_arrival := false
@@ -41,7 +41,7 @@ func goto(view: String) -> void:
 		(screen=="confirm" and view=="walk") or (screen=="card" and view=="won"))
 	screen=view
 	age=0
-	velocity=0
+	velocity=Vector2.ZERO
 	held_id=""
 	hits.clear()
 	queue_redraw()
@@ -139,7 +139,7 @@ func arrive(index: int, play: bool) -> void:
 	last_chapter=chapter
 	selected=index
 	focus_index=selected
-	velocity=0
+	velocity=Vector2.ZERO
 	if play:
 		level_chosen.emit(index)
 	else:

@@ -14,8 +14,8 @@ The board stays in place during play and after a failed attempt. The location il
 | Retry | A failed attempt keeps the final position visible and explains the outstanding tasks. Guide opens on the same board. On board two, the retry warns that both boards will restart. |
 | First visit | A taped snapshot and caption appear with the next action. The journal remembers the first visit’s bandana. Older records without this information remain unstamped. |
 | Repeat visit | Turing looks at the exit or delivers the ball. Next is available immediately. A newly earned bandana has an optional Wear action. |
-| Map and Go to walk | Turing hops to the nearest marker as the ticket changes. Tap him, the marker or the ticket’s Play button to begin. Entering 697 waits for confirmation. The map remembers the detour, and Continue remembers the campaign. |
-| Journal and Bandanas | Journal counts all visits to each place. The map counts this stretch. Check Profile, Wearing, Preview and the separate action to view a milestone walk. |
+| Map and Go to walk | Drag and pinch the landscape. Open a wooden sign and choose a stamp. Play starts the selected walk. Entering 697 waits for confirmation. The map remembers the detour, and Continue remembers the campaign. |
+| Journal and Bandanas | Journal counts all visits to each place. The stamp page counts its own section. Check Profile, Wearing, Preview and the separate action to view a milestone walk. |
 | Crossings | Skip the first elevator at 201 or let it play. In Xochimilco check the boat’s reflection and water lilies. |
 | Settings | Each row is tappable, with labeled switches. The tabletop preference lasts for the session. |
 
@@ -31,17 +31,19 @@ The second review found three things that interrupted the walk. A yellow border 
 
 ## Traveling with Turing
 
-- Drag along the trail at Marymoor. Turing should land above the highlighted number as the distant trees move more slowly. His bandana should match your choice. Use **My trail** to recenter him. On a detour, the pin should name the campaign walk.
+- Visit Marymoor on walks 22, 221 and 541. Look for three, then five, then seven signs as clouds lift. Go back to 22 and check that the other signs are still available. His bandana should match your choice. Tap his portrait to recenter. Check that a detour leaves Continue unchanged.
+- Win walk 221 via direct lookup on a first visit to the park. Open the map and check that the clouds part once. Close the map and come back to confirm the new landmarks remain visible without replaying the reveal.
 - From the last marker in a chapter, travel from Marymoor to Redmond by bus, from Kirkland to Bainbridge by ferry, from Cascade Pass to Xochimilco by plane and from Xochimilco to Coyoacán by trajinera. Skip once, then let the return trip run. Switch to a folded layout mid-trip and check that the destination stays in view.
 - With travel animations off, changing places should take you there directly. With ambient motion off, leave the trail still and check that the scenery remains steady. A direct lookup should always bypass the trip.
-- The trail suite inspected 862 rendered frames and 11,673 actions across seven simulated layouts. It checked the first and last walks of all 48 chapters, both zoom extremes, the four vehicles, a change of display during a trip and the separation between browsing and Continue.
+- The trail suite inspected 2,439 rendered frames and 34,030 hit targets across eight simulated layouts, including a 600 × 560 single pane. It selected every stamp and checked the first and last walks of all 48 chapters, both zoom extremes, the four vehicles, a change of display during a trip and the separation between browsing and Continue.
 
 ## Checks and limits
 
 - The [campaign input test](../tests/campaign_input.gd) replayed all 840 walks through the board and power buttons in 31,050 simulated taps. Across 15,058 turns, 237 walks used powers. Each of the 104 Dashes, 109 Diagonals and 81 Barks spent one turn and one charge. The test also replayed 11 saved editor puzzles separately.
 - On an Android 15 Pixel 7 emulator, updating playtest build 2 to build 3 preserved a completed walk. On Walk 69, switching between Dash and Diagonal left seven moves. Using Dash left six moves and one Diagonal.
-- The Godot screenshot suite covers 15 screens in 40 states across seven layouts. It captured 280 frames and inspected 1,495 controls, including full-screen skip actions. It checks placement, center taps, artwork overlap and the size of menu hit rectangles. One custom stress fixture carries a power from a 4×4 board to an 8×8 board with three goals. It is separate from the campaign.
-- The player suite exercises 532 clicks, including ball-first collection, exhausting a move budget, retry after viewing help, returning to the route after restarting during a detour, and wearing a reward. Journal tests cover 973 input and layout checks.
+- On the same emulator, build 4 installed over build 3. From The Lobby, the fourth stamp opened One more throw with seven moves. A direct lookup for walk 22 returned to the Marymoor map with three signs and the original Continue point. Tapping Ring Meadow opened the nine stamps for walks 21–29 with walk 22 selected.
+- The Godot screenshot suite covers 15 screens in 41 states across seven layouts. It captured 287 frames and inspected 1,599 controls, including full-screen skip actions. It checks placement, center taps, artwork overlap and the size of menu hit rectangles. One custom stress fixture carries a power from a 4×4 board to an 8×8 board with three goals. It is separate from the campaign.
+- The player suite exercises 532 clicks, including ball-first collection, exhausting a move budget, retry after viewing help, returning to the route after restarting during a detour, and wearing a reward. Journal tests cover 967 input and layout checks.
 - The guide suite walks 15,058 campaign moves and nine daily solutions. It checks the current exit and any held power on page one, plus both play and retry entry points for 28 teaching walks. The introductory L-shaped movement cue appeared five times across the stored campaign solutions, all in walks 1 and 2. These counts describe automated routes.
 - The narrowest standard capture was 320 × 568. Other captures cover portrait and landscape phones, portrait and landscape tablets, a book fold and a tabletop fold. Keyboard appearance, safe areas and hinge geometry were simulated.
 - Thirteen selected foreground and background pairs measured at least 5.73:1. The benchmark for ordinary text was 4.5:1 from [WCAG contrast guidance](https://www.w3.org/WAI/WCAG22/Understanding/contrast-minimum.html). These measurements use palette colors. They exclude artwork, individual rasterized edge pixels and native system widgets.

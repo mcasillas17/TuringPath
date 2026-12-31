@@ -93,8 +93,11 @@ func tour(shape: Vector2i, tag: String) -> void:
 	app.jump_digits="697"
 	await snap("preview")
 	app.back()
-	app.magnify(0.72,app.pin(21).y)
+	app.magnify(0.72,app.map_area().get_center())
 	await snap("zoom")
+	app.open_section(1)
+	app._process(1.0)
+	await snap("stamps")
 	app.directory()
 	app.directory_page=3
 	await snap("places")
