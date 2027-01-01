@@ -3,8 +3,8 @@ extends "res://journey/stamp_book.gd"
 # Coordinates use the source painting's 1024 × 1536 grid. The tour order
 # comes from the campaign, including the different first ferry crossing.
 const Marker := preload("res://journey/waymark.gd")
-const WASHINGTON := preload("res://art/worlds/washington.png")
-const MEXICO := preload("res://art/worlds/mexico.png")
+const Areas := preload("res://journey/subworlds.gd")
+const CHART_SIZE := Vector2(1024,1536)
 const CLOUDS := preload("res://art/worlds/clouds.png")
 const TOUR_SIZE := 16
 const WA_COUNT := 10
@@ -44,6 +44,9 @@ const MX_GLINTS := [Vector2(211,311),Vector2(340,249),Vector2(483,175),Vector2(2
 const SEA := Color("09576d")
 const HALF := Vector2(.5,.5)
 var world_stop := 0
+var overview := false
+var overview_from := 0
+var chart: Texture2D
 var cloud_time := 1.0
 var world_zoom := 1.0
 var world_at := HALF
@@ -60,16 +63,55 @@ func map_area() -> Rect2:
 	return Rect2(Vector2.ZERO,size)
 
 func goto(view: String) -> void:
-	if view=="world" and screen!="directory":
-		world_stop=find_chapter(route_index) if screen=="title" else chapter
-		world_zoom=1.0
-		world_at=world_pin(world_stop)
+	if view=="world":
+		if screen!="directory":
+			show_chart(find_chapter(route_index) if screen=="title" else chapter,false)
+	elif view!="directory":
+		chart=null
 	cloud_time=1.0
 	dive_to=-1
 	super.goto(view)
 
-func regional_chart(mexico: bool) -> Texture2D:
-	return MEXICO if mexico else WASHINGTON
+func area_id() -> int:
+	return Areas.index_for(world_stop%TOUR_SIZE)
+
+func show_chart(id: int, whole: bool, animate := true) -> void:
+	world_stop=id
+	overview=whole
+	var painting: String=("mexico" if region(id) else "washington") if whole else "area-"+Areas.FILES[area_id()]
+	# Only the displayed chart stays resident while exploring the atlas.
+	chart=load("res://art/worlds/"+painting+".png")
+	world_zoom=1
+	world_at=world_pin(id)
+	velocity=Vector2.ZERO
+	cloud_time=0 if animate and travel_motion else 1
+	hits.clear()
+	queue_redraw()
+
+func open_overview() -> void:
+	overview_from=world_stop
+	show_chart(world_stop,true)
+
+func world_back() -> void:
+	if dive_to>=0:
+		finish_dive()
+	elif overview:
+		show_chart(overview_from,false)
+	else:
+		goto("title")
+
+func turn_chart(step: int) -> void:
+	if dive_to>=0:
+		return
+	if overview:
+		switch_region(step>0)
+		return
+	var area := area_id()+step
+	if area<0 or area>=Areas.FILES.size():
+		return
+	var first: int=region_start(false)+Areas.START[area]
+	var last: int=region_start(false)+Areas.START[area+1]-1
+	show_chart(clampi(find_chapter(route_index),first,last),false)
 
 func region_start(mexico: bool) -> int:
 	return floori(world_stop/float(TOUR_SIZE))*TOUR_SIZE+(WA_COUNT if mexico else 0)
@@ -80,18 +122,12 @@ func region_end(mexico: bool) -> int:
 func switch_region(mexico: bool) -> void:
 	if dive_to>=0 or mexico==region(world_stop):
 		return
-	var first := region_start(mexico)
+	var first: int=region_start(mexico)
 	var last := region_end(mexico)
-	var current := find_chapter(route_index)
-	world_stop=clampi(current,first,last-1)
-	world_zoom=1.0
-	world_at=world_pin(world_stop)
-	cloud_time=0 if travel_motion else 1.0
-	hits.clear()
-	queue_redraw()
+	show_chart(clampi(find_chapter(route_index),first,last-1),true)
 
 func world_pin(id: int) -> Vector2:
-	return PINS[chapters[id].place]/regional_chart(region(id)).get_size()
+	return (PINS if overview else Areas.PINS)[chapters[id].place]/CHART_SIZE
 
 func world_field() -> Rect2:
 	var pane := map_area()
@@ -122,10 +158,7 @@ func zoom_world(factor: float, anchor: Vector2) -> void:
 	pan_world((anchor-world_field().get_center())*(1.0-world_zoom/before))
 
 func find_turing() -> void:
-	world_stop=find_chapter(route_index)
-	world_zoom=1.0
-	world_at=world_pin(world_stop)
-	queue_redraw()
+	show_chart(find_chapter(route_index),false,false)
 
 func browse_world() -> void:
 	directory()
@@ -137,12 +170,13 @@ func enter_place(id: int) -> void:
 	world_stop=id
 	var target := playable_in(chapters[id])
 	queue_redraw()
-	if target<0:
+	if not overview and target<0:
 		return
+	# In the overview even locked places can be inspected up close.
+	dive_to=id
 	if not travel_motion:
-		travel(target)
+		finish_dive()
 		return
-	dive_to=target
 	dive_time=0
 	dive_scale=world_zoom
 	dive_from=world_at
@@ -150,10 +184,14 @@ func enter_place(id: int) -> void:
 	hits.clear()
 
 func finish_dive() -> void:
-	var target := dive_to
+	var id := dive_to
 	dive_to=-1
-	if target>=0:
-		travel(target)
+	if id<0:
+		return
+	if overview:
+		show_chart(id,false)
+	else:
+		travel(playable_in(chapters[id]))
 
 func advance_world(delta: float) -> void:
 	if cloud_time<1:
@@ -168,18 +206,23 @@ func advance_world(delta: float) -> void:
 			finish_dive()
 		queue_redraw()
 
-func world_route(scene: Rect2, first: int) -> void:
-	var unit := scene.size/regional_chart(region(first)).get_size()
-	for id in range(first,region_end(region(first))-1):
+func world_route(scene: Rect2, first: int, end_id: int) -> void:
+	var unit := scene.size/CHART_SIZE
+	var pins := PINS if overview else Areas.PINS
+	for id in range(first,end_id-1):
 		var place: String=chapters[id].place
-		var across := first>=TOUR_SIZE and CHANNELS.has(place)
-		var path: Array=(CHANNELS if across else BENDS)[place]
-		var start: Vector2=PINS[place]
+		var path: Array
+		if overview:
+			var across := first>=TOUR_SIZE and CHANNELS.has(place)
+			path=(CHANNELS if across else BENDS)[place]
+		else:
+			path=Areas.road(place,chapters[id+1].place)
+		var start: Vector2=pins[place]
 		var distance := 0.0
 		var active: bool=playable_in(chapters[id+1])>=0 and chapters[id].count==chapters[id].last-chapters[id].start+1
 		var gap := 23.0 if active else 32.0
 		for step in range(path.size()+1):
-			var end: Vector2=path[step] if step<path.size() else PINS[chapters[id+1].place]
+			var end: Vector2=path[step] if step<path.size() else pins[chapters[id+1].place]
 			var length := end.distance_to(start)
 			while distance<length:
 				var p := (scene.position+start.lerp(end,distance/length)*unit).round()
@@ -195,7 +238,10 @@ func world_marker(center: Vector2, id: int, field: Rect2, extent: Vector2, compa
 	var locked := playable_in(area)<0
 	var here := id==world_stop
 	var done: bool=area.count==area.last-area.start+1
+	var compact_map := extent.y<420
 	var d := 46 if here else (35 if done else 32)
+	if not overview:
+		d=(45 if here else 37) if compact_map else (56 if here else 45)
 	var pos := center.round()
 	var state := "here" if here else ("done" if done else "later")
 	mounted(Marker.button(state),pos,d)
@@ -208,16 +254,41 @@ func world_marker(center: Vector2, id: int, field: Rect2, extent: Vector2, compa
 	if id==companion:
 		var saved := outfit
 		outfit=book.outfit_for(area.place)
-		var span := clampf((pos.y-field.position.y-17)*1.02,33,68)
-		if pos.y-field.position.y<44:
-			sitting(pos+Vector2(0,35),span,idle_pose())
+		var clearance := 17 if overview or compact_map else 23
+		var span := clampf((pos.y-field.position.y-clearance)*1.02,33,64 if overview or compact_map else 87)
+		if pos.y-field.position.y<clearance+30:
+			var side := 46 if pos.x<field.get_center().x else -46
+			sitting(pos+(Vector2(0,35) if overview else Vector2(side,0)),span,idle_pose())
 		else:
-			sitting(pos-Vector2(0,17+span*.445),span,idle_pose())
+			sitting(pos-Vector2(0,clearance+span*.445),span,idle_pose())
 		outfit=saved
 	# Both the landmark and its pin open the place.
 	var target := (extent*Vector2(.22,.16)).clamp(Vector2(43,43),Vector2(156,140))
 	var hit := centered(pos-Vector2(0,target.y*.5-22),target)
+	if not overview:
+		var tag := area_label(pos,field,extent,area.place,here)
+		hit=hit.merge(tag)
 	touch(hit.intersection(field),"place%d"%id,enter_place.bind(id),field)
+
+func area_label(pos: Vector2, field: Rect2, extent: Vector2, place: String, here: bool) -> Rect2:
+	var label := Places.name_of(place)
+	var small_chart := extent.y<420
+	var limit := field.size.x*.6
+	if Areas.FILES[area_id()]=="sound":
+		# The two islands on each row need separate touch targets.
+		limit=minf(field.size.x,extent.x)*.44
+		if limit<157:
+			label=label.trim_prefix("Downtown ").trim_suffix(" Island")
+	var width := clampf(TITLE.get_string_size(label,HORIZONTAL_ALIGNMENT_CENTER,-1,25).x+20,80,limit)
+	var x := clampf(pos.x,field.position.x+width*.5+4,field.end.x-width*.5-4)
+	var tag := centered(Vector2(x,pos.y+(31 if small_chart else 38)),Vector2(width,26 if small_chart else 30))
+	if tag.end.y>field.end.y:
+		return centered(pos,Vector2(1,1))
+	cut(tag.grow(3),NIGHT,6)
+	cut(tag.grow(1),GOLD[2] if here else Color("875642"),5)
+	cut(tag,GOLD[0] if here else PARCHMENT,4)
+	lettering(label,tag.get_center()-Vector2(0,1),25,width-10,PLUM)
+	return tag
 
 func world_footer() -> void:
 	var c := chapters[world_stop]
@@ -225,7 +296,11 @@ func world_footer() -> void:
 	var locked := target<0
 	var label := Places.name_of(c.place)
 	var sub := "Walks %d–%d   •   %d/%d" % [c.start+1,c.last+1,c.count,c.last-c.start+1]
-	if locked:
+	if overview:
+		label=Areas.NAMES[area_id()]
+		sub="See area · "+Places.name_of(c.place)
+		locked=false
+	elif locked:
 		sub="Locked · Finish walk %d"%c.start
 	var p := Vector2(216,size.y-46)
 	if spread():
@@ -248,7 +323,7 @@ func world_footer() -> void:
 
 func region_tab(center: Vector2, width: float, mexico: bool) -> void:
 	var active := region(world_stop)==mexico
-	var first := region_start(mexico)
+	var first: int=region_start(mexico)
 	var last := region_end(mexico)-1
 	var tab := centered(center,Vector2(width,57))
 	var label := "México" if mexico else "Washington"
@@ -257,6 +332,25 @@ func region_tab(center: Vector2, width: float, mexico: bool) -> void:
 	lettering(label,center-Vector2(0,11),29,width-10,PLUM if active else WHITE)
 	small("%d – %d"%[chapters[first].start+1,chapters[last].last+1],center.x,center.y+12,16,width-9,PLUM if active else MINT)
 	touch(tab,id,switch_region.bind(mexico))
+
+func area_header(center: Vector2, width: float) -> void:
+	var area := area_id()
+	var mexico := region(world_stop)
+	var title := "México" if mexico else "Washington"
+	var split := Areas.index_for(WA_COUNT)
+	var page := area-split if mexico else area
+	var total := Areas.FILES.size()-split if mexico else split
+	trail_sign(centered(center,Vector2(width,61)),false)
+	lettering(Areas.NAMES[area],center-Vector2(0,11),33,width-96)
+	small("%s  ·  %d/%d"%[title,page+1,total],center.x,center.y+14,16,width-94,YELLOW)
+	for step in [-1,1]:
+		var p := center+Vector2(step*(width*.5-26),0)
+		var available: bool=area+step>=0 and area+step<Areas.FILES.size()
+		var icon := "next" if step>0 else "prev"
+		var id := "area_"+icon
+		glyph(icon,p+Vector2(0,2 if held_id==id else 0),2.15,GOLD[0] if available else Color("49716a"))
+		if available:
+			touch(centered(p,Vector2(52,58)),id,turn_chart.bind(step),map_area())
 
 func world_view() -> void:
 	var pane := map_area()
@@ -276,18 +370,21 @@ func world_view() -> void:
 		box(scene.grow(5),GOLD[0])
 		box(scene.grow(2),NIGHT)
 	var mexico := region(world_stop)
-	draw_texture_rect(regional_chart(mexico),scene,false)
-	var first := region_start(mexico)
+	draw_texture_rect(chart,scene,false)
+	var first: int=region_start(mexico) if overview else region_start(false)+Areas.START[area_id()]
+	var end_id: int=region_end(mexico) if overview else region_start(false)+Areas.START[area_id()+1]
 	if ambient_motion:
-		var sparkles := MX_GLINTS if mexico else WA_GLINTS
+		var sparkles: Array=(MX_GLINTS if mexico else WA_GLINTS) if overview else Areas.GLINTS[area_id()]
+		if not overview:
+			Areas.ambient(self,area_id(),scene,clock)
 		for i in sparkles.size():
 			var t := fposmod(clock*.4+i*.35,1)
 			if t<.21:
-				var point: Vector2=sparkles[i]/regional_chart(mexico).get_size()
+				var point: Vector2=sparkles[i]/CHART_SIZE
 				glint(scene.position+scene.size*point,5*sin(PI*t/.21),WHITE)
-	world_route(scene,first)
+	world_route(scene,first,end_id)
 	var companion := world_stop if playable_in(chapters[world_stop])>=0 else find_chapter(route_index)
-	for id in range(first,region_end(mexico)):
+	for id in range(first,end_id):
 		var p := scene.position+world_pin(id)*scene.size
 		if field.grow(-22).has_point(p):
 			world_marker(p,id,field,scene.size,companion)
@@ -308,12 +405,17 @@ func world_view() -> void:
 	draw_texture_rect(CLOUDS,Rect2(Vector2(sky.get_center().x+drift-bank.x*.5,bar.end.y+18-bank.y).round(),bank),false)
 	var center := bar.get_center()
 	var dx := minf(pane.size.x*.5-35,184)
-	button(centered(center-Vector2(dx,0),Vector2.ONE*50),"","home",goto.bind("title"),CREAM,"back")
-	button(centered(center+Vector2(dx,0),Vector2.ONE*50),"","show",browse_world,CREAM,"map")
-	var tab_width := dx-41
-	var offset := Vector2(tab_width*.5+5,0)
-	region_tab(center-offset,tab_width,false)
-	region_tab(center+offset,tab_width,true)
+	button(centered(center-Vector2(dx,0),Vector2.ONE*50),"","home",world_back,CREAM,"back")
+	var right := centered(center+Vector2(dx,0),Vector2.ONE*50)
+	if overview:
+		button(right,"","show",browse_world,CREAM,"map")
+		var tab_width := dx-41
+		var offset := Vector2(tab_width*.5+5,0)
+		region_tab(center-offset,tab_width,false)
+		region_tab(center+offset,tab_width,true)
+	else:
+		button(right,"","atlas",open_overview,CREAM,"map")
+		area_header(center,2*dx-74)
 	if spread():
 		var side := view_rect()
 		if pane.end.x<0:

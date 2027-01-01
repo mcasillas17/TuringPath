@@ -261,7 +261,7 @@ func drag_to(pos: Vector2) -> void:
 
 func swipe(direction: int) -> void:
 	match screen:
-		"world": switch_region(direction>0)
+		"world": turn_chart(direction)
 		"map": open_section(section_id+direction)
 		"directory": turn_page(direction)
 		"album":
@@ -284,7 +284,7 @@ func release_at(pos: Vector2) -> void:
 		goto("title")
 	elif screen=="world" and dragging:
 		if world_zoom==1.0 and absf(displacement.x)>65 and absf(displacement.x)>1.5*absf(displacement.y) and map_area().has_point(pressed_at):
-			switch_region(displacement.x>0)
+			turn_chart(signi(int(displacement.x)))
 	elif screen=="map" and dragging:
 		if page_open and -displacement.y>46 and absf(displacement.x)<absf(displacement.y):
 			close_page()
@@ -348,11 +348,7 @@ func system_back() -> void:
 func back() -> void:
 	match screen:
 		"title": return
-		"world":
-			if dive_to>=0:
-				finish_dive()
-			else:
-				goto("title")
+		"world": world_back()
 		"map":
 			if page_open:
 				close_page()

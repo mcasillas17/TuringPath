@@ -1,11 +1,11 @@
 # Turing Path
 
-Take Turing, a blue merle Miniature American Shepherd, from his Redmond apartment to Marymoor Park, across Washington and on to Mexico City. This offline Godot 4.7.2 playtest has 840 walks with 1,480 boards, 16 illustrated locations and a Daily Walk.
+Take Turing, a blue merle Miniature American Shepherd, from his Redmond apartment to Marymoor Park, across Washington and on to Mexico City. This offline Godot 4.7.2 playtest has 840 walks with 1,480 boards, 16 illustrated locations across seven subworlds and a Daily Walk.
 
 <p align="center">
-  <img src="docs/screens/washington.png" alt="Ten stops on the Washington map" width="30%">
-  <img src="docs/screens/mexico.png" alt="Six stops on the México map" width="30%">
-  <img src="docs/screens/marymoor.png" alt="Walk 22 on the winding trail at Marymoor Park" width="30%">
+  <img src="docs/screens/area-redmond.png" alt="The apartment, footbridge and agility field at Marymoor Park" width="30%">
+  <img src="docs/screens/area-sound.png" alt="The ferry route between four Puget Sound stops" width="30%">
+  <img src="docs/screens/area-canals.png" alt="The canals of Xochimilco and the plaza in Coyoacán" width="30%">
 </p>
 
 ## Play
@@ -13,10 +13,11 @@ Take Turing, a blue merle Miniature American Shepherd, from his Redmond apartmen
 On Mac, open **Turing Path.app** from the playtest folder. To run from source, double-click **Play.command** or open **project.godot** and press **F5**. Use **Editor.command** for the level designer. See [mobile and desktop builds](docs/EXPORT.md) for packaging, Android installation considerations and iOS signing.
 
 - **Start walking** opens walk 1. After a win, **Continue** and **Map** both follow the next unfinished walk, even if you closed the game on the win screen. Replays and map browsing keep your place in the campaign. If you stopped during a replay in an earlier location, opening that place offers the replay again. The game remembers the walk number. A new attempt starts on the first board.
-- **Map** opens Washington or México on the current tour. Tap either tab or swipe sideways at normal zoom to browse the other region. Tap a landmark or its marker to zoom into the trail. A lock shows which walk opens that place. Tap Turing’s portrait to find him again. Pinch to zoom, then drag to explore. On desktop, drag or scroll to pan and hold Command or Ctrl while scrolling to zoom.
+- **Map** opens on Turing’s current subworld. Swipe sideways or use the arrows beside the name to browse. Tap a destination or its label to open the trail or check when it unlocks. Tap Turing’s portrait to find him. Pinch to zoom, then drag to pan. On desktop, scroll or drag to pan and hold Command or Ctrl while scrolling to zoom.
+- **Regional maps** open from the folded map on a subworld. Switch between [Washington](docs/screens/washington.png) and [México](docs/screens/mexico.png) and tap any place to inspect its subworld, including places you have yet to unlock. Back returns to the area you came from.
 - **Walks** follow a winding path through each place, with one numbered dot per puzzle. Choose an available dot, then **Play** or **Replay**. Green checks mark wins. Your earlier playtest wins are still available, including ones finished out of order. See [the canal path in Xochimilco](docs/screens/xochimilco.png).
 - **Stamps** sit behind the book button on a trail. Swipe sideways to browse nearby landmarks or down to close the page. On wide and folding screens the trail and stamps appear together.
-- **Destinations** opens from the folded map in the upper right. Browse 48 visits across three tours. You can travel to any visit with a playable walk. Tap **Back to walk** above a trail to return to your current walk.
+- **Destinations** opens from the folded map on a regional overview or a numbered trail. Browse 48 visits across three tours. You can travel to any visit with a playable walk. Tap **Back to walk** above a trail to return to your current walk.
 - **Travel** with Turing by trajinera on the canals, by bus into town, [by ferry](docs/screens/ferry.png) between islands and by plane between Washington and México. Tap anywhere to skip a trip.
 - **Playtesting** is available in the level editor. Use the level selector there to try any puzzle, including walks ahead of your campaign progress.
 - **Daily Walk** gives everyone on this version the same puzzle for the UTC date. Your best move count for that day stays on the device.
@@ -43,6 +44,23 @@ Rotate or resize while playing. A tall display stacks the board and controls. A 
 - Walks 30–200 introduce agility, digging, herding, terrain, traffic and powers on single grids. Visit every striped hoop. Dig at each mound for a bone and leave a hole that blocks future landings.
 - Walks 201–260 pair two boards of equal size. Mixed sizes begin at 261. Both boards stay in the same location and share the move budget and all collected powers. Tap the crossing animation to skip it. In Xochimilco a trajinera carries Turing between islands.
 - The move limit is the shortest solution plus a level-specific allowance. The last allowed move can win. There is no undo or timer. Restart begins the whole puzzle again, for free.
+
+## Explore the seven subworlds
+
+| Washington | First tour | Places |
+|---|---|---|
+| [Home & Park](docs/screens/area-redmond.png) | 1–40 | Home in Redmond and Marymoor Park |
+| [Eastside](docs/screens/area-eastside.png) | 41–55 | Downtown Redmond and Kirkland |
+| [Puget Sound](docs/screens/area-sound.png) | 56–80 | Bainbridge Island, Downtown Seattle, Alki Beach and Orcas Island |
+| [The Cascades](docs/screens/area-cascades.png) | 81–120 | Washington Orchards and Cascade Pass |
+
+| México | First tour | Places |
+|---|---|---|
+| [Canals & Plazas](docs/screens/area-canals.png) | 121–145 | Xochimilco and Coyoacán |
+| [Art & History](docs/screens/area-museo.png) | 146–160 | San Ángel and Museo de Antropología |
+| [Highlands](docs/screens/area-highlands.png) | 161–200 | Ajusco and La Marquesa |
+
+Later tours follow the same seven areas. The ferry visits Seattle and Alki Beach before Bainbridge Island on those trips.
 
 ## Turing’s bandanas
 
