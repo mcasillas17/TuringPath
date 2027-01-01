@@ -27,25 +27,33 @@ func listen() -> void:
 		quit(1)
 		return
 	root.add_child(sound)
+	check(AudioServer.get_bus_index(&"SFX") > 0, "SFX bus loaded from AudioBusLayout")
+	check(AudioServer.get_bus_index(&"UI") > 0, "UI bus loaded from AudioBusLayout")
+	check(AudioServer.get_bus_index(&"Ambience") > 0, "Ambience bus loaded from AudioBusLayout")
+	check(AudioServer.get_bus_index(&"Music") > 0, "Music bus loaded from AudioBusLayout")
+	check(AudioServer.get_bus_effect_count(0) >= 1 and AudioServer.get_bus_effect(0, 0) is AudioEffectLimiter, "Master bus has AudioEffectLimiter")
 	capture.buffer_length=4.0
+	var capture_slot := AudioServer.get_bus_effect_count(0)
 	AudioServer.add_bus_effect(0,capture)
 	await create_timer(0.1).timeout
-	var barks := []
+	var bark_rand := sound.randomizer_for("bark")
+	check(bark_rand is AudioStreamRandomizer and bark_rand.streams_count == 3, "Bark uses AudioStreamRandomizer with 3 takes")
+	check(bark_rand.get_stream(0) != bark_rand.get_stream(1) and bark_rand.get_stream(1) != bark_rand.get_stream(2) and bark_rand.get_stream(0) != bark_rand.get_stream(2), "Three distinct bark takes")
 	for event: String in PROGRAM:
 		capture.clear_buffer()
 		var slot := sound._next
 		sound.play(event)
 		var voice := sound._voices[slot]
 		check(sound._next!=slot and voice.stream!=null,"Routed "+event)
+		check(voice.bus == Foley.bus_for(event), "Bus routing for "+event)
 		if voice.stream==null:
 			continue
-		if event=="bark":
-			barks.append(voice.stream)
 		if event in Foley.QUIET_MS:
 			var fresh := sound._next
 			sound.play(event)
 			check(sound._next==fresh,"Cooldown "+event)
-		await create_timer(voice.stream.get_length()/voice.pitch_scale+0.12).timeout
+		var wait_len := maxf(sound.stream_length(event), voice.stream.get_length())
+		await create_timer(wait_len/voice.pitch_scale+0.12).timeout
 		var frames := capture.get_buffer(capture.get_frames_available())
 		var peak := 0.0
 		for frame in frames:
@@ -56,22 +64,23 @@ func listen() -> void:
 			recording.resize(start+frames.size()*2)
 			for j in frames.size():
 				recording.encode_s16(start+j*2,roundi(frames[j].x*32767))
-	check(barks.size()==3 and barks[0]!=barks[1] and barks[1]!=barks[2] and barks[0]!=barks[2],"Three bark takes")
 	sound._last.erase("sheep")
 	var pen_slot := sound._next
 	sound.play("pen")
-	check(sound._voices[(pen_slot+1)%4].stream==Foley.CLIPS.sheep[0],"First pen includes a bleat")
+	check(sound._voices[(pen_slot+1)%4].stream==sound.randomizer_for("sheep"),"First pen includes a bleat")
 	var next_slot := sound._next
 	sound.play("pen")
 	check(sound._next==(next_slot+1)%4,"Next pen still clicks without a second bleat")
 	sound.play("bark")
 	sound.enabled=false
+	check(AudioServer.is_bus_mute(AudioServer.get_bus_index(&"SFX")),"Mute disables SFX bus via AudioServer")
 	var before := sound._next
 	sound.play("land")
 	check(sound._next==before,"Mute suppresses new sounds")
 	for player in sound._voices:
 		check(not player.playing,"Mute stops active sounds")
-	AudioServer.remove_bus_effect(0,0)
+	sound.enabled=true
+	AudioServer.remove_bus_effect(0,capture_slot)
 	if save and not errors:
 		var stream := AudioStreamWAV.new()
 		stream.mix_rate=roundi(AudioServer.get_mix_rate())

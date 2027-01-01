@@ -1,3 +1,4 @@
+class_name FieldGuideView
 extends "res://journey/journal.gd"
 
 # Keep each line short enough for a 320 px screen. A walk replaces the

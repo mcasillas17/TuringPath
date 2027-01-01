@@ -1,3 +1,4 @@
+class_name FlightScene
 extends "res://game/pixel_art.gd"
 
 ## A little open-cockpit plane. The whole seated Turing cel sits between

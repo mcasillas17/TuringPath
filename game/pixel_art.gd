@@ -1,4 +1,5 @@
 @tool
+class_name PixelArtCanvas
 extends RefCounted
 
 ## Fixed resolution for board props. Draw once, then scale with nearest filtering.

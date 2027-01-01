@@ -1,4 +1,5 @@
 @tool
+class_name FetchArtGenerator
 extends "res://game/pixel_art.gd"
 
 const PALETTES := [

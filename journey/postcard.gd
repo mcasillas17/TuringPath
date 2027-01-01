@@ -1,3 +1,4 @@
+class_name PostcardCanvas
 extends "res://game/illustration.gd"
 
 ## A 4:5 souvenir print. The design has no dependency on the puzzle, route

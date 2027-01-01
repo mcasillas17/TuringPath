@@ -1,4 +1,5 @@
 @tool
+class_name JourneyArtGenerator
 extends "res://game/pixel_art.gd"
 
 ## Short crossings between boards. All movement uses the same intact,

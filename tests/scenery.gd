@@ -15,7 +15,7 @@ func check(ok: bool, why: String) -> void:
 		printerr("FAIL  ",why)
 
 func capture() -> Image:
-	await process_frame
+	board.redraw_layers(true, true)
 	board.queue_redraw()
 	await RenderingServer.frame_post_draw
 	return surface.get_texture().get_image()

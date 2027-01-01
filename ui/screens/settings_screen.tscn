@@ -1,0 +1,109 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://ui/screens/settings_screen.gd" id="1_settings"]
+[ext_resource type="Theme" path="res://theme/turing_theme.tres" id="2_theme"]
+
+[node name="SettingsScreen" type="Control"]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+theme = ExtResource("2_theme")
+script = ExtResource("1_settings")
+
+[node name="Backdrop" type="ColorRect" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+color = Color(0.0627451, 0.164706, 0.188235, 0.521569)
+
+[node name="Margin" type="MarginContainer" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+theme_override_constants/margin_left = 16
+theme_override_constants/margin_top = 18
+theme_override_constants/margin_right = 16
+theme_override_constants/margin_bottom = 18
+
+[node name="Layout" type="VBoxContainer" parent="Margin"]
+layout_mode = 2
+theme_override_constants/separation = 16
+
+[node name="Header" type="HBoxContainer" parent="Margin/Layout"]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="BackButton" type="Button" parent="Margin/Layout/Header"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(54, 54)
+layout_mode = 2
+accessibility_name = "Back"
+text = "‹"
+
+[node name="TitleSign" type="PanelContainer" parent="Margin/Layout/Header"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_type_variation = &"WoodSign"
+
+[node name="TitleLabel" type="Label" parent="Margin/Layout/Header/TitleSign"]
+layout_mode = 2
+theme_type_variation = &"HeadingLabel"
+text = "Settings"
+horizontal_alignment = 1
+
+[node name="Card" type="PanelContainer" parent="Margin/Layout"]
+layout_mode = 2
+size_flags_vertical = 3
+theme_type_variation = &"ParchmentPlaque"
+
+[node name="Rows" type="VBoxContainer" parent="Margin/Layout/Card"]
+layout_mode = 2
+theme_override_constants/separation = 14
+
+[node name="SoundToggle" type="CheckButton" parent="Margin/Layout/Card/Rows"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 56)
+layout_mode = 2
+button_pressed = true
+accessibility_name = "Sound effects. Paws, barks and passing traffic"
+text = "Sound effects"
+
+[node name="AmbientToggle" type="CheckButton" parent="Margin/Layout/Card/Rows"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 56)
+layout_mode = 2
+button_pressed = true
+accessibility_name = "Ambient motion. Wags, scenery and menu animations"
+text = "Ambient motion"
+
+[node name="TravelToggle" type="CheckButton" parent="Margin/Layout/Card/Rows"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 56)
+layout_mode = 2
+button_pressed = true
+accessibility_name = "Travel animations. Map walks, flights and crossings"
+text = "Travel animations"
+
+[node name="TabletopToggle" type="CheckButton" parent="Margin/Layout/Card/Rows"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 56)
+layout_mode = 2
+accessibility_name = "Tabletop layout. In portrait, keep the board on top"
+text = "Tabletop layout"
+
+[node name="DoneButton" type="Button" parent="Margin/Layout"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 56)
+layout_mode = 2
+theme_type_variation = &"PrimaryButton"
+accessibility_name = "Done"
+text = "Done"

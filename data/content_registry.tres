@@ -1,0 +1,1377 @@
+[gd_resource type="Resource" script_class="ContentRegistry" format=3]
+
+[ext_resource type="Script" path="res://data/area_map_data.gd" id="1_lrrsm"]
+[ext_resource type="Script" path="res://data/bandana_data.gd" id="2_bajbv"]
+[ext_resource type="Script" path="res://data/landmark_data.gd" id="3_pj558"]
+[ext_resource type="Script" path="res://data/lesson_data.gd" id="4_od4jc"]
+[ext_resource type="Script" path="res://data/place_data.gd" id="5_1x822"]
+[ext_resource type="Script" path="res://data/content_registry.gd" id="6_k24us"]
+
+[sub_resource type="Curve2D" id="Curve2D_272oo"]
+_data = {
+"points": PackedVector2Array(0, 0, 0, 0, 312, 526, 0, 0, 0, 0, 465, 519, 0, 0, 0, 0, 571, 524, 0, 0, 0, 0, 548, 556, 0, 0, 0, 0, 453, 609, 0, 0, 0, 0, 455, 647, 0, 0, 0, 0, 586, 700, 0, 0, 0, 0, 601, 753, 0, 0, 0, 0, 518, 750, 0, 0, 0, 0, 423, 791, 0, 0, 0, 0, 370, 859, 0, 0, 0, 0, 377, 889, 0, 0, 0, 0, 445, 929, 0, 0, 0, 0, 433, 987, 0, 0, 0, 0, 335, 1050, 0, 0, 0, 0, 335, 1103, 0, 0, 0, 0, 380, 1166, 0, 0, 0, 0, 360, 1206, 0, 0, 0, 0, 458, 1234, 0, 0, 0, 0, 619, 1234)
+}
+point_count = 20
+
+[sub_resource type="Resource" id="Resource_n5ast"]
+script = ExtResource("1_lrrsm")
+id = "redmond"
+display_name = "Home & Park"
+file_key = "redmond"
+end_slot = 2
+place_ids = PackedStringArray("home", "park")
+glints = PackedVector2Array(782, 415, 865, 312, 239, 730, 541, 856, 377, 924, 151, 1050, 103, 1105, 901, 778)
+road_curves = {
+"home_park": SubResource("Curve2D_272oo")
+}
+
+[sub_resource type="Curve2D" id="Curve2D_t84u4"]
+_data = {
+"points": PackedVector2Array(0, 0, 0, 0, 692, 486, 0, 0, 0, 0, 533, 458, 0, 0, 0, 0, 405, 456, 0, 0, 0, 0, 317, 453, 0, 0, 0, 0, 375, 556, 0, 0, 0, 0, 375, 602, 0, 0, 0, 0, 201, 647, 0, 0, 0, 0, 176, 692, 0, 0, 0, 0, 226, 733, 0, 0, 0, 0, 395, 776, 0, 0, 0, 0, 455, 755, 0, 0, 0, 0, 478, 786, 0, 0, 0, 0, 433, 914, 0, 0, 0, 0, 569, 980, 0, 0, 0, 0, 584, 1017, 0, 0, 0, 0, 476, 1110, 0, 0, 0, 0, 312, 1183)
+}
+point_count = 17
+
+[sub_resource type="Resource" id="Resource_kkf5r"]
+script = ExtResource("1_lrrsm")
+id = "eastside"
+display_name = "Eastside"
+file_key = "eastside"
+start_slot = 2
+end_slot = 4
+place_ids = PackedStringArray("redmond", "kirkland")
+glints = PackedVector2Array(782, 149, 209, 584, 106, 690, 961, 1219, 800, 1340, 637, 1415, 433, 1370, 823, 1108)
+road_curves = {
+"redmond_kirkland": SubResource("Curve2D_t84u4")
+}
+
+[sub_resource type="Curve2D" id="Curve2D_lcats"]
+_data = {
+"points": PackedVector2Array(0, 0, 0, 0, 231, 448, 0, 0, 0, 0, 287, 518, 0, 0, 0, 0, 316, 588, 0, 0, 0, 0, 455, 617, 0, 0, 0, 0, 587, 615, 0, 0, 0, 0, 713, 588, 0, 0, 0, 0, 734, 524, 0, 0, 0, 0, 767, 443)
+}
+point_count = 8
+
+[sub_resource type="Curve2D" id="Curve2D_n4e3w"]
+_data = {
+"points": PackedVector2Array(0, 0, 0, 0, 767, 443, 0, 0, 0, 0, 735, 512, 0, 0, 0, 0, 713, 588, 0, 0, 0, 0, 735, 667, 0, 0, 0, 0, 688, 770, 0, 0, 0, 0, 652, 896, 0, 0, 0, 0, 596, 997, 0, 0, 0, 0, 619, 1118, 0, 0, 0, 0, 752, 1148)
+}
+point_count = 9
+
+[sub_resource type="Curve2D" id="Curve2D_reixt"]
+_data = {
+"points": PackedVector2Array(0, 0, 0, 0, 752, 1148, 0, 0, 0, 0, 760, 1236, 0, 0, 0, 0, 805, 1282, 0, 0, 0, 0, 750, 1350, 0, 0, 0, 0, 611, 1372, 0, 0, 0, 0, 458, 1314, 0, 0, 0, 0, 342, 1236, 0, 0, 0, 0, 229, 1146)
+}
+point_count = 8
+
+[sub_resource type="Curve2D" id="Curve2D_iaeat"]
+_data = {
+"points": PackedVector2Array(0, 0, 0, 0, 752, 1148, 0, 0, 0, 0, 634, 1122, 0, 0, 0, 0, 516, 1100, 0, 0, 0, 0, 478, 1034, 0, 0, 0, 0, 560, 892, 0, 0, 0, 0, 574, 822, 0, 0, 0, 0, 388, 739, 0, 0, 0, 0, 247, 660, 0, 0, 0, 0, 234, 546, 0, 0, 0, 0, 231, 448)
+}
+point_count = 10
+
+[sub_resource type="Curve2D" id="Curve2D_uitlc"]
+_data = {
+"points": PackedVector2Array(0, 0, 0, 0, 231, 448, 0, 0, 0, 0, 156, 496, 0, 0, 0, 0, 84, 577, 0, 0, 0, 0, 23, 682, 0, 0, 0, 0, 20, 981, 0, 0, 0, 0, 57, 1066, 0, 0, 0, 0, 114, 1102, 0, 0, 0, 0, 229, 1146)
+}
+point_count = 8
+
+[sub_resource type="Resource" id="Resource_6ji6n"]
+script = ExtResource("1_lrrsm")
+id = "sound"
+display_name = "Puget Sound"
+file_key = "sound"
+start_slot = 4
+end_slot = 8
+place_ids = PackedStringArray("bainbridge", "seattle", "alki", "orcas")
+glints = PackedVector2Array(352, 378, 556, 436, 908, 619, 433, 612, 181, 750, 196, 962, 735, 1377, 923, 1151, 337, 1491)
+road_curves = {
+"alki_bainbridge": SubResource("Curve2D_iaeat"),
+"alki_orcas": SubResource("Curve2D_reixt"),
+"bainbridge_orcas": SubResource("Curve2D_uitlc"),
+"bainbridge_seattle": SubResource("Curve2D_lcats"),
+"seattle_alki": SubResource("Curve2D_n4e3w")
+}
+piers = {
+"alki_bainbridge": Vector2i(0, 7),
+"alki_orcas": Vector2i(1, 5),
+"bainbridge_orcas": Vector2i(1, 4),
+"bainbridge_seattle": Vector2i(1, 4),
+"seattle_alki": Vector2i(1, 4)
+}
+
+[sub_resource type="Curve2D" id="Curve2D_apk48"]
+_data = {
+"points": PackedVector2Array(0, 0, 0, 0, 609, 1231, 0, 0, 0, 0, 398, 1244, 0, 0, 0, 0, 262, 1226, 0, 0, 0, 0, 287, 1171, 0, 0, 0, 0, 483, 1078, 0, 0, 0, 0, 486, 995, 0, 0, 0, 0, 548, 937, 0, 0, 0, 0, 664, 891, 0, 0, 0, 0, 699, 856, 0, 0, 0, 0, 873, 796, 0, 0, 0, 0, 901, 768, 0, 0, 0, 0, 813, 725, 0, 0, 0, 0, 702, 692, 0, 0, 0, 0, 591, 680, 0, 0, 0, 0, 498, 692, 0, 0, 0, 0, 589, 655, 0, 0, 0, 0, 581, 627, 0, 0, 0, 0, 443, 587, 0, 0, 0, 0, 418, 559, 0, 0, 0, 0, 465, 516, 0, 0, 0, 0, 604, 478, 0, 0, 0, 0, 639, 448, 0, 0, 0, 0, 564, 383, 0, 0, 0, 0, 468, 398, 0, 0, 0, 0, 309, 418)
+}
+point_count = 25
+
+[sub_resource type="Resource" id="Resource_7b782"]
+script = ExtResource("1_lrrsm")
+id = "cascades"
+display_name = "The Cascades"
+file_key = "cascades"
+start_slot = 8
+end_slot = 10
+place_ids = PackedStringArray("orchard", "snow")
+glints = PackedVector2Array(352, 307, 581, 249, 838, 325, 858, 519, 677, 587, 382, 886, 141, 949, 780, 833)
+road_curves = {
+"orchard_snow": SubResource("Curve2D_apk48")
+}
+
+[sub_resource type="Curve2D" id="Curve2D_5hnsc"]
+_data = {
+"points": PackedVector2Array(0, 0, 0, 0, 307, 483, 0, 0, 0, 0, 148, 466, 0, 0, 0, 0, 106, 519, 0, 0, 0, 0, 136, 572, 0, 0, 0, 0, 287, 657, 0, 0, 0, 0, 312, 718, 0, 0, 0, 0, 174, 801, 0, 0, 0, 0, 209, 891, 0, 0, 0, 0, 65, 980, 0, 0, 0, 0, 73, 1042, 0, 0, 0, 0, 118, 1100, 0, 0, 0, 0, 91, 1204, 0, 0, 0, 0, 159, 1251, 0, 0, 0, 0, 312, 1256, 0, 0, 0, 0, 496, 1209)
+}
+point_count = 15
+
+[sub_resource type="Resource" id="Resource_xmhk2"]
+script = ExtResource("1_lrrsm")
+id = "canals"
+display_name = "Canals & Plazas"
+file_key = "canals"
+start_slot = 10
+end_slot = 12
+place_ids = PackedStringArray("xochimilco", "coyoacan")
+glints = PackedVector2Array(161, 199, 350, 254, 526, 408, 780, 272, 697, 574, 873, 562, 564, 650, 840, 1065)
+road_curves = {
+"xochimilco_coyoacan": SubResource("Curve2D_5hnsc")
+}
+
+[sub_resource type="Curve2D" id="Curve2D_7icao"]
+_data = {
+"points": PackedVector2Array(0, 0, 0, 0, 642, 516, 0, 0, 0, 0, 433, 456, 0, 0, 0, 0, 455, 491, 0, 0, 0, 0, 320, 526, 0, 0, 0, 0, 314, 587, 0, 0, 0, 0, 242, 637, 0, 0, 0, 0, 269, 690, 0, 0, 0, 0, 440, 745, 0, 0, 0, 0, 425, 778, 0, 0, 0, 0, 531, 821, 0, 0, 0, 0, 647, 786, 0, 0, 0, 0, 823, 828, 0, 0, 0, 0, 913, 879, 0, 0, 0, 0, 881, 967, 0, 0, 0, 0, 893, 1012, 0, 0, 0, 0, 999, 1100, 0, 0, 0, 0, 964, 1181, 0, 0, 0, 0, 883, 1239, 0, 0, 0, 0, 745, 1294, 0, 0, 0, 0, 757, 1337, 0, 0, 0, 0, 639, 1360, 0, 0, 0, 0, 380, 1322)
+}
+point_count = 22
+
+[sub_resource type="Resource" id="Resource_uq321"]
+script = ExtResource("1_lrrsm")
+id = "museo"
+display_name = "Art & History"
+file_key = "museo"
+start_slot = 12
+end_slot = 14
+place_ids = PackedStringArray("san_angel", "museo")
+glints = PackedVector2Array(234, 1161, 320, 1103, 360, 1176, 667, 899, 855, 1392, 159, 277, 855, 398)
+road_curves = {
+"san_angel_museo": SubResource("Curve2D_7icao")
+}
+
+[sub_resource type="Curve2D" id="Curve2D_weass"]
+_data = {
+"points": PackedVector2Array(0, 0, 0, 0, 289, 441, 0, 0, 0, 0, 468, 393, 0, 0, 0, 0, 496, 415, 0, 0, 0, 0, 468, 471, 0, 0, 0, 0, 569, 519, 0, 0, 0, 0, 543, 546, 0, 0, 0, 0, 443, 592, 0, 0, 0, 0, 538, 650, 0, 0, 0, 0, 375, 697, 0, 0, 0, 0, 380, 760, 0, 0, 0, 0, 516, 836, 0, 0, 0, 0, 408, 924, 0, 0, 0, 0, 478, 1012, 0, 0, 0, 0, 443, 1042, 0, 0, 0, 0, 516, 1098, 0, 0, 0, 0, 470, 1146, 0, 0, 0, 0, 662, 1156)
+}
+point_count = 17
+
+[sub_resource type="Resource" id="Resource_kkix6"]
+script = ExtResource("1_lrrsm")
+id = "highlands"
+display_name = "Highlands"
+file_key = "highlands"
+start_slot = 14
+end_slot = 16
+place_ids = PackedStringArray("ajusco", "marquesa")
+glints = PackedVector2Array(767, 415, 697, 612, 523, 720, 277, 891, 231, 1231, 60, 1163, 86, 1304)
+road_curves = {
+"ajusco_marquesa": SubResource("Curve2D_weass")
+}
+
+[sub_resource type="Resource" id="Resource_soagr"]
+script = ExtResource("2_bajbv")
+id = "home"
+display_name = "Red Heart"
+tint = Color(1, 0.8745098, 0.8352941, 1)
+fabric_colors = PackedColorArray(0.8666667, 0.23921569, 0.27058825, 1, 0.67058825, 0.15686275, 0.24313726, 1, 1, 0.45882353, 0.38431373, 1)
+motif_pattern = PackedStringArray(" WW WW ", "WWWWWWW", "WWWWWWW", " WWWWW ", "  WWW  ", "   W   ")
+
+[sub_resource type="Resource" id="Resource_ume3m"]
+script = ExtResource("2_bajbv")
+id = "park"
+display_name = "Tennis Ball"
+milestone_walk = 10
+tint = Color(0.827451, 0.9019608, 1, 1)
+fabric_colors = PackedColorArray(0.15294118, 0.34901962, 0.6745098, 1, 0.09019608, 0.22352941, 0.4627451, 1, 0.27450982, 0.5372549, 0.8352941, 1)
+motif_pattern = PackedStringArray("  yyy  ", " yyyWW ", "yyyWyyg", "yyWyyyg", "yWyyyyg", " Wyygg ", "  ggg  ")
+
+[sub_resource type="Resource" id="Resource_b1k0w"]
+script = ExtResource("2_bajbv")
+id = "snow"
+display_name = "Snowman"
+milestone_walk = 100
+tint = Color(0.80784315, 0.94509804, 0.91764706, 1)
+fabric_colors = PackedColorArray(0.14509805, 0.5921569, 0.69411767, 1, 0.11372549, 0.4, 0.53333336, 1, 0.4117647, 0.83137256, 0.8784314, 1)
+motif_pattern = PackedStringArray()
+
+[sub_resource type="Resource" id="Resource_waxc5"]
+script = ExtResource("2_bajbv")
+id = "redmond"
+display_name = "Evergreen"
+milestone_walk = 40
+tint = Color(0.80784315, 0.91764706, 0.84705883, 1)
+fabric_colors = PackedColorArray(0, 0.39215687, 0.34117648, 1, 0, 0.27450982, 0.25490198, 1, 0.07450981, 0.5372549, 0.4509804, 1)
+motif_pattern = PackedStringArray("   W   ", "  Wmg  ", "   m   ", "  mmg  ", " Wmmmg ", "mmmmmgg", "   Y   ")
+
+[sub_resource type="Resource" id="Resource_nf8v1"]
+script = ExtResource("2_bajbv")
+id = "kirkland"
+display_name = "Little Sail"
+milestone_walk = 50
+tint = Color(0.7607843, 0.90588236, 1, 1)
+fabric_colors = PackedColorArray(0.0627451, 0.46666667, 0.6666667, 1, 0.06666667, 0.3372549, 0.5294118, 1, 0.15294118, 0.60784316, 0.79607844, 1)
+motif_pattern = PackedStringArray("   W   ", "  WW C ", " WWW CC", "WWWW CC", "   W   ", " YYYYY ", "  BBB  ")
+
+[sub_resource type="Resource" id="Resource_o7fmu"]
+script = ExtResource("2_bajbv")
+id = "seattle"
+display_name = "Rain Cloud"
+milestone_walk = 60
+tint = Color(0.89411765, 0.85490197, 0.98039216, 1)
+fabric_colors = PackedColorArray(0.40392157, 0.2784314, 0.6, 1, 0.27450982, 0.18039216, 0.4627451, 1, 0.57254905, 0.41960785, 0.7764706, 1)
+motif_pattern = PackedStringArray("  WWW  ", " WWWWW ", "WWWWWWW", "BBWWWBB", "       ", " B B B ", "B B B  ")
+
+[sub_resource type="Resource" id="Resource_nilmg"]
+script = ExtResource("2_bajbv")
+id = "alki"
+display_name = "Sea Star"
+milestone_walk = 70
+tint = Color(0.77254903, 0.9372549, 0.9372549, 1)
+fabric_colors = PackedColorArray(0.03137255, 0.49803922, 0.5411765, 1, 0.03529412, 0.34901962, 0.3764706, 1, 0.13333334, 0.6745098, 0.6666667, 1)
+motif_pattern = PackedStringArray("   W   ", "   Y   ", "YYYYYYY", " CYYYC ", "  CYC  ", " CC CC ", " C   C ")
+
+[sub_resource type="Resource" id="Resource_7o76k"]
+script = ExtResource("2_bajbv")
+id = "orchard"
+display_name = "Honeycrisp"
+milestone_walk = 80
+tint = Color(1, 0.8980392, 0.6627451, 1)
+fabric_colors = PackedColorArray(1, 0.87058824, 0.627451, 1, 0.8901961, 0.6431373, 0.3372549, 1, 1, 0.94509804, 0.74509805, 1)
+motif_pattern = PackedStringArray("   Y gg", "   Yg  ", " RR RR ", "RWRRRRC", "RRRRRRC", " RRRRC ", "  R C  ")
+
+[sub_resource type="Resource" id="Resource_ixtxl"]
+script = ExtResource("2_bajbv")
+id = "xochimilco"
+display_name = "Water Lily"
+milestone_walk = 120
+tint = Color(0.8901961, 0.9254902, 1, 1)
+fabric_colors = PackedColorArray(0.08627451, 0.28235295, 0.47843137, 1, 0.09803922, 0.16078432, 0.35686275, 1, 0.13725491, 0.41960785, 0.6431373, 1)
+motif_pattern = PackedStringArray("   W   ", " P W P ", " PWWWP ", "CPWYWPC", " PPPPP ", "g  m  g", " gmmmg ")
+
+[sub_resource type="Resource" id="Resource_4poxd"]
+script = ExtResource("2_bajbv")
+id = "san_angel"
+display_name = "Dahlia"
+milestone_walk = 145
+tint = Color(1, 0.8117647, 0.87058824, 1)
+fabric_colors = PackedColorArray(0.5764706, 0.14117648, 0.34117648, 1, 0.38431373, 0.08235294, 0.26666668, 1, 0.7882353, 0.22352941, 0.41568628, 1)
+motif_pattern = PackedStringArray("  C C  ", " PCCCP ", "CCYYYCC", " PCWCP ", "CCYYYCC", " PCCCP ", "  C C  ")
+
+[sub_resource type="Resource" id="Resource_bnnqt"]
+script = ExtResource("2_bajbv")
+id = "museo"
+display_name = "Jade Diamond"
+milestone_walk = 150
+tint = Color(0.78431374, 0.9019608, 0.84705883, 1)
+fabric_colors = PackedColorArray(0.09019608, 0.29411766, 0.32156864, 1, 0.07058824, 0.18431373, 0.23921569, 1, 0.14117648, 0.45490196, 0.41960785, 1)
+motif_pattern = PackedStringArray("   Y   ", "  YWY  ", " YWmWY ", "YWmgmWY", " YWmWY ", "  YWY  ", "   Y   ")
+
+[sub_resource type="Resource" id="Resource_ar0vx"]
+script = ExtResource("2_bajbv")
+id = "ajusco"
+display_name = "Summit"
+milestone_walk = 160
+tint = Color(0.85490197, 0.85490197, 1, 1)
+fabric_colors = PackedColorArray(0.3019608, 0.28235295, 0.5019608, 1, 0.20392157, 0.19607843, 0.39215687, 1, 0.4627451, 0.40392157, 0.68235296, 1)
+motif_pattern = PackedStringArray("   W   ", "  WWW  ", " WWBWW ", " BWBWBW", "BBmBBBB", "BmmBmmB", "mmmgmmm")
+
+[sub_resource type="Resource" id="Resource_0n1jm"]
+script = ExtResource("2_bajbv")
+id = "coyoacan"
+display_name = "Blue Butterfly"
+milestone_walk = 135
+tint = Color(1, 0.827451, 0.8980392, 1)
+fabric_colors = PackedColorArray(0.7019608, 0.22745098, 0.4, 1, 0.49803922, 0.14117648, 0.2901961, 1, 0.9137255, 0.36078432, 0.5254902, 1)
+motif_pattern = PackedStringArray("   K   ", "BB K BB", "BWBBBWB", " BBKBB ", "  BKB  ", " BW WB ", "  B B  ")
+
+[sub_resource type="Resource" id="Resource_j5lfb"]
+script = ExtResource("2_bajbv")
+id = "marquesa"
+display_name = "Golden Paw"
+milestone_walk = 180
+tint = Color(1, 0.8901961, 0.7411765, 1)
+fabric_colors = PackedColorArray(0.6117647, 0.17254902, 0.16470589, 1, 0.3764706, 0.08627451, 0.15294118, 1, 0.8392157, 0.3254902, 0.21176471, 1)
+motif_pattern = PackedStringArray("  W W  ", "  Y Y  ", "Y     Y", "Y YYY Y", " YWYYY ", " YYYYY ", "  Y Y  ")
+
+[sub_resource type="Resource" id="Resource_seg3w"]
+script = ExtResource("2_bajbv")
+id = "bainbridge"
+display_name = "Island Ferry"
+milestone_walk = 55
+tint = Color(0.80784315, 0.89411765, 0.9647059, 1)
+fabric_colors = PackedColorArray(0.20784314, 0.3372549, 0.5882353, 1, 0.11372549, 0.2, 0.43137255, 1, 0.34117648, 0.4745098, 0.7019608, 1)
+motif_pattern = PackedStringArray("   Y   ", "  WWW  ", " WKWKW ", "WWWWWWW", "KWKWKWK", " mmmmm ", " B B B ")
+
+[sub_resource type="Resource" id="Resource_75oqx"]
+script = ExtResource("2_bajbv")
+id = "orcas"
+display_name = "Orca Tail"
+milestone_walk = 76
+tint = Color(0.78039217, 0.9607843, 0.9490196, 1)
+fabric_colors = PackedColorArray(0.15686275, 0.7372549, 0.7921569, 1, 0.09411765, 0.48235294, 0.61960787, 1, 0.38039216, 0.88235295, 0.8666667, 1)
+motif_pattern = PackedStringArray("KK   KK", "KWW WWK", " KKKKK ", "  KKK  ", "   K   ", "WB K BW", " BBBBB ")
+
+[sub_resource type="Resource" id="Resource_t12t6"]
+script = ExtResource("3_pj558")
+place_id = "home"
+name = "The Lobby"
+anchor = Vector2(0.5, 0.884)
+
+[sub_resource type="Resource" id="Resource_2re5t"]
+script = ExtResource("3_pj558")
+place_id = "home"
+name = "Living Room"
+anchor = Vector2(0.235, 0.538)
+visit = 1
+order_index = 1
+
+[sub_resource type="Resource" id="Resource_bhhyo"]
+script = ExtResource("3_pj558")
+place_id = "home"
+name = "Kitchen"
+anchor = Vector2(0.765, 0.538)
+visit = 1
+order_index = 2
+
+[sub_resource type="Resource" id="Resource_qy3ne"]
+script = ExtResource("3_pj558")
+place_id = "home"
+name = "Roof Garden"
+anchor = Vector2(0.235, 0.237)
+visit = 2
+order_index = 3
+
+[sub_resource type="Resource" id="Resource_assw8"]
+script = ExtResource("3_pj558")
+place_id = "home"
+name = "Sun Deck"
+anchor = Vector2(0.765, 0.237)
+visit = 2
+order_index = 4
+
+[sub_resource type="Resource" id="Resource_35f3h"]
+script = ExtResource("3_pj558")
+place_id = "park"
+name = "Fetch Field"
+anchor = Vector2(0.21, 0.548)
+
+[sub_resource type="Resource" id="Resource_l0ft0"]
+script = ExtResource("3_pj558")
+place_id = "park"
+name = "Ring Meadow"
+anchor = Vector2(0.47, 0.79)
+order_index = 1
+
+[sub_resource type="Resource" id="Resource_mhx0h"]
+script = ExtResource("3_pj558")
+place_id = "park"
+name = "Agility"
+anchor = Vector2(0.79, 0.548)
+order_index = 2
+
+[sub_resource type="Resource" id="Resource_52gu5"]
+script = ExtResource("3_pj558")
+place_id = "park"
+name = "Riverside"
+anchor = Vector2(0.24, 0.343)
+visit = 1
+order_index = 3
+
+[sub_resource type="Resource" id="Resource_mg12f"]
+script = ExtResource("3_pj558")
+place_id = "park"
+name = "Digging Grounds"
+anchor = Vector2(0.77, 0.343)
+visit = 1
+order_index = 4
+
+[sub_resource type="Resource" id="Resource_0yihw"]
+script = ExtResource("3_pj558")
+place_id = "park"
+name = "Forest Trails"
+anchor = Vector2(0.22, 0.184)
+visit = 2
+order_index = 5
+
+[sub_resource type="Resource" id="Resource_q3uuh"]
+script = ExtResource("3_pj558")
+place_id = "park"
+name = "Dog Beach"
+anchor = Vector2(0.76, 0.184)
+visit = 2
+order_index = 6
+
+[sub_resource type="Resource" id="Resource_l16e6"]
+script = ExtResource("3_pj558")
+place_id = "snow"
+name = "The Lodge"
+anchor = Vector2(0.245, 0.84)
+
+[sub_resource type="Resource" id="Resource_5j8is"]
+script = ExtResource("3_pj558")
+place_id = "snow"
+name = "Sled Run"
+anchor = Vector2(0.755, 0.84)
+order_index = 1
+
+[sub_resource type="Resource" id="Resource_mg5r2"]
+script = ExtResource("3_pj558")
+place_id = "snow"
+name = "Frozen Lake"
+anchor = Vector2(0.235, 0.538)
+visit = 1
+order_index = 2
+
+[sub_resource type="Resource" id="Resource_tm3k7"]
+script = ExtResource("3_pj558")
+place_id = "snow"
+name = "Ski Lift"
+anchor = Vector2(0.765, 0.538)
+visit = 1
+order_index = 3
+
+[sub_resource type="Resource" id="Resource_oabsr"]
+script = ExtResource("3_pj558")
+place_id = "snow"
+name = "Summit"
+anchor = Vector2(0.235, 0.237)
+visit = 2
+order_index = 4
+
+[sub_resource type="Resource" id="Resource_6300w"]
+script = ExtResource("3_pj558")
+place_id = "snow"
+name = "Campfire"
+anchor = Vector2(0.765, 0.237)
+visit = 2
+order_index = 5
+
+[sub_resource type="Resource" id="Resource_ln0bm"]
+script = ExtResource("3_pj558")
+place_id = "redmond"
+name = "Clock Plaza"
+anchor = Vector2(0.5, 0.884)
+
+[sub_resource type="Resource" id="Resource_7b2jo"]
+script = ExtResource("3_pj558")
+place_id = "redmond"
+name = "Market Stalls"
+anchor = Vector2(0.235, 0.538)
+visit = 1
+order_index = 1
+
+[sub_resource type="Resource" id="Resource_sydan"]
+script = ExtResource("3_pj558")
+place_id = "redmond"
+name = "The Bakery"
+anchor = Vector2(0.765, 0.538)
+visit = 1
+order_index = 2
+
+[sub_resource type="Resource" id="Resource_8fy5p"]
+script = ExtResource("3_pj558")
+place_id = "redmond"
+name = "Pavilion"
+anchor = Vector2(0.235, 0.237)
+visit = 2
+order_index = 3
+
+[sub_resource type="Resource" id="Resource_8bceh"]
+script = ExtResource("3_pj558")
+place_id = "redmond"
+name = "Old Depot"
+anchor = Vector2(0.765, 0.237)
+visit = 2
+order_index = 4
+
+[sub_resource type="Resource" id="Resource_01ykf"]
+script = ExtResource("3_pj558")
+place_id = "kirkland"
+name = "The Pier"
+anchor = Vector2(0.5, 0.884)
+
+[sub_resource type="Resource" id="Resource_255po"]
+script = ExtResource("3_pj558")
+place_id = "kirkland"
+name = "Flower Market"
+anchor = Vector2(0.235, 0.538)
+visit = 1
+order_index = 1
+
+[sub_resource type="Resource" id="Resource_uqtga"]
+script = ExtResource("3_pj558")
+place_id = "kirkland"
+name = "Marina"
+anchor = Vector2(0.765, 0.538)
+visit = 1
+order_index = 2
+
+[sub_resource type="Resource" id="Resource_cjtgj"]
+script = ExtResource("3_pj558")
+place_id = "kirkland"
+name = "Art Gallery"
+anchor = Vector2(0.235, 0.237)
+visit = 2
+order_index = 3
+
+[sub_resource type="Resource" id="Resource_amynv"]
+script = ExtResource("3_pj558")
+place_id = "kirkland"
+name = "Gazebo"
+anchor = Vector2(0.765, 0.237)
+visit = 2
+order_index = 4
+
+[sub_resource type="Resource" id="Resource_yg0bj"]
+script = ExtResource("3_pj558")
+place_id = "seattle"
+name = "Space Needle"
+anchor = Vector2(0.5, 0.884)
+
+[sub_resource type="Resource" id="Resource_ge542"]
+script = ExtResource("3_pj558")
+place_id = "seattle"
+name = "Great Wheel"
+anchor = Vector2(0.235, 0.538)
+visit = 1
+order_index = 1
+
+[sub_resource type="Resource" id="Resource_v62ih"]
+script = ExtResource("3_pj558")
+place_id = "seattle"
+name = "Pike Place"
+anchor = Vector2(0.765, 0.538)
+visit = 1
+order_index = 2
+
+[sub_resource type="Resource" id="Resource_utu2x"]
+script = ExtResource("3_pj558")
+place_id = "seattle"
+name = "Ferry Dock"
+anchor = Vector2(0.235, 0.237)
+visit = 2
+order_index = 3
+
+[sub_resource type="Resource" id="Resource_tuphv"]
+script = ExtResource("3_pj558")
+place_id = "seattle"
+name = "Skyline"
+anchor = Vector2(0.765, 0.237)
+visit = 2
+order_index = 4
+
+[sub_resource type="Resource" id="Resource_lr3qb"]
+script = ExtResource("3_pj558")
+place_id = "alki"
+name = "Beach Volley"
+anchor = Vector2(0.5, 0.884)
+
+[sub_resource type="Resource" id="Resource_is0bh"]
+script = ExtResource("3_pj558")
+place_id = "alki"
+name = "Tide Pools"
+anchor = Vector2(0.235, 0.538)
+visit = 1
+order_index = 1
+
+[sub_resource type="Resource" id="Resource_t5ov6"]
+script = ExtResource("3_pj558")
+place_id = "alki"
+name = "Beach Shops"
+anchor = Vector2(0.765, 0.538)
+visit = 1
+order_index = 2
+
+[sub_resource type="Resource" id="Resource_16h1g"]
+script = ExtResource("3_pj558")
+place_id = "alki"
+name = "City View"
+anchor = Vector2(0.235, 0.237)
+visit = 2
+order_index = 3
+
+[sub_resource type="Resource" id="Resource_bw4s2"]
+script = ExtResource("3_pj558")
+place_id = "alki"
+name = "Fishing Pier"
+anchor = Vector2(0.765, 0.237)
+visit = 2
+order_index = 4
+
+[sub_resource type="Resource" id="Resource_13j7i"]
+script = ExtResource("3_pj558")
+place_id = "orchard"
+name = "Apple Stand"
+anchor = Vector2(0.245, 0.84)
+
+[sub_resource type="Resource" id="Resource_mx1wh"]
+script = ExtResource("3_pj558")
+place_id = "orchard"
+name = "Red Barn"
+anchor = Vector2(0.755, 0.84)
+order_index = 1
+
+[sub_resource type="Resource" id="Resource_arxbf"]
+script = ExtResource("3_pj558")
+place_id = "orchard"
+name = "Cider Mill"
+anchor = Vector2(0.235, 0.538)
+visit = 1
+order_index = 2
+
+[sub_resource type="Resource" id="Resource_qmakh"]
+script = ExtResource("3_pj558")
+place_id = "orchard"
+name = "Tractor Trail"
+anchor = Vector2(0.765, 0.538)
+visit = 1
+order_index = 3
+
+[sub_resource type="Resource" id="Resource_6iyoq"]
+script = ExtResource("3_pj558")
+place_id = "orchard"
+name = "Windmill"
+anchor = Vector2(0.235, 0.237)
+visit = 2
+order_index = 4
+
+[sub_resource type="Resource" id="Resource_x2i55"]
+script = ExtResource("3_pj558")
+place_id = "orchard"
+name = "Pond"
+anchor = Vector2(0.765, 0.237)
+visit = 2
+order_index = 5
+
+[sub_resource type="Resource" id="Resource_ryxkh"]
+script = ExtResource("3_pj558")
+place_id = "xochimilco"
+name = "Trajinera"
+anchor = Vector2(0.245, 0.84)
+
+[sub_resource type="Resource" id="Resource_iljyr"]
+script = ExtResource("3_pj558")
+place_id = "xochimilco"
+name = "Canal Path"
+anchor = Vector2(0.755, 0.84)
+order_index = 1
+
+[sub_resource type="Resource" id="Resource_b74a2"]
+script = ExtResource("3_pj558")
+place_id = "xochimilco"
+name = "Flower Beds"
+anchor = Vector2(0.235, 0.538)
+visit = 1
+order_index = 2
+
+[sub_resource type="Resource" id="Resource_roe8p"]
+script = ExtResource("3_pj558")
+place_id = "xochimilco"
+name = "Fruit Market"
+anchor = Vector2(0.765, 0.538)
+visit = 1
+order_index = 3
+
+[sub_resource type="Resource" id="Resource_3nqcx"]
+script = ExtResource("3_pj558")
+place_id = "xochimilco"
+name = "Greenhouse"
+anchor = Vector2(0.235, 0.237)
+visit = 2
+order_index = 4
+
+[sub_resource type="Resource" id="Resource_8j1d8"]
+script = ExtResource("3_pj558")
+place_id = "xochimilco"
+name = "Chinampas"
+anchor = Vector2(0.765, 0.237)
+visit = 2
+order_index = 5
+
+[sub_resource type="Resource" id="Resource_npscy"]
+script = ExtResource("3_pj558")
+place_id = "san_angel"
+name = "The Chapel"
+anchor = Vector2(0.5, 0.884)
+
+[sub_resource type="Resource" id="Resource_3lsxo"]
+script = ExtResource("3_pj558")
+place_id = "san_angel"
+name = "Bazaar"
+anchor = Vector2(0.235, 0.538)
+visit = 1
+order_index = 1
+
+[sub_resource type="Resource" id="Resource_6c4kw"]
+script = ExtResource("3_pj558")
+place_id = "san_angel"
+name = "The Fountain"
+anchor = Vector2(0.765, 0.538)
+visit = 1
+order_index = 2
+
+[sub_resource type="Resource" id="Resource_lsvui"]
+script = ExtResource("3_pj558")
+place_id = "san_angel"
+name = "Art Studio"
+anchor = Vector2(0.235, 0.237)
+visit = 2
+order_index = 3
+
+[sub_resource type="Resource" id="Resource_i4oqs"]
+script = ExtResource("3_pj558")
+place_id = "san_angel"
+name = "Courtyard"
+anchor = Vector2(0.765, 0.237)
+visit = 2
+order_index = 4
+
+[sub_resource type="Resource" id="Resource_b1bho"]
+script = ExtResource("3_pj558")
+place_id = "museo"
+name = "El Paraguas"
+anchor = Vector2(0.5, 0.884)
+
+[sub_resource type="Resource" id="Resource_p2csw"]
+script = ExtResource("3_pj558")
+place_id = "museo"
+name = "Stone Heads"
+anchor = Vector2(0.235, 0.538)
+visit = 1
+order_index = 1
+
+[sub_resource type="Resource" id="Resource_civkt"]
+script = ExtResource("3_pj558")
+place_id = "museo"
+name = "Sun Stone"
+anchor = Vector2(0.765, 0.538)
+visit = 1
+order_index = 2
+
+[sub_resource type="Resource" id="Resource_0ar76"]
+script = ExtResource("3_pj558")
+place_id = "museo"
+name = "Water Garden"
+anchor = Vector2(0.235, 0.237)
+visit = 2
+order_index = 3
+
+[sub_resource type="Resource" id="Resource_urv8q"]
+script = ExtResource("3_pj558")
+place_id = "museo"
+name = "Temple"
+anchor = Vector2(0.765, 0.237)
+visit = 2
+order_index = 4
+
+[sub_resource type="Resource" id="Resource_ukiai"]
+script = ExtResource("3_pj558")
+place_id = "ajusco"
+name = "Sheep Pen"
+anchor = Vector2(0.245, 0.84)
+
+[sub_resource type="Resource" id="Resource_adswb"]
+script = ExtResource("3_pj558")
+place_id = "ajusco"
+name = "Forest Gate"
+anchor = Vector2(0.755, 0.84)
+order_index = 1
+
+[sub_resource type="Resource" id="Resource_bpogc"]
+script = ExtResource("3_pj558")
+place_id = "ajusco"
+name = "Lupines"
+anchor = Vector2(0.235, 0.538)
+visit = 1
+order_index = 2
+
+[sub_resource type="Resource" id="Resource_2dlgo"]
+script = ExtResource("3_pj558")
+place_id = "ajusco"
+name = "Footbridge"
+anchor = Vector2(0.765, 0.538)
+visit = 1
+order_index = 3
+
+[sub_resource type="Resource" id="Resource_otdjt"]
+script = ExtResource("3_pj558")
+place_id = "ajusco"
+name = "Rocky Peak"
+anchor = Vector2(0.235, 0.237)
+visit = 2
+order_index = 4
+
+[sub_resource type="Resource" id="Resource_rciqs"]
+script = ExtResource("3_pj558")
+place_id = "ajusco"
+name = "Cabin"
+anchor = Vector2(0.765, 0.237)
+visit = 2
+order_index = 5
+
+[sub_resource type="Resource" id="Resource_a5pq3"]
+script = ExtResource("3_pj558")
+place_id = "marquesa"
+name = "Pasture"
+anchor = Vector2(0.245, 0.84)
+
+[sub_resource type="Resource" id="Resource_msujq"]
+script = ExtResource("3_pj558")
+place_id = "marquesa"
+name = "Farmhouse"
+anchor = Vector2(0.755, 0.84)
+order_index = 1
+
+[sub_resource type="Resource" id="Resource_f4f67"]
+script = ExtResource("3_pj558")
+place_id = "marquesa"
+name = "Stables"
+anchor = Vector2(0.235, 0.538)
+visit = 1
+order_index = 2
+
+[sub_resource type="Resource" id="Resource_pq34i"]
+script = ExtResource("3_pj558")
+place_id = "marquesa"
+name = "Picnic Spot"
+anchor = Vector2(0.765, 0.538)
+visit = 1
+order_index = 3
+
+[sub_resource type="Resource" id="Resource_hoox3"]
+script = ExtResource("3_pj558")
+place_id = "marquesa"
+name = "The Village"
+anchor = Vector2(0.235, 0.237)
+visit = 2
+order_index = 4
+
+[sub_resource type="Resource" id="Resource_yo5fd"]
+script = ExtResource("3_pj558")
+place_id = "marquesa"
+name = "Cascade"
+anchor = Vector2(0.765, 0.237)
+visit = 2
+order_index = 5
+
+[sub_resource type="Resource" id="Resource_8raur"]
+script = ExtResource("3_pj558")
+place_id = "coyoacan"
+name = "Coyotes"
+anchor = Vector2(0.5, 0.884)
+
+[sub_resource type="Resource" id="Resource_um21r"]
+script = ExtResource("3_pj558")
+place_id = "coyoacan"
+name = "Blue House"
+anchor = Vector2(0.235, 0.538)
+visit = 1
+order_index = 1
+
+[sub_resource type="Resource" id="Resource_pvaaj"]
+script = ExtResource("3_pj558")
+place_id = "coyoacan"
+name = "Ice Cream"
+anchor = Vector2(0.765, 0.538)
+visit = 1
+order_index = 2
+
+[sub_resource type="Resource" id="Resource_pxno0"]
+script = ExtResource("3_pj558")
+place_id = "coyoacan"
+name = "The Church"
+anchor = Vector2(0.235, 0.237)
+visit = 2
+order_index = 3
+
+[sub_resource type="Resource" id="Resource_2n0m3"]
+script = ExtResource("3_pj558")
+place_id = "coyoacan"
+name = "Mercado"
+anchor = Vector2(0.765, 0.237)
+visit = 2
+order_index = 4
+
+[sub_resource type="Resource" id="Resource_ifve2"]
+script = ExtResource("3_pj558")
+place_id = "bainbridge"
+name = "Ferry Landing"
+anchor = Vector2(0.5, 0.884)
+
+[sub_resource type="Resource" id="Resource_66fxa"]
+script = ExtResource("3_pj558")
+place_id = "bainbridge"
+name = "Main Street"
+anchor = Vector2(0.235, 0.538)
+visit = 1
+order_index = 1
+
+[sub_resource type="Resource" id="Resource_wromp"]
+script = ExtResource("3_pj558")
+place_id = "bainbridge"
+name = "Sailboats"
+anchor = Vector2(0.765, 0.538)
+visit = 1
+order_index = 2
+
+[sub_resource type="Resource" id="Resource_pwgc6"]
+script = ExtResource("3_pj558")
+place_id = "bainbridge"
+name = "Red Bridge"
+anchor = Vector2(0.235, 0.237)
+visit = 2
+order_index = 3
+
+[sub_resource type="Resource" id="Resource_weom0"]
+script = ExtResource("3_pj558")
+place_id = "bainbridge"
+name = "Island Cottage"
+anchor = Vector2(0.765, 0.237)
+visit = 2
+order_index = 4
+
+[sub_resource type="Resource" id="Resource_rgup8"]
+script = ExtResource("3_pj558")
+place_id = "orcas"
+name = "Lookout"
+anchor = Vector2(0.5, 0.884)
+
+[sub_resource type="Resource" id="Resource_syl5h"]
+script = ExtResource("3_pj558")
+place_id = "orcas"
+name = "Kayak Cove"
+anchor = Vector2(0.235, 0.538)
+visit = 1
+order_index = 1
+
+[sub_resource type="Resource" id="Resource_1acfj"]
+script = ExtResource("3_pj558")
+place_id = "orcas"
+name = "Mountain Lake"
+anchor = Vector2(0.765, 0.538)
+visit = 1
+order_index = 2
+
+[sub_resource type="Resource" id="Resource_fdq0u"]
+script = ExtResource("3_pj558")
+place_id = "orcas"
+name = "Campsite"
+anchor = Vector2(0.235, 0.237)
+visit = 2
+order_index = 3
+
+[sub_resource type="Resource" id="Resource_kmb6i"]
+script = ExtResource("3_pj558")
+place_id = "orcas"
+name = "Falls"
+anchor = Vector2(0.765, 0.237)
+visit = 2
+order_index = 4
+
+[sub_resource type="Resource" id="Resource_oygbm"]
+script = ExtResource("4_od4jc")
+key = "jump"
+heading = "L-shaped jumps"
+lines = PackedStringArray("Tap Turing, then a blue", "square. Go two squares", "one way, then one across.")
+
+[sub_resource type="Resource" id="Resource_ai0ah"]
+script = ExtResource("4_od4jc")
+key = "flag"
+heading = "Heading home"
+lines = PackedStringArray("Finish the tasks, then land", "on the flag, door or basket.", "Only landings count.")
+
+[sub_resource type="Resource" id="Resource_7nqpy"]
+script = ExtResource("4_od4jc")
+key = "ball"
+heading = "Fetch!"
+lines = PackedStringArray("Land on every ball. Fetch", "them in any order, even", "between other tasks.")
+
+[sub_resource type="Resource" id="Resource_qsglt"]
+script = ExtResource("4_od4jc")
+key = "ring"
+heading = "Stack the rings"
+lines = PackedStringArray("Land on red, then yellow,", "then blue. Turing stacks", "each ring for you.")
+
+[sub_resource type="Resource" id="Resource_wwmt1"]
+script = ExtResource("4_od4jc")
+key = "hoop"
+heading = "Agility course"
+lines = PackedStringArray("Land in every striped hoop", "in any order. Each hoop", "vanishes as you go.")
+
+[sub_resource type="Resource" id="Resource_5tnm8"]
+script = ExtResource("4_od4jc")
+key = "tunnel_a"
+heading = "Agility tunnel"
+lines = PackedStringArray("Land on a letter to pop out", "at its twin. Either way, it", "takes just one move.")
+
+[sub_resource type="Resource" id="Resource_gtfyr"]
+script = ExtResource("4_od4jc")
+key = "mud"
+heading = "Muddy paws"
+lines = PackedStringArray("Slide one square per arrow.", "A chain of arrows counts", "as a single move.")
+
+[sub_resource type="Resource" id="Resource_33h1b"]
+script = ExtResource("4_od4jc")
+key = "ice1"
+heading = "Watch for cracks"
+lines = PackedStringArray("Clear ice lasts three visits.", "One crack means two left.", "Many cracks mean one.")
+
+[sub_resource type="Resource" id="Resource_hn1wc"]
+script = ExtResource("4_od4jc")
+key = "dig"
+heading = "Buried treasure"
+lines = PackedStringArray("Land on each mound to dig", "up a bone. You can’t land", "on the hole it leaves.")
+
+[sub_resource type="Resource" id="Resource_32wxc"]
+script = ExtResource("4_od4jc")
+key = "blue"
+heading = "Trash day"
+lines = PackedStringArray("Blue trucks move one tile,", "green two (middle is safe).", "Avoid trucks and stripes.")
+
+[sub_resource type="Resource" id="Resource_v8mjp"]
+script = ExtResource("4_od4jc")
+key = "scooter"
+heading = "Lime scooters"
+lines = PackedStringArray("Scooters go two diagonally", "(middle is safe) and turn", "around at barriers.")
+
+[sub_resource type="Resource" id="Resource_fedg7"]
+script = ExtResource("4_od4jc")
+key = "bike"
+heading = "Tamales by bike"
+lines = PackedStringArray("Cyclists move one square.", "At barriers they turn right", "until the way is clear.")
+
+[sub_resource type="Resource" id="Resource_4e3sd"]
+script = ExtResource("4_od4jc")
+key = "dog"
+heading = "A new friend"
+lines = PackedStringArray("Dogs take one step, then", "turn right. Leave their next", "square free.")
+
+[sub_resource type="Resource" id="Resource_muu4c"]
+script = ExtResource("4_od4jc")
+key = "sheep"
+heading = "Round them up"
+lines = PackedStringArray("Land on or beside sheep to", "push them away. Guide one", "sheep into each pen.")
+
+[sub_resource type="Resource" id="Resource_pdqg0"]
+script = ExtResource("4_od4jc")
+key = "roam"
+heading = "Wandering sheep"
+lines = PackedStringArray("These sheep move even", "when you’re far away. They", "reverse at obstacles.")
+
+[sub_resource type="Resource" id="Resource_q3gji"]
+script = ExtResource("4_od4jc")
+key = "gate"
+heading = "Hold the gate"
+lines = PackedStringArray("Keep a sheep on the plate", "to open the gate. It shuts", "when the sheep moves.")
+
+[sub_resource type="Resource" id="Resource_5ba7a"]
+script = ExtResource("4_od4jc")
+key = "dash"
+heading = "Dash"
+lines = PackedStringArray("Pick up the arrow. Tap", "Turing, then Dash for", "a row or column jump.")
+
+[sub_resource type="Resource" id="Resource_qscgv"]
+script = ExtResource("4_od4jc")
+key = "diagonal"
+heading = "Diagonal"
+lines = PackedStringArray("Pick up the arrow, then tap", "Turing and Diagonal", "for one diagonal jump.")
+
+[sub_resource type="Resource" id="Resource_ma2vf"]
+script = ExtResource("4_od4jc")
+key = "bark"
+heading = "Bark"
+lines = PackedStringArray("Tap a rock to break it and", "scatter sheep, or tap Turing", "to scatter & pause traffic.")
+
+[sub_resource type="Resource" id="Resource_idkja"]
+script = ExtResource("4_od4jc")
+key = "inventory"
+heading = "Carry powers"
+lines = PackedStringArray("Keep every pickup this walk.", "Tap Turing, then a power.", "Using it costs one move.")
+
+[sub_resource type="Resource" id="Resource_1i8rn"]
+script = ExtResource("4_od4jc")
+key = "sign"
+heading = "Two stops"
+lines = PackedStringArray("Both boards share a move", "limit. Each retry takes you", "back to board one.")
+
+[sub_resource type="Resource" id="Resource_8v526"]
+script = ExtResource("5_1x822")
+id = "home"
+display_name = "Home in Redmond"
+surface_palette = PackedColorArray(0.9647059, 0.827451, 0.58431375, 1, 0.9019608, 0.6784314, 0.45490196, 1, 0.3019608, 0.20784314, 0.15686275, 1, 0.6156863, 0.32941177, 0.19607843, 1)
+world_sheet_file = "home-redmond"
+journal_caption = "One paw on the door. Both eyes on me."
+atmosphere_lights = PackedVector2Array(0.46, 0.66, 0.67, 0.65, 0.26, 0.34)
+landmark_names = PackedStringArray("The Lobby", "Living Room", "Kitchen", "Roof Garden", "Sun Deck")
+overview_pin = Vector2(192, 240)
+area_pin = Vector2(312, 526)
+bandana = SubResource("Resource_soagr")
+
+[sub_resource type="Resource" id="Resource_x3wg1"]
+script = ExtResource("5_1x822")
+id = "park"
+display_name = "Marymoor Park"
+surface_palette = PackedColorArray(0.72156864, 0.8745098, 0.44313726, 1, 0.5568628, 0.76862746, 0.31764707, 1, 0.21568628, 0.27058825, 0.20392157, 1, 0.5254902, 0.32156864, 0.19607843, 1)
+trail_sheet_index = 0
+journal_caption = "One more throw. Then one more after that."
+atmosphere_lights = PackedVector2Array(0.45, 0.516, 0.34, 0.39, 0.62, 0.29, 0.93, 0.13)
+petal_color = Color(1, 0.95686275, 0.6509804, 1)
+has_petals = true
+landmark_names = PackedStringArray("Fetch Field", "Ring Meadow", "Agility", "Riverside", "Digging Grounds", "Forest Trails", "Dog Beach")
+overview_pin = Vector2(517, 245)
+area_pin = Vector2(619, 1234)
+bandana = SubResource("Resource_ume3m")
+
+[sub_resource type="Resource" id="Resource_vl3ty"]
+script = ExtResource("5_1x822")
+id = "snow"
+display_name = "Cascade Pass"
+surface_palette = PackedColorArray(0.9529412, 0.9607843, 0.9882353, 1, 0.8117647, 0.84313726, 0.92156863, 1, 0.16470589, 0.20392157, 0.3372549, 1, 0.2901961, 0.39607844, 0.57254905, 1)
+trail_sheet_index = 1
+trail_panel_index = 2
+world_sheet_file = "snow-xochimilco"
+journal_caption = "His white paws disappeared in the snow."
+atmosphere_lights = PackedVector2Array(0.67, 0.83, 0.22, 0.41, 0.48, 0.69)
+landmark_names = PackedStringArray("The Lodge", "Sled Run", "Frozen Lake", "Ski Lift", "Summit", "Campfire")
+overview_pin = Vector2(212, 1272)
+area_pin = Vector2(309, 418)
+bandana = SubResource("Resource_b1k0w")
+
+[sub_resource type="Resource" id="Resource_x7iae"]
+script = ExtResource("5_1x822")
+id = "redmond"
+display_name = "Downtown Redmond"
+surface_palette = PackedColorArray(0.95686275, 0.85490197, 0.7294118, 1, 0.8392157, 0.6784314, 0.5686275, 1, 0.34117648, 0.2509804, 0.27450982, 1, 0.60784316, 0.2784314, 0.21960784, 1)
+trail_sheet_index = 0
+trail_panel_index = 1
+world_sheet_file = "home-redmond"
+world_sheet_half = 1
+journal_caption = "He checked every corner for the truck."
+atmosphere_lights = PackedVector2Array(0.47, 0.61, 0.79, 0.43, 0.29, 0.16)
+petal_color = Color(1, 0.58431375, 0.5058824, 1)
+has_petals = true
+landmark_names = PackedStringArray("Clock Plaza", "Market Stalls", "The Bakery", "Pavilion", "Old Depot")
+overview_pin = Vector2(838, 257)
+area_pin = Vector2(692, 486)
+bandana = SubResource("Resource_waxc5")
+
+[sub_resource type="Resource" id="Resource_0ek8v"]
+script = ExtResource("5_1x822")
+id = "kirkland"
+display_name = "Kirkland"
+surface_palette = PackedColorArray(0.80784315, 0.9411765, 0.69411767, 1, 0.5529412, 0.8039216, 0.6509804, 1, 0.14117648, 0.28235295, 0.33333334, 1, 0.15294118, 0.4627451, 0.5411765, 1)
+trail_sheet_index = 0
+trail_panel_index = 2
+world_sheet_file = "kirkland-seattle"
+journal_caption = "All those sails, and he spotted one ball."
+atmosphere_lights = PackedVector2Array(0.94, 0.86, 0.18, 0.64, 0.7, 0.57, 0.86, 0.2)
+landmark_names = PackedStringArray("The Pier", "Flower Market", "Marina", "Art Gallery", "Gazebo")
+overview_pin = Vector2(845, 607)
+area_pin = Vector2(312, 1183)
+bandana = SubResource("Resource_nf8v1")
+
+[sub_resource type="Resource" id="Resource_lqs15"]
+script = ExtResource("5_1x822")
+id = "seattle"
+display_name = "Downtown Seattle"
+surface_palette = PackedColorArray(0.8509804, 0.8627451, 0.8901961, 1, 0.6431373, 0.7137255, 0.7882353, 1, 0.1882353, 0.20784314, 0.30588236, 1, 0.26666668, 0.38039216, 0.5058824, 1)
+trail_sheet_index = 0
+trail_panel_index = 3
+world_sheet_file = "kirkland-seattle"
+world_sheet_half = 1
+journal_caption = "A little dog under a very tall needle."
+atmosphere_lights = PackedVector2Array(0.14, 0.56, 0.45, 0.87, 0.08, 0.25, 0.19, 0.39)
+landmark_names = PackedStringArray("Space Needle", "Great Wheel", "Pike Place", "Ferry Dock", "Skyline")
+overview_pin = Vector2(172, 578)
+area_pin = Vector2(767, 443)
+bandana = SubResource("Resource_o7fmu")
+
+[sub_resource type="Resource" id="Resource_krk2j"]
+script = ExtResource("5_1x822")
+id = "alki"
+display_name = "Alki Beach"
+surface_palette = PackedColorArray(1, 0.9529412, 0.8, 1, 0.8784314, 0.7764706, 0.5803922, 1, 0.30588236, 0.24313726, 0.21568628, 1, 0.13333334, 0.41960785, 0.47058824, 1)
+trail_sheet_index = 1
+world_sheet_file = "alki-bainbridge"
+journal_caption = "We left paw prints all the way down Alki."
+atmosphere_lights = PackedVector2Array(0.26, 0.94, 0.62, 0.97, 0.33, 0.52, 0.27, 0.18)
+landmark_names = PackedStringArray("Beach Volley", "Tide Pools", "Beach Shops", "City View", "Fishing Pier")
+overview_pin = Vector2(242, 944)
+area_pin = Vector2(752, 1148)
+bandana = SubResource("Resource_nilmg")
+
+[sub_resource type="Resource" id="Resource_8ve3p"]
+script = ExtResource("5_1x822")
+id = "orchard"
+display_name = "Washington Orchards"
+surface_palette = PackedColorArray(0.84705883, 0.90588236, 0.50980395, 1, 0.65882355, 0.8117647, 0.3647059, 1, 0.2784314, 0.31764707, 0.18431373, 1, 0.6392157, 0.21568628, 0.21176471, 1)
+trail_sheet_index = 1
+trail_panel_index = 1
+world_sheet_file = "orcas-orchard"
+world_sheet_half = 1
+journal_caption = "He tried to play fetch with an apple."
+atmosphere_lights = PackedVector2Array(0.31, 0.7, 0.57, 0.82, 0.71, 0.2)
+petal_color = Color(1, 0.84705883, 0.77254903, 1)
+has_petals = true
+landmark_names = PackedStringArray("Apple Stand", "Red Barn", "Cider Mill", "Tractor Trail", "Windmill", "Pond")
+overview_pin = Vector2(799, 1273)
+area_pin = Vector2(609, 1231)
+bandana = SubResource("Resource_7o76k")
+
+[sub_resource type="Resource" id="Resource_8e00e"]
+script = ExtResource("5_1x822")
+id = "xochimilco"
+display_name = "Xochimilco"
+is_mexico = true
+region_label = "Mexico City"
+surface_palette = PackedColorArray(0.7176471, 0.9137255, 0.5686275, 1, 0.44705883, 0.7764706, 0.46666667, 1, 0.14117648, 0.32156864, 0.28235295, 1, 0.6666667, 0.20784314, 0.3254902, 1)
+trail_sheet_index = 1
+trail_panel_index = 3
+world_sheet_file = "snow-xochimilco"
+world_sheet_half = 1
+journal_caption = "A whole island for every round of fetch!"
+atmosphere_lights = PackedVector2Array(0.19, 0.89, 0.52, 0.845, 0.48, 0.63, 0.55, 0.26)
+petal_color = Color(1, 0.8039216, 0.3372549, 1)
+has_petals = true
+landmark_names = PackedStringArray("Trajinera", "Canal Path", "Flower Beds", "Fruit Market", "Greenhouse", "Chinampas")
+overview_pin = Vector2(238, 401)
+area_pin = Vector2(307, 483)
+bandana = SubResource("Resource_ixtxl")
+
+[sub_resource type="Resource" id="Resource_6hbf8"]
+script = ExtResource("5_1x822")
+id = "san_angel"
+display_name = "San Ángel"
+is_mexico = true
+region_label = "Mexico City"
+surface_palette = PackedColorArray(1, 0.83137256, 0.5764706, 1, 0.9254902, 0.6156863, 0.46666667, 1, 0.38431373, 0.23921569, 0.28627452, 1, 0.57254905, 0.27450982, 0.45490196, 1)
+trail_sheet_index = 2
+world_sheet_file = "coyoacan-san_angel"
+world_sheet_half = 1
+journal_caption = "Purple petals followed us all the way home."
+atmosphere_lights = PackedVector2Array(0.6, 0.73, 0.81, 0.47, 0.79, 0.17)
+petal_color = Color(1, 0.5803922, 0.8117647, 1)
+has_petals = true
+landmark_names = PackedStringArray("The Chapel", "Bazaar", "The Fountain", "Art Studio", "Courtyard")
+overview_pin = Vector2(769, 859)
+area_pin = Vector2(642, 516)
+bandana = SubResource("Resource_4poxd")
+
+[sub_resource type="Resource" id="Resource_euaj1"]
+script = ExtResource("5_1x822")
+id = "museo"
+display_name = "Museo de Antropología"
+is_mexico = true
+region_label = "Mexico City"
+surface_palette = PackedColorArray(0.96862745, 0.8980392, 0.7372549, 1, 0.8352941, 0.7372549, 0.5921569, 1, 0.32156864, 0.26666668, 0.25882354, 1, 0.1254902, 0.45882353, 0.40784314, 1)
+trail_sheet_index = 2
+trail_panel_index = 1
+world_sheet_file = "museo-ajusco"
+journal_caption = "He listened to the rain under El Paraguas."
+atmosphere_lights = PackedVector2Array(0.41, 0.86, 0.58, 0.84, 0.46, 0.73, 0.18, 0.19)
+petal_color = Color(0.88235295, 0.7058824, 1, 1)
+has_petals = true
+landmark_names = PackedStringArray("El Paraguas", "Stone Heads", "Sun Stone", "Water Garden", "Temple")
+overview_pin = Vector2(249, 860)
+area_pin = Vector2(380, 1322)
+bandana = SubResource("Resource_bnnqt")
+
+[sub_resource type="Resource" id="Resource_j4b3t"]
+script = ExtResource("5_1x822")
+id = "ajusco"
+display_name = "Ajusco"
+is_mexico = true
+region_label = "Mexico City"
+surface_palette = PackedColorArray(0.7607843, 0.85882354, 0.5882353, 1, 0.5176471, 0.70980394, 0.47058824, 1, 0.1764706, 0.2784314, 0.2509804, 1, 0.20392157, 0.36078432, 0.3019608, 1)
+trail_sheet_index = 2
+trail_panel_index = 2
+world_sheet_file = "museo-ajusco"
+world_sheet_half = 1
+journal_caption = "Turing counted sheep. I counted pinecones."
+atmosphere_lights = PackedVector2Array(0.67, 0.52, 0.88, 0.35, 0.5, 0.72)
+landmark_names = PackedStringArray("Sheep Pen", "Forest Gate", "Lupines", "Footbridge", "Rocky Peak", "Cabin")
+overview_pin = Vector2(213, 1300)
+area_pin = Vector2(289, 441)
+bandana = SubResource("Resource_ar0vx")
+
+[sub_resource type="Resource" id="Resource_g158c"]
+script = ExtResource("5_1x822")
+id = "marquesa"
+display_name = "La Marquesa"
+is_mexico = true
+region_label = "Estado de México"
+surface_palette = PackedColorArray(0.8627451, 0.9137255, 0.52156866, 1, 0.6431373, 0.8039216, 0.39607844, 1, 0.21960784, 0.28627452, 0.19607843, 1, 0.6392157, 0.34509805, 0.19607843, 1)
+trail_sheet_index = 2
+trail_panel_index = 3
+world_sheet_file = "marquesa"
+journal_caption = "Every sheep home before sunset."
+atmosphere_lights = PackedVector2Array(0.5, 0.59, 0.61, 0.29, 0.71, 0.19)
+landmark_names = PackedStringArray("Pasture", "Farmhouse", "Stables", "Picnic Spot", "The Village", "Cascade")
+overview_pin = Vector2(764, 1307)
+area_pin = Vector2(662, 1156)
+bandana = SubResource("Resource_j5lfb")
+
+[sub_resource type="Resource" id="Resource_5wq61"]
+script = ExtResource("5_1x822")
+id = "coyoacan"
+display_name = "Coyoacán"
+is_mexico = true
+region_label = "Mexico City"
+surface_palette = PackedColorArray(1, 0.8352941, 0.6745098, 1, 0.8627451, 0.68235296, 0.5254902, 1, 0.40784314, 0.23921569, 0.26666668, 1, 0.16078432, 0.30588236, 0.5686275, 1)
+trail_sheet_index = 3
+world_sheet_file = "coyoacan-san_angel"
+journal_caption = "Turing met two coyotes made of bronze."
+atmosphere_lights = PackedVector2Array(0.34, 0.77, 0.61, 0.76, 0.55, 0.71)
+petal_color = Color(0.9372549, 0.7372549, 1, 1)
+has_petals = true
+landmark_names = PackedStringArray("Coyotes", "Blue House", "Ice Cream", "The Church", "Mercado")
+overview_pin = Vector2(776, 387)
+area_pin = Vector2(496, 1209)
+bandana = SubResource("Resource_0n1jm")
+
+[sub_resource type="Resource" id="Resource_aapsa"]
+script = ExtResource("5_1x822")
+id = "bainbridge"
+display_name = "Bainbridge Island"
+surface_palette = PackedColorArray(0.8117647, 0.8862745, 0.64705884, 1, 0.5803922, 0.7764706, 0.5294118, 1, 0.21176471, 0.27450982, 0.23921569, 1, 0.15294118, 0.42745098, 0.4392157, 1)
+trail_sheet_index = 3
+trail_panel_index = 1
+world_sheet_file = "alki-bainbridge"
+world_sheet_half = 1
+journal_caption = "First off the ferry, nose in the wind."
+atmosphere_lights = PackedVector2Array(0.51, 0.9, 0.66, 0.85, 0.9, 0.55, 0.41, 0.21)
+petal_color = Color(1, 0.6392157, 0.4, 1)
+has_petals = true
+landmark_names = PackedStringArray("Ferry Landing", "Main Street", "Sailboats", "Red Bridge", "Island Cottage")
+overview_pin = Vector2(548, 561)
+area_pin = Vector2(231, 448)
+bandana = SubResource("Resource_seg3w")
+
+[sub_resource type="Resource" id="Resource_gap03"]
+script = ExtResource("5_1x822")
+id = "orcas"
+display_name = "Orcas Island"
+surface_palette = PackedColorArray(0.75686276, 0.90588236, 0.7411765, 1, 0.5372549, 0.78039217, 0.63529414, 1, 0.1882353, 0.2784314, 0.36078432, 1, 0.21176471, 0.32156864, 0.47843137, 1)
+trail_sheet_index = 3
+trail_panel_index = 2
+world_sheet_file = "orcas-orchard"
+journal_caption = "We shared a view from the top of the island."
+atmosphere_lights = PackedVector2Array(0.07, 0.65, 0.18, 0.47, 0.83, 0.44, 0.68, 0.22)
+landmark_names = PackedStringArray("Lookout", "Kayak Cove", "Mountain Lake", "Campsite", "Falls")
+overview_pin = Vector2(804, 922)
+area_pin = Vector2(229, 1146)
+bandana = SubResource("Resource_75oqx")
+
+[resource]
+script = ExtResource("6_k24us")
+places = Array[ExtResource("5_1x822")]([SubResource("Resource_8v526"), SubResource("Resource_x3wg1"), SubResource("Resource_vl3ty"), SubResource("Resource_x7iae"), SubResource("Resource_0ek8v"), SubResource("Resource_lqs15"), SubResource("Resource_krk2j"), SubResource("Resource_8ve3p"), SubResource("Resource_8e00e"), SubResource("Resource_6hbf8"), SubResource("Resource_euaj1"), SubResource("Resource_j4b3t"), SubResource("Resource_g158c"), SubResource("Resource_5wq61"), SubResource("Resource_aapsa"), SubResource("Resource_gap03")])
+bandanas = Array[ExtResource("2_bajbv")]([SubResource("Resource_soagr"), SubResource("Resource_ume3m"), SubResource("Resource_b1k0w"), SubResource("Resource_waxc5"), SubResource("Resource_nf8v1"), SubResource("Resource_o7fmu"), SubResource("Resource_nilmg"), SubResource("Resource_7o76k"), SubResource("Resource_ixtxl"), SubResource("Resource_4poxd"), SubResource("Resource_bnnqt"), SubResource("Resource_ar0vx"), SubResource("Resource_0n1jm"), SubResource("Resource_j5lfb"), SubResource("Resource_seg3w"), SubResource("Resource_75oqx")])
+landmarks = Array[ExtResource("3_pj558")]([SubResource("Resource_t12t6"), SubResource("Resource_2re5t"), SubResource("Resource_bhhyo"), SubResource("Resource_qy3ne"), SubResource("Resource_assw8"), SubResource("Resource_35f3h"), SubResource("Resource_l0ft0"), SubResource("Resource_mhx0h"), SubResource("Resource_52gu5"), SubResource("Resource_mg12f"), SubResource("Resource_0yihw"), SubResource("Resource_q3uuh"), SubResource("Resource_l16e6"), SubResource("Resource_5j8is"), SubResource("Resource_mg5r2"), SubResource("Resource_tm3k7"), SubResource("Resource_oabsr"), SubResource("Resource_6300w"), SubResource("Resource_ln0bm"), SubResource("Resource_7b2jo"), SubResource("Resource_sydan"), SubResource("Resource_8fy5p"), SubResource("Resource_8bceh"), SubResource("Resource_01ykf"), SubResource("Resource_255po"), SubResource("Resource_uqtga"), SubResource("Resource_cjtgj"), SubResource("Resource_amynv"), SubResource("Resource_yg0bj"), SubResource("Resource_ge542"), SubResource("Resource_v62ih"), SubResource("Resource_utu2x"), SubResource("Resource_tuphv"), SubResource("Resource_lr3qb"), SubResource("Resource_is0bh"), SubResource("Resource_t5ov6"), SubResource("Resource_16h1g"), SubResource("Resource_bw4s2"), SubResource("Resource_13j7i"), SubResource("Resource_mx1wh"), SubResource("Resource_arxbf"), SubResource("Resource_qmakh"), SubResource("Resource_6iyoq"), SubResource("Resource_x2i55"), SubResource("Resource_ryxkh"), SubResource("Resource_iljyr"), SubResource("Resource_b74a2"), SubResource("Resource_roe8p"), SubResource("Resource_3nqcx"), SubResource("Resource_8j1d8"), SubResource("Resource_npscy"), SubResource("Resource_3lsxo"), SubResource("Resource_6c4kw"), SubResource("Resource_lsvui"), SubResource("Resource_i4oqs"), SubResource("Resource_b1bho"), SubResource("Resource_p2csw"), SubResource("Resource_civkt"), SubResource("Resource_0ar76"), SubResource("Resource_urv8q"), SubResource("Resource_ukiai"), SubResource("Resource_adswb"), SubResource("Resource_bpogc"), SubResource("Resource_2dlgo"), SubResource("Resource_otdjt"), SubResource("Resource_rciqs"), SubResource("Resource_a5pq3"), SubResource("Resource_msujq"), SubResource("Resource_f4f67"), SubResource("Resource_pq34i"), SubResource("Resource_hoox3"), SubResource("Resource_yo5fd"), SubResource("Resource_8raur"), SubResource("Resource_um21r"), SubResource("Resource_pvaaj"), SubResource("Resource_pxno0"), SubResource("Resource_2n0m3"), SubResource("Resource_ifve2"), SubResource("Resource_66fxa"), SubResource("Resource_wromp"), SubResource("Resource_pwgc6"), SubResource("Resource_weom0"), SubResource("Resource_rgup8"), SubResource("Resource_syl5h"), SubResource("Resource_1acfj"), SubResource("Resource_fdq0u"), SubResource("Resource_kmb6i")])
+lessons = Array[ExtResource("4_od4jc")]([SubResource("Resource_oygbm"), SubResource("Resource_ai0ah"), SubResource("Resource_7nqpy"), SubResource("Resource_qsglt"), SubResource("Resource_wwmt1"), SubResource("Resource_5tnm8"), SubResource("Resource_gtfyr"), SubResource("Resource_33h1b"), SubResource("Resource_hn1wc"), SubResource("Resource_32wxc"), SubResource("Resource_v8mjp"), SubResource("Resource_fedg7"), SubResource("Resource_4e3sd"), SubResource("Resource_muu4c"), SubResource("Resource_pdqg0"), SubResource("Resource_q3gji"), SubResource("Resource_5ba7a"), SubResource("Resource_qscgv"), SubResource("Resource_ma2vf"), SubResource("Resource_idkja"), SubResource("Resource_1i8rn")])
+areas = Array[ExtResource("1_lrrsm")]([SubResource("Resource_n5ast"), SubResource("Resource_kkf5r"), SubResource("Resource_6ji6n"), SubResource("Resource_7b782"), SubResource("Resource_xmhk2"), SubResource("Resource_uq321"), SubResource("Resource_kkix6")])

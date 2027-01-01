@@ -1,9 +1,10 @@
+class_name TrailStroll
 extends RefCounted
 
-## Distances are measured on the original painting. The feet stay on the
-## road through a resize, even when the camera is still zooming in.
+## Distances are measured on the original painting using Godot's native C++
+## Curve2D arc-length sampler so feet stay on the road through any resize.
+var _curve := Curve2D.new()
 var points := PackedVector2Array()
-var lengths := PackedFloat64Array()
 var crossings: Array[Vector2] = []
 var length := 0.0
 var distance := 0.0
@@ -27,16 +28,17 @@ func append(point: Vector2) -> void:
 			return
 		length+=gap
 	points.append(point)
-	lengths.append(length)
+	_curve.add_point(point)
 
 func start(reverse: bool, local: bool) -> void:
 	if reverse:
 		points.reverse()
-		lengths.reverse()
-		for i in lengths.size():
-			lengths[i]=length-lengths[i]
+		_curve.clear_points()
+		for p: Vector2 in points:
+			_curve.add_point(p)
 		for i in crossings.size():
 			crossings[i]=Vector2(length-crossings[i].y,length-crossings[i].x)
+	length=_curve.get_baked_length()
 	lead=.14 if local else .42
 	settle=.16 if local else .25
 	duration=clampf(length/260,.44,3.6) if local else clampf(length/395,1.4,5.8)
@@ -45,12 +47,13 @@ func start(reverse: bool, local: bool) -> void:
 	advance(0)
 
 func sample(at: float) -> Vector2:
+	if points.is_empty():
+		return Vector2.ZERO
 	if at<=0:
 		return points[0]
 	if at>=length:
 		return points[-1]
-	var i := lengths.bsearch(at)
-	return points[i-1].lerp(points[i],inverse_lerp(lengths[i-1],lengths[i],at))
+	return _curve.sample_baked(at, false)
 
 func progress() -> float:
 	return minf(1.0,time/(lead+duration+settle))

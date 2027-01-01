@@ -1,4 +1,7 @@
+class_name JourneyPlayer
 extends "res://journey/results.gd"
+
+const A11yOverlay := preload("res://ui/accessibility_overlay.gd")
 
 var pressed_at := Vector2.ZERO
 var dragging := false
@@ -12,6 +15,7 @@ var _last_idle_pose := -1
 var _last_finish_tick := -1
 var focus_id := ""
 var snappy_pace := false
+var a11y_overlay: AccessibilityOverlay = null
 
 func _ready() -> void:
 	texture_filter=CanvasItem.TEXTURE_FILTER_NEAREST
@@ -35,10 +39,14 @@ func _ready() -> void:
 	if get_tree() and get_tree().current_scene != null:
 		audio.music_enabled=music_enabled
 		audio.set_place("park")
+	a11y_overlay=A11yOverlay.new()
+	a11y_overlay.name="AccessibilityOverlay"
+	add_child(a11y_overlay)
 	level_chosen.connect(start_level)
 	view_requested.connect(request)
 	resized.connect(layout_board)
 	set_process_input(true)
+	set_process_unhandled_input(true)
 
 func refresh_layout() -> void:
 	held=false
@@ -443,6 +451,8 @@ func _draw() -> void:
 			y=size.y-275
 		cut(Rect2(25,y-25,382,50),NIGHT)
 		lettering(notice,Vector2(216,y),26,364)
+	if a11y_overlay != null:
+		a11y_overlay.sync_hits.call_deferred(hits.duplicate())
 
 func companion() -> void:
 	# Let the painting fill the opposite page. A second portrait competes
@@ -617,11 +627,11 @@ func back() -> void:
 			elif board.powered:
 				board.active_power=""
 				board.key_focus=-1
-				board.queue_redraw()
+				board.redraw_layers(true, true)
 			elif board.selected:
 				board.selected=false
 				board.key_focus=-1
-				board.queue_redraw()
+				board.redraw_layers(true, true)
 			elif not board.busy():
 				leave_attempt()
 		"lost","won": exit_walk()
@@ -680,46 +690,58 @@ func _input(event: InputEvent) -> void:
 			if map_area().has_point(anchor):
 				magnify(new_points[0].distance_to(new_points[1])/maxf(1,distance),anchor)
 				pan_map(anchor-inverse*((points[0]+points[1])*.5))
-	elif event is InputEventKey and event.pressed and not event.echo:
-		if event.keycode==KEY_ESCAPE:
-			back()
-			get_viewport().set_input_as_handled()
-		elif screen!="profile":
-			# Desktop keyboard board play: Arrows/WASD/Space/Enter control Turing,
-			# 1-3 trigger collected powers, P toggles Board 2 peek, R restarts, H/? opens Field Guide.
-			if screen=="walk" and focus_id.is_empty():
-				if event.keycode==KEY_R and not board.busy():
-					leave_attempt(true)
-					get_viewport().set_input_as_handled()
-					return
-				if event.keycode==KEY_P and not board.busy() and course.boards.size()>1 and board.floor_id==0:
-					toggle_peek()
-					get_viewport().set_input_as_handled()
-					return
-				if event.keycode in [KEY_H, KEY_QUESTION] and not board.busy():
-					guide("walk",course,board.floor_id,board.run)
-					get_viewport().set_input_as_handled()
-					return
-				if event.keycode in [KEY_1, KEY_2, KEY_3]:
-					var types := walk_powers()
-					var idx: int = int(event.keycode) - int(KEY_1)
-					if idx >= 0 and idx < types.size():
-						power_pressed(types[idx])
-						get_viewport().set_input_as_handled()
-						return
-				if board.peeking and event.keycode in [KEY_SPACE, KEY_ENTER, KEY_KP_ENTER]:
-					toggle_peek()
-					get_viewport().set_input_as_handled()
-					return
-				if board.handle_key(event):
-					get_viewport().set_input_as_handled()
-					return
-			if menu_key(event):
+
+func _unhandled_input(event: InputEvent) -> void:
+	if event.is_action_pressed("ui_back") or (event is InputEventKey and event.pressed and not event.echo and event.keycode==KEY_ESCAPE):
+		back()
+		get_viewport().set_input_as_handled()
+		return
+	if screen=="profile":
+		return
+	if event is InputEventKey and event.pressed and not event.echo:
+		# Desktop keyboard board play: Arrows/WASD/Space/Enter control Turing,
+		# 1-3 trigger collected powers, P toggles Board 2 peek, R restarts, H/? opens Field Guide.
+		if screen=="walk" and focus_id.is_empty():
+			if event.keycode==KEY_R and not board.busy():
+				leave_attempt(true)
 				get_viewport().set_input_as_handled()
 				return
-			match event.keycode:
-				KEY_LEFT: swipe(-1)
-				KEY_RIGHT: swipe(1)
-				KEY_UP, KEY_DOWN:
-					if screen=="map":
-						pan_map(Vector2(0,70 if event.keycode==KEY_UP else -70))
+			if event.keycode==KEY_P and not board.busy() and course.boards.size()>1 and board.floor_id==0:
+				toggle_peek()
+				get_viewport().set_input_as_handled()
+				return
+			if event.keycode in [KEY_H, KEY_QUESTION] and not board.busy():
+				guide("walk",course,board.floor_id,board.run)
+				get_viewport().set_input_as_handled()
+				return
+			if event.keycode in [KEY_1, KEY_2, KEY_3]:
+				var types := walk_powers()
+				var idx: int = int(event.keycode) - int(KEY_1)
+				if idx >= 0 and idx < types.size():
+					power_pressed(types[idx])
+					get_viewport().set_input_as_handled()
+					return
+			if board.peeking and event.keycode in [KEY_SPACE, KEY_ENTER, KEY_KP_ENTER]:
+				toggle_peek()
+				get_viewport().set_input_as_handled()
+				return
+			if board.handle_key(event):
+				get_viewport().set_input_as_handled()
+				return
+		if menu_key(event):
+			get_viewport().set_input_as_handled()
+			return
+	if event.is_action_pressed("nav_prev"):
+		swipe(-1)
+		get_viewport().set_input_as_handled()
+	elif event.is_action_pressed("nav_next"):
+		swipe(1)
+		get_viewport().set_input_as_handled()
+	elif event.is_action_pressed("nav_up"):
+		if screen in ["map","world"]:
+			pan_map(Vector2(0,70))
+			get_viewport().set_input_as_handled()
+	elif event.is_action_pressed("nav_down"):
+		if screen in ["map","world"]:
+			pan_map(Vector2(0,-70))
+			get_viewport().set_input_as_handled()

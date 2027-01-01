@@ -1,3 +1,4 @@
+class_name TrailMapView
 extends "res://journey/world.gd"
 
 ## The preview can move freely. Only starting a puzzle writes the last walk.
@@ -112,7 +113,8 @@ func load_landscape() -> void:
 			half=pair.find(place)
 			count=pair.size()
 			break
-	map_sheet=load("res://art/worlds/"+file+".png")
+	map_sheet=Places.load_texture("res://art/worlds/"+file+".png")
+	Places.preload_place_async(place)
 	var full := map_sheet.get_size()
 	if count>1:
 		full.x/=count

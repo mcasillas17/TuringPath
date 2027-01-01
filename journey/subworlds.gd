@@ -1,3 +1,4 @@
+class_name SubworldAtlas
 extends RefCounted
 ## Each map covers consecutive chapters in every tour. The two ferry
 ## itineraries share one painting and have their own legs between ports.

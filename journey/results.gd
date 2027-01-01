@@ -1,3 +1,4 @@
+class_name WalkResultsView
 extends "res://journey/walk.gd"
 
 const Card := preload("res://journey/postcard.gd")
@@ -76,6 +77,11 @@ func card_view() -> void:
 	button(Rect2(62,size.y-83,308,54),"Save image","download",save_image,GOLD,"share",31)
 
 func save_image() -> void:
+	var bridge: Node = get_node_or_null("/root/PlatformBridge") if is_inside_tree() else null
+	if bridge != null:
+		var result: Dictionary = bridge.call("save_postcard", print_image, print_name)
+		say(result.message)
+		return
 	var folder := OS.get_system_dir(OS.SYSTEM_DIR_PICTURES)
 	if not folder.is_empty() and print_image.save_png(folder.path_join(print_name))==OK:
 		say("Saved to Pictures")

@@ -1,4 +1,5 @@
 @tool
+class_name TrailArtGenerator
 extends "res://game/pixel_art.gd"
 
 ## Additional field props. All moving objects leave space above for their

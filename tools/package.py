@@ -139,9 +139,13 @@ def stage(src, dest, playtest_build=None, android_universal=False,
           android_aab=None, play_games_app_id=None):
     # Allow-list only runtime files. Do not copy the editor's .godot data,
     # export credentials, user saves, conflict copies, tests or editor plugins.
-    for folder in ("core", "services", "game", "journey", "art"):
-        for path in (src / folder).rglob("*"):
-            if path.suffix not in {".gd", ".uid", ".tscn", ".import", ".svg", ".png", ".ttf", ".wav"}:
+    runtime_exts = {".gd", ".uid", ".tscn", ".tres", ".res", ".gdshader", ".import", ".svg", ".png", ".ttf", ".wav"}
+    for folder in ("core", "services", "game", "journey", "art", "audio", "data", "shaders", "theme", "ui"):
+        folder_path = src / folder
+        if not folder_path.exists():
+            continue
+        for path in folder_path.rglob("*"):
+            if path.suffix not in runtime_exts:
                 continue
             if folder == "art" and (path.name in EXCLUDED_ART or path.name.removesuffix(".import") in EXCLUDED_ART):
                 continue

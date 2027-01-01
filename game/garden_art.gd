@@ -1,4 +1,5 @@
 @tool
+class_name GardenArtGenerator
 extends "res://game/pixel_art.gd"
 
 ## The editor and game share the same small set of complete pixel cels.

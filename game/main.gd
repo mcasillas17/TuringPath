@@ -1,3 +1,4 @@
+class_name TuringPathApp
 extends Control
 
 const Player := preload("res://journey/player.gd")
@@ -35,6 +36,11 @@ func _ready() -> void:
 
 func fit_screen() -> void:
 	if not player or size.x<1 or size.y<1:
+		return
+	var bridge: Node = get_node_or_null("/root/PlatformBridge") if is_inside_tree() else null
+	if bridge != null:
+		var info: Dictionary = bridge.call("display_safe_frame", size)
+		apply_layout(info.frame, info.cutouts)
 		return
 	var frame := Rect2(Vector2.ZERO,size)
 	var cutouts := []

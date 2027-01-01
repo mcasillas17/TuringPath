@@ -1,4 +1,5 @@
 @tool
+class_name PuzzleRules
 extends RefCounted
 
 ## State is (floor, square, remaining objectives). The low six bits track balls.

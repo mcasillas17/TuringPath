@@ -1,3 +1,4 @@
+class_name TransitScene
 extends "res://game/pixel_art.gd"
 ## Inter-city vignettes. The boat and Turing use the same pixel drawings
 ## as the puzzle crossings. The little bus has separate front/back layers

@@ -1,0 +1,41 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://ui/map_stage.gd" id="1_map_stage"]
+
+[sub_resource type="Curve2D" id="Curve2D_default"]
+
+[node name="MapStage" type="Node2D"]
+script = ExtResource("1_map_stage")
+
+[node name="MapSprite" type="Sprite2D" parent="."]
+centered = false
+
+[node name="RoadShadow" type="Line2D" parent="."]
+width = 20.0
+default_color = Color(0.25098, 0.133333, 0.207843, 0.741176)
+joint_mode = 2
+begin_cap_mode = 2
+end_cap_mode = 2
+
+[node name="RoadBorder" type="Line2D" parent="."]
+width = 16.0
+default_color = Color(0.709804, 0.392157, 0.207843, 1)
+joint_mode = 2
+begin_cap_mode = 2
+end_cap_mode = 2
+
+[node name="RoadFill" type="Line2D" parent="."]
+width = 12.0
+default_color = Color(1, 0.807843, 0.407843, 1)
+joint_mode = 2
+begin_cap_mode = 2
+end_cap_mode = 2
+
+[node name="RoutePath" type="Path2D" parent="."]
+curve = SubResource("Curve2D_default")
+
+[node name="Follower" type="PathFollow2D" parent="RoutePath"]
+rotates = false
+loop = false
+
+[node name="Camera2D" type="Camera2D" parent="."]

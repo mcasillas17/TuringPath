@@ -1,3 +1,4 @@
+class_name PlaceLandmarks
 extends RefCounted
 ## The art is one landscape per place. Each visit uncovers a band farther
 ## up that same painting. Coordinates are fractions of the source panel.

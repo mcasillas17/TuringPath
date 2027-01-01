@@ -1,4 +1,5 @@
 @tool
+class_name PuzzleCatalog
 extends RefCounted
 
 const Rules := preload("res://core/rules.gd")

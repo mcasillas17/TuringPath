@@ -1,4 +1,5 @@
 @tool
+class_name FinishArtGenerator
 extends "res://game/pixel_art.gd"
 
 const ENTRANCES := {

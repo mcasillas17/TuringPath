@@ -1,3 +1,4 @@
+class_name JourneyAtlas
 extends "res://journey/canvas.gd"
 
 const Transit := preload("res://journey/transit.gd")
@@ -65,7 +66,7 @@ func save_profile() -> void:
 
 func load_campaign() -> void:
 	if not book:
-		book=Designs.new("",true)
+		book=Designs.new("", true)
 	# The game follows the last valid checkpoint. In-progress experiments
 	# remain on disk, and are loaded only by the independent workbench.
 	book.levels = book.saved.slice(0,book.originals.size(),1,false)

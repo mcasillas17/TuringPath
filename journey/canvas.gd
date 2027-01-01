@@ -1,3 +1,4 @@
+class_name JourneyCanvas
 extends "res://game/illustration.gd"
 ## A single virtual width for phone and desktop. Cut-corner buttons, printed
 ## signs and tiny icons are drawn on the same pixel grid as the board art.

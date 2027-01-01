@@ -1,3 +1,4 @@
+class_name DailyPuzzle
 extends RefCounted
 
 const Catalog := preload("res://core/catalog.gd")

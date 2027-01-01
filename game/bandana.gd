@@ -1,4 +1,5 @@
 @tool
+class_name BandanaRenderer
 extends RefCounted
 
 ## Wardrobe layer. These small windows locate the cloth on each complete
@@ -101,6 +102,7 @@ const FABRIC := {
 	"orcas":[Color("28bcca"),Color("187b9e"),Color("61e1dd")]
 }
 const SpriteAtlas := preload("res://game/sprite_atlas.gd")
+const RECOLOR_SHADER := preload("res://shaders/bandana_recolor.gdshader")
 const SHEET_ORIGINS := {
 	"turing-map-walk.png": [
 		Vector2i(40,25), Vector2i(403,25), Vector2i(748,25), Vector2i(1111,25),
@@ -128,6 +130,8 @@ const SHEET_ORIGINS := {
 static var _patches := {}
 static var _masks := {}
 static var _atlas: SpriteAtlas
+static var _motif_textures: Dictionary[String, Texture2D] = {}
+static var _cloth_masks: Dictionary = {}
 
 static func _mask_for_sheet(sheet: Texture2D, origin: Vector2i) -> Dictionary:
 	var sid := sheet.get_instance_id()
@@ -149,6 +153,66 @@ static func _mask_for_sheet(sheet: Texture2D, origin: Vector2i) -> Dictionary:
 	if not _masks.has(key):
 		_masks[key] = _extract_mask(img,NECK[origin].grow(4))
 	return _masks[key]
+
+static func motif_texture(theme: String) -> Texture2D:
+	if not PRINTS.has(theme):
+		return null
+	if not _motif_textures.has(theme):
+		var pattern: Array = PRINTS[theme]
+		var img := Image.create_empty(7, 7, false, Image.FORMAT_RGBA8)
+		for y in pattern.size():
+			for x in mini(7, pattern[y].length()):
+				var ch: String = pattern[y][x]
+				if INK.has(ch):
+					img.set_pixel(x, y, INK[ch])
+		_motif_textures[theme] = ImageTexture.create_from_image(img)
+	return _motif_textures[theme]
+
+static func create_shader_material(theme: String, center_uv := Vector2(0.5, 0.5), motif_scale := Vector2.ONE) -> ShaderMaterial:
+	var mat := ShaderMaterial.new()
+	mat.shader = RECOLOR_SHADER
+	var colors: Array = FABRIC.get(theme, [Color("2597b1"), Color("1d6688"), Color("69d4e0")])
+	mat.set_shader_parameter("fabric_base", colors[0])
+	mat.set_shader_parameter("fabric_shadow", colors[1])
+	mat.set_shader_parameter("fabric_highlight", colors[2])
+	mat.set_shader_parameter("cloth_center_uv", center_uv)
+	mat.set_shader_parameter("motif_scale", motif_scale)
+	var motif := motif_texture(theme)
+	mat.set_shader_parameter("has_motif", 1.0 if motif != null else 0.0)
+	if motif != null:
+		mat.set_shader_parameter("motif_tex", motif)
+	return mat
+
+static func cloth_mask(sheet: Texture2D, src: Rect2) -> Dictionary:
+	var origin := Vector2i(src.position)
+	if not NECK.has(origin):
+		return {}
+	var window: Rect2i = NECK[origin].grow(4)
+	var key := [sheet.get_instance_id(), window]
+	if not _cloth_masks.has(key):
+		var data := _mask_for_sheet(sheet, origin)
+		var dim: Vector2i = data.size
+		var center: Vector2 = data.center
+		var block: float = data.block
+		var bits: PackedByteArray = data.bits
+		var mask := Image.create_empty(dim.x, dim.y, false, Image.FORMAT_RGBA8)
+		for y in dim.y:
+			var row_off := y * dim.x
+			var zone := 0.5
+			if y > center.y + block * 2.0:
+				zone = 0.0
+			elif y < center.y - block * 2.0:
+				zone = 1.0
+			for x in dim.x:
+				if bits[row_off + x] != 0:
+					mask.set_pixel(x, y, Color(1.0, zone, 0.0, 1.0))
+		_cloth_masks[key] = {
+			"texture": ImageTexture.create_from_image(mask),
+			"window": window,
+			"center_uv": center / Vector2(dim),
+			"motif_scale": Vector2(dim) / block
+		}
+	return _cloth_masks[key]
 
 static func draw(canvas: CanvasItem, sheet: Texture2D, src: Rect2, target: Rect2, theme: String) -> void:
 	if not PRINTS.has(theme):

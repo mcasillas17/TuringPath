@@ -1,4 +1,5 @@
 @tool
+class_name WardrobeDialog
 extends "res://game/interface.gd"
 
 signal picked(style: String)
@@ -58,7 +59,7 @@ func _ready() -> void:
 	ui.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 
 func display(book: Designs, editing: bool, preview: String) -> void:
-	wipe()
+	begin_frame()
 	surface(Rect2(Vector2.ZERO,size),Color(0.025,0.12,0.12,0.66),0)
 	var w := minf(430,size.x-28)
 	var h := 652.0
@@ -123,6 +124,7 @@ func display(book: Designs, editing: bool, preview: String) -> void:
 	if auto:
 		place(Badge.new("check"),Rect2(x+width-44,y+17,30,30))
 	action("Done",Rect2(x,y+77,width,46),dismissed.emit,GOLD,TEAL,17)
+	end_frame()
 
 func change_page(step: int, book: Designs, editing: bool, preview: String) -> void:
 	page = clampi(page+step,0,floori((Designs.BANDANAS.size()-1)/float(PAGE_SIZE)))

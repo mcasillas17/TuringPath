@@ -1,10 +1,16 @@
+class_name FoleyAudio
 extends Node
 
-## Layers of filtered air, cloth and short, damped impacts.
-## Each row gives delay and duration in milliseconds, brightness, gain and
-## the resonant frequency of a contact (zero for a swish).
+## Layers of filtered air, cloth and short, damped impacts routed across
+## Godot AudioServer buses (SFX, UI, Ambience) with AudioStreamRandomizer clips.
 const RATE := 22050
-# Trimmed one-shots. Variants rotate independently of gameplay RNG.
+const BUS_SFX := &"SFX"
+const BUS_UI := &"UI"
+const BUS_AMBIENCE := &"Ambience"
+const BUS_MUSIC := &"Music"
+const UI_EVENTS := ["tap", "dress"]
+const AMBIENCE_EVENTS := ["car"]
+# Trimmed one-shots wrapped in AudioStreamRandomizer for clip/pitch variety.
 const CLIPS := {
 	"dig":[preload("res://art/foley/dig.wav")],
 	"ice":[preload("res://art/foley/ice.wav")],
@@ -39,6 +45,7 @@ const EFFECTS := {
 var enabled := true:
 	set(value):
 		enabled = value
+		_sync_bus_mute()
 		if not enabled:
 			for voice in _voices:
 				voice.stop()
@@ -46,6 +53,9 @@ var enabled := true:
 var music_enabled := false:
 	set(value):
 		music_enabled = value
+		var idx := AudioServer.get_bus_index(BUS_MUSIC)
+		if idx >= 0:
+			AudioServer.set_bus_mute(idx, not music_enabled)
 		if not music_enabled and _bgm:
 			_bgm.stop()
 		elif music_enabled and not _mood.is_empty():
@@ -53,22 +63,26 @@ var music_enabled := false:
 
 var _voices: Array[AudioStreamPlayer] = []
 var _bgm: AudioStreamPlayer
-var _bgm_loops := {}
+var _bgm_loops: Dictionary[String, AudioStreamWAV] = {}
 var _mood := ""
-var _samples := {}
+var _samples: Dictionary[String, AudioStreamWAV] = {}
+var _randomizers: Dictionary[String, AudioStreamRandomizer] = {}
 var _next := 0
 var _last := {}
-var _variant := {}
 
 func _ready() -> void:
+	_build_randomizers()
+	_sync_bus_mute()
 	# Allow a paw landing to overlap a pickup, with a fixed voice budget.
 	for i in 4:
 		var voice := AudioStreamPlayer.new()
 		voice.volume_db = -11.0
+		voice.bus = _resolved_bus(BUS_SFX)
 		add_child(voice)
 		_voices.append(voice)
 	_bgm = AudioStreamPlayer.new()
 	_bgm.volume_db = -19.0
+	_bgm.bus = _resolved_bus(BUS_MUSIC)
 	add_child(_bgm)
 
 ## Cozy procedural regional acoustic loops (warm acoustic guitar/kalimba for PNW,
@@ -143,6 +157,56 @@ static func _render_music(mood: String) -> AudioStreamWAV:
 	stream.data = bytes
 	return stream
 
+func _exit_tree() -> void:
+	_randomizers.clear()
+	_samples.clear()
+	_bgm_loops.clear()
+
+func _build_randomizers() -> void:
+	if not _randomizers.is_empty():
+		return
+	for event: String in CLIPS:
+		var rand := AudioStreamRandomizer.new()
+		var takes: Array = CLIPS[event]
+		rand.playback_mode = AudioStreamRandomizer.PLAYBACK_SEQUENTIAL if takes.size() > 1 else AudioStreamRandomizer.PLAYBACK_RANDOM_NO_REPEATS
+		rand.random_pitch = 1.0 if takes.size() > 1 else 1.045
+		rand.random_volume_offset_db = 0.0
+		for clip: AudioStream in takes:
+			rand.add_stream(-1, clip)
+		_randomizers[event] = rand
+
+func _sync_bus_mute() -> void:
+	for bus_name: StringName in [BUS_SFX, BUS_UI, BUS_AMBIENCE]:
+		var idx := AudioServer.get_bus_index(bus_name)
+		if idx >= 0:
+			AudioServer.set_bus_mute(idx, not enabled)
+
+static func bus_for(event: String) -> StringName:
+	if event in UI_EVENTS:
+		return BUS_UI
+	if event in AMBIENCE_EVENTS:
+		return BUS_AMBIENCE
+	return BUS_SFX
+
+func _resolved_bus(bus_name: StringName) -> StringName:
+	return bus_name if AudioServer.get_bus_index(bus_name) >= 0 else &"Master"
+
+func randomizer_for(event: String) -> AudioStreamRandomizer:
+	_build_randomizers()
+	return _randomizers.get(event)
+
+func stream_length(event: String) -> float:
+	if event in CLIPS:
+		var longest := 0.0
+		for clip: AudioStream in CLIPS[event]:
+			longest = maxf(longest, clip.get_length())
+		return longest
+	if event in EFFECTS:
+		if not _samples.has(event):
+			_samples[event] = _render(event)
+		return _samples[event].get_length()
+	return 0.0
+
 func play(event: String) -> void:
 	if not enabled or not is_node_ready():
 		return
@@ -152,12 +216,11 @@ func play(event: String) -> void:
 			return
 		_last[event]=now
 	var voice := _voices[_next]
+	voice.bus = _resolved_bus(bus_for(event))
 	if event in CLIPS:
-		var takes: Array = CLIPS[event]
-		var take: int = _variant.get(event,0)
-		voice.stream=takes[take%takes.size()]
-		_variant[event]=take+1
-		voice.pitch_scale=[1.0,0.95,1.045][take%3] if takes.size()==1 else 1.0
+		_build_randomizers()
+		voice.stream = _randomizers[event]
+		voice.pitch_scale = 1.0
 	elif event in EFFECTS:
 		if not _samples.has(event):
 			_samples[event]=_render(event)

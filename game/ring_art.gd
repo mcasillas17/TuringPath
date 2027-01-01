@@ -1,4 +1,5 @@
 @tool
+class_name RingArtGenerator
 extends RefCounted
 
 ## Pixel art for the wooden peg and its three sizes of stacking ring.

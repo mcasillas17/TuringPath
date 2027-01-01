@@ -1,3 +1,4 @@
+class_name WaymarkArt
 extends "res://game/pixel_art.gd"
 static var _cache := {}
 
