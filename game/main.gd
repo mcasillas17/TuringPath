@@ -55,8 +55,12 @@ func apply_layout(frame: Rect2, cutouts: Array) -> void:
 	var main := pages[0]
 	# Short screens put navigation and content in separate panes. Shrinking
 	# a full portrait menu into half a phone made the labels hard to read.
+	# On portrait tablets, expand the virtual height so controls stay around
+	# ~1.24x scale instead of blowing up phone buttons across an iPad.
 	var minimum := 418.0 if pages.size()==2 else 700.0
 	var h := clampf(432*main.size.y/maxf(1,main.size.x),minimum,1024)
+	if pages.size()==1 and main.size.x>=680 and main.size.y>=900:
+		h = clampf(maxf(h,826.0),minimum,1024)
 	var factor := minf(main.size.x/432.0,main.size.y/h)
 	player.size=Vector2(432,h)
 	player.scale=Vector2.ONE*factor

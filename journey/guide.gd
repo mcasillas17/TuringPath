@@ -25,22 +25,44 @@ const LESSONS := {
 	"inventory":["Carry powers","Keep every pickup this walk.","Tap Turing, then a power.","Using it costs one move."],
 	"sign":["Two stops","Both boards share a move","limit. Each retry takes you","back to board one."]
 }
+const GUIDE_CATS := [
+	["all", "All", []],
+	["goals", "Goals", ["jump","flag","ball","ring","hoop","dig","sheep"]],
+	["terrain", "Terrain", ["tunnel_a","mud","ice1","gate"]],
+	["actors", "Actors", ["blue","scooter","bike","dog","roam"]],
+	["powers", "Powers", ["dash","diagonal","bark","inventory","sign"]]
+]
 var guide_from := "title"
 var guide_place := "park"
 var guide_page := 0
+var guide_cat := "all"
 var tips: Array[Array] = []
 
 func guide(from: String, course: Dictionary = {}, floor_id := 0, run: Rules = null) -> void:
 	guide_from=from
 	guide_place=course.get("place","park")
 	guide_page=0
+	guide_cat="all"
 	tips.clear()
 	if course.is_empty():
-		for key: String in LESSONS:
-			tips.append([key]+LESSONS[key])
+		_load_guide_category("all")
 	else:
 		board_lessons(course,floor_id,run)
 	goto("guide")
+
+func _load_guide_category(cat: String) -> void:
+	guide_cat=cat
+	guide_page=0
+	tips.clear()
+	var allowed: Array = []
+	for entry: Array in GUIDE_CATS:
+		if entry[0]==cat:
+			allowed=entry[2]
+			break
+	for key: String in LESSONS:
+		if allowed.is_empty() or key in allowed:
+			tips.append([key]+LESSONS[key])
+	queue_redraw()
 
 static func board_exit(course: Dictionary, floor_id: int) -> String:
 	if floor_id+1<course.boards.size():
@@ -155,8 +177,9 @@ func jump_diagram(center: Vector2, diameter: float) -> void:
 	var line := maxf(2,floorf(cell*0.2))
 	box(Rect2(start.x-line/2,end.y-line/2,line,2*cell+line),PLUM)
 	box(Rect2(start.x,end.y-line/2,cell*0.5,line),PLUM)
-	draw_circle(start,cell*0.29,NIGHT)
-	draw_circle(start,cell*0.18,YELLOW)
+	draw_circle(start,cell*0.36,NIGHT)
+	draw_circle(start,cell*0.29,YELLOW)
+	paw(start,cell*0.42,PLUM)
 	glyph("next",end,maxf(1,floorf(cell/12)),WHITE)
 
 func lesson_icon(key: String, center: Vector2, d: float) -> void:
@@ -176,8 +199,9 @@ func guide_view() -> void:
 	scenery(guide_place)
 	box(view_rect(),Color("1d172c69"))
 	var pages := ceili(tips.size()/3.0)
-	var top := 101.0
-	var step := floorf((size.y-195)/3)
+	var show_cats := guide_from=="title" and not compact()
+	var top := 148.0 if show_cats else 101.0
+	var step := floorf((size.y-top-94)/3)
 	var center := Vector2(216,size.y-51)
 	var span := 306.0
 	var header := Vector2(216,46)
@@ -195,24 +219,37 @@ func guide_view() -> void:
 			note_sign(Places.name_of(guide_place),art+Vector2(0,100),extra_pane.size.x-24,30)
 	square(header.x-span/2-15,header.y,"back",view_requested.emit.bind(guide_from))
 	title_sign("Field guide",header+Vector2(8,0),span-34,43)
+	if show_cats:
+		# Category pills let players jump straight to Goals, Terrain, Actors, or Powers.
+		var tab_w := 76.0
+		var gap := 6.0
+		var start_x := 216.0 - (GUIDE_CATS.size()*tab_w + (GUIDE_CATS.size()-1)*gap)*0.5
+		for i in GUIDE_CATS.size():
+			var cat: Array = GUIDE_CATS[i]
+			var key: String = cat[0]
+			var tr := Rect2(start_x + i*(tab_w+gap), 94, tab_w, 42)
+			var active: bool = guide_cat==key
+			plaque(tr, GOLD if active else JADE, 1 if held_id=="gcat_"+key else 3)
+			lettering(String(cat[1]), tr.get_center(), 15, tab_w-8, PLUM if active else WHITE, 0, SANS_BOLD)
+			touch(tr, "gcat_"+key, _load_guide_category.bind(key))
 	var count := mini(3,tips.size()-guide_page*3)
 	top+=step*(3-count)*0.5
 	for i in count:
 		var lesson := tips[guide_page*3+i]
 		var r := Rect2(12,top+step*i,408,step-12)
-		plaque(r)
+		paper_card(r)
 		var cy := r.get_center().y
-		lesson_icon(lesson[0],Vector2(58,cy),78)
-		left_text(lesson[1],104,cy-37,33,300,DEEP,TITLE)
-		var pts := 20
+		lesson_icon(lesson[0],Vector2(58,cy),minf(76, r.size.y-16))
+		left_text(lesson[1],104,cy-33,31,300,DEEP,TITLE)
+		var pts := 17
 		for line: String in lesson.slice(2):
-			pts=_fit_type(ThemeDB.fallback_font,line,pts,300)
+			pts=_fit_type(SANS,line,pts,298)
 		for row in 3:
-			left_text(lesson[row+2],104,cy-8+row*23,pts,300,PLUM)
+			left_text(lesson[row+2],104,cy-5+row*21,pts,298,PLUM,SANS)
 	if pages>1:
 		square(center.x-span/2,center.y,"prev",turn_guide.bind(-1))
 		square(center.x+span/2,center.y,"next",turn_guide.bind(1))
 		note_sign("Page %d of %d"%[guide_page+1,pages],center,span-70,28)
 	else:
-		var back_label := "Back to the walk" if guide_from=="walk" else "Back to results"
+		var back_label := "Back to the walk" if guide_from=="walk" else ("Back to results" if guide_from=="lost" else "Done")
 		button(centered(center,Vector2(span,54)),back_label,"return",view_requested.emit.bind(guide_from),GOLD,"back",30)

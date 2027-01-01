@@ -17,7 +17,7 @@ static func _home_texture() -> Texture2D:
 		_home = load("res://art/marymoor-route.png")
 	return _home
 
-static func backdrop(canvas: CanvasItem, rect: Rect2, place: String, anchor := 0.35) -> void:
+static func backdrop(canvas: CanvasItem, rect: Rect2, place: String, anchor := 0.35, clip := Rect2()) -> void:
 	if rect.size.x <= 0 or rect.size.y <= 0:
 		return
 	var i := ORDER.find(place)
@@ -50,4 +50,12 @@ static func backdrop(canvas: CanvasItem, rect: Rect2, place: String, anchor := 0
 	var region := full - Vector2(8,4)
 	var src := rect.size / maxf(rect.size.x / region.x,rect.size.y / region.y)
 	var offset := Vector2(full.x*panel+4,2) + (region-src)*Vector2(0.5,anchor)
+	if clip.has_area():
+		var dst := rect.intersection(clip)
+		if not dst.has_area():
+			return
+		var scale_uv := src / rect.size
+		var uv := Rect2(offset + (dst.position - rect.position) * scale_uv, dst.size * scale_uv)
+		canvas.draw_texture_rect_region(texture, dst, uv)
+		return
 	canvas.draw_texture_rect_region(texture, rect, Rect2(offset,src))

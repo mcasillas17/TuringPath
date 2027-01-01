@@ -247,40 +247,98 @@ func lift_passenger(deck: Vector2, k: float, t: float) -> void:
 		on_ground(seat+span,d,Vector2i.RIGHT,0.0)
 
 func lift_scene(t: float) -> void:
-	# Cross-section of the building. The cab and its passenger move together.
-	box(Rect2(Vector2.ZERO,size),Color("#26293f"))
+	# Warm illustrated apartment cutaway with brick shaft, wainscoting, art frames,
+	# potted hallway plants, brass floor dial, and warm cab dome lighting.
+	box(Rect2(Vector2.ZERO,size),Color("#202438"))
 	var k := minf(size.x/224.0,size.y/220.0)
 	var center := size*0.5
-	var floor_y := lerpf(-11.0,94.0,smoothstep(0.28,0.71,t))
-	for i in range(-3,4):
-		var y := i*40.0
-		box(Rect2(center+Vector2(-44,y)*k,Vector2(88,38)*k),Color("#36425d"))
-		for sign_x in [-1,1]:
-			box(Rect2(center+Vector2(sign_x*42-2,y)*k,Vector2(4,40)*k),Color("#778499"))
-			box(Rect2(center+Vector2(sign_x*36-2,y+15)*k,Vector2(4,5)*k),RIM)
+	var ride_p := smoothstep(0.28,0.71,t)
+	var floor_y := lerpf(-11.0,94.0,ride_p)
+	# Warm brick shaft backdrop + guide rails + counterweight.
+	var shaft := Rect2(center.x-48*k,0,96*k,size.y)
+	box(shaft,Color("#2c344d"))
+	for row in range(-8,12):
+		var by := center.y+(row*20-floor_y*0.18)*k
+		box(Rect2(shaft.position.x+4*k,by,shaft.size.x-8*k,18*k),Color("#37415d"))
+		for bx in 4:
+			var ox := (bx*22+(row%2)*11)*k
+			box(Rect2(shaft.position.x+6*k+ox,by+2*k,18*k,14*k),Color("#414d6c"))
+			box(Rect2(shaft.position.x+6*k+ox,by+2*k,18*k,2*k),Color("#516082"))
+	for sign_x in [-1,1]:
+		box(Rect2(center.x+(sign_x*43-2)*k,0,4*k,size.y),Color("#8a97ab"))
+		box(Rect2(center.x+(sign_x*43-1)*k,0,1.5*k,size.y),Color("#cbd6e2"))
+		for row in range(-4,5):
+			box(Rect2(center.x+(sign_x*37-2)*k,center.y+(row*40+15)*k,4*k,5*k),RIM)
+	# Upper and lower Redmond apartment hallways with wainscoting, runner rug & plants.
 	for i in 2:
 		var x := -49.0 if i == 0 else 49.0
 		var y := -11.0 if i == 0 else 94.0
-		var room := Rect2(0,center.y+(y-93)*k,center.x+x*k,93*k) if i==0 else Rect2(center.x+x*k,center.y+(y-93)*k,center.x-x*k,93*k)
-		box(room,Color("#c68051"))
-		box(Rect2(room.position+Vector2.DOWN*6*k,Vector2(room.size.x,64*k)),Color("#ffda8b"))
-		box(Rect2(room.position+Vector2.DOWN*93*k,Vector2(room.size.x,8*k)),BROWN)
-		box(Rect2(room.position+Vector2.DOWN*93*k,Vector2(room.size.x,3*k)),RIM)
-		var lamp := center + Vector2(x*1.5,y-54)*k
-		box(centered(lamp,Vector2(13,18)*k),INK)
-		box(centered(lamp,Vector2(9,14)*k),PAPER)
+		var room := Rect2(0,center.y+(y-95)*k,center.x+x*k,95*k) if i==0 else Rect2(center.x+x*k,center.y+(y-95)*k,center.x-x*k,95*k)
+		# Warm plastered hallway wall + vertical wallpaper stripes + timber trim.
+		box(room,Color("#e4ab6c"))
+		box(Rect2(room.position+Vector2.DOWN*7*k,Vector2(room.size.x,56*k)),Color("#ffe4a8"))
+		for sx in range(int(room.position.x),int(room.end.x),maxi(4,roundi(12*k))):
+			box(Rect2(sx,room.position.y+7*k,3*k,56*k),Color("#f7d48e"))
+		# Lower wood wainscoting panels.
+		box(Rect2(room.position+Vector2.DOWN*63*k,Vector2(room.size.x,32*k)),Color("#ba7345"))
+		box(Rect2(room.position+Vector2.DOWN*63*k,Vector2(room.size.x,3*k)),Color("#ffcf78"))
+		for px in range(int(room.position.x+8*k),int(room.end.x-12*k),maxi(12,roundi(24*k))):
+			box(Rect2(px,room.position.y+70*k,16*k,18*k),Color("#9f5d38"))
+			box(Rect2(px+2*k,room.position.y+72*k,12*k,14*k),Color("#c98150"))
+		# Crown molding & hardwood floor + blue apartment runner rug.
+		box(Rect2(room.position,Vector2(room.size.x,7*k)),Color("#8f4a2f"))
+		box(Rect2(room.position+Vector2.DOWN*95*k,Vector2(room.size.x,10*k)),BROWN)
+		box(Rect2(room.position+Vector2.DOWN*95*k,Vector2(room.size.x,3*k)),Color("#2c7288"))
+		# Framed picture & warm glowing wall sconce.
+		var pic := Vector2(room.get_center().x-12*k*(1 if i==0 else -1),center.y+(y-58)*k)
+		box(centered(pic,Vector2(22,18)*k),INK)
+		box(centered(pic,Vector2(18,14)*k),RIM)
+		box(centered(pic,Vector2(14,10)*k),Color("#5da87a" if i==0 else "#5ca3c9"))
+		box(Rect2(pic.x-7*k,pic.y-5*k,14*k,4*k),Color("#ffde8f"))
+		var lamp := center + Vector2(x*1.48,y-58)*k
+		draw_circle(lamp,15*k,Color(1.0,0.92,0.58,0.22))
+		box(centered(lamp,Vector2(12,16)*k),INK)
+		box(centered(lamp,Vector2(8,12)*k),Color("#fff4bc"))
+		box(centered(lamp+Vector2(0,9)*k,Vector2(6,4)*k),Color("#b66a35"))
+		# Potted hallway plant near the elevator threshold.
+		var pot_pos := Vector2(room.end.x-18*k if i==0 else room.position.x+18*k,center.y+(y-14)*k)
+		draw_texture_rect(GardenArt.sprite("block",i*2,0),centered(pot_pos,Vector2.ONE*28*k),false)
 	var deck := center+Vector2.DOWN*floor_y*k
-	for x in [-19,19]:
-		box(Rect2(deck.x+x*k,0,3*k,deck.y-77*k),Color("#adb4b2"))
-	box(Rect2(deck+Vector2(-50,-92)*k,Vector2(100,100)*k),INK)
-	box(Rect2(deck+Vector2(-46,-88)*k,Vector2(92,88)*k),BROWN)
-	box(Rect2(deck+Vector2(-43,-78)*k,Vector2(86,75)*k),Color("#fbbb69"))
-	box(Rect2(deck+Vector2(-42,-75)*k,Vector2(84,55)*k),PAPER)
-	box(Rect2(deck+Vector2(-50,0)*k,Vector2(100,4)*k),RIM)
-	box(Rect2(deck+Vector2(-51,-94)*k,Vector2(102,7)*k),RIM)
+	# Brass semi-circular floor dial above the shaft.
+	var dial := center+Vector2(0,-108)*k
+	draw_circle(dial,15*k,INK)
+	draw_circle(dial,13*k,Color("#e09943"))
+	draw_circle(dial,10*k,PAPER)
+	var needle := Vector2.LEFT.rotated(lerpf(0.35,PI-0.35,ride_p))*9*k
+	draw_line(dial,dial+needle,Color("#b02d38"),maxf(2.0,2.2*k))
+	draw_circle(dial,2.5*k,INK)
+	# Twin steel hoist cables.
+	for x in [-18,18]:
+		box(Rect2(deck.x+x*k,0,3*k,deck.y-77*k),Color("#c6ced6"))
+		box(Rect2(deck.x+(x+1)*k,0,1*k,deck.y-77*k),Color("#7b8594"))
+	# Vintage wood-and-brass elevator cab.
+	box(Rect2(deck+Vector2(-51,-94)*k,Vector2(102,102)*k),INK)
+	box(Rect2(deck+Vector2(-47,-90)*k,Vector2(94,90)*k),BROWN)
+	box(Rect2(deck+Vector2(-43,-80)*k,Vector2(86,77)*k),Color("#f2b161"))
+	box(Rect2(deck+Vector2(-41,-76)*k,Vector2(82,54)*k),Color("#fff7df"))
+	# Warm glowing cab dome lamp & light cone.
+	draw_circle(deck+Vector2(0,-75)*k,28*k,Color(1.0,0.93,0.65,0.28))
+	box(centered(deck+Vector2(0,-76)*k,Vector2(16,6)*k),INK)
+	box(centered(deck+Vector2(0,-75)*k,Vector2(12,4)*k),Color("#fffbe0"))
+	# Brass handrail inside cab.
+	box(Rect2(deck+Vector2(-39,-32)*k,Vector2(78,3)*k),Color("#b66b30"))
+	box(Rect2(deck+Vector2(-39,-32)*k,Vector2(78,1.5)*k),RIM)
+	# Floor sill & ornate brass roof trim.
+	box(Rect2(deck+Vector2(-51,0)*k,Vector2(102,5)*k),RIM)
+	box(Rect2(deck+Vector2(-52,-95)*k,Vector2(104,7)*k),RIM)
+	box(Rect2(deck+Vector2(-50,-94)*k,Vector2(100,2)*k),PAPER)
 	var gate := smoothstep(0.235,0.32,t) - smoothstep(0.67,0.75,t)
-	for sign_x in [-1,1]:
+	for sign_x: int in [-1,1]:
 		box(Rect2(deck+Vector2(sign_x*45-2,-85)*k,Vector2(4,85)*k),Color("#985234"))
 		if gate>0:
-			box(Rect2(deck+Vector2(sign_x*39-3,-85)*k,Vector2(6,85*gate)*k),Color("#95573c"))
+			var gx: float = deck.x+(sign_x*39-3)*k
+			box(Rect2(gx,deck.y-85*k,6*k,85*gate*k),Color("#874d35"))
+			for bar in 4:
+				var gy: float = deck.y-(80-bar*20)*gate*k
+				box(Rect2(gx+k,gy,4*k,2*k),RIM)
 	lift_passenger(deck,k,t)

@@ -99,7 +99,7 @@ func load_landscape() -> void:
 	var place: String=chapters[chapter].place
 	map_key=place
 	var c := chapters[chapter]
-	route=Footpath.build(chapter,c.last-c.start+1)
+	route=Footpath.build(chapter,c.last-c.start+1,place)
 	sections=Landmarks.sections(chapters,place)
 	var file := "park"
 	var half := 0
@@ -362,6 +362,21 @@ func trail_view() -> void:
 	outfit=book.outfit_for(map_key)
 	var start: int=chapters[chapter].start
 	Footpath.road(self,route,scene,area,start,route_index)
+	# Subtle wooden section mileposts where a new landmark begins along the trail.
+	for s: Dictionary in sections:
+		if s.chapter!=chapter or s.start<=start:
+			continue
+		var idx: int = s.start - start
+		if idx>=0 and idx<route.points.size():
+			var sp: Vector2 = scene.position + scene.size * route.points[idx]
+			if area.grow(-18).has_point(sp):
+				var side := -1.0 if sp.x > area.get_center().x else 1.0
+				var tag_w := clampf(SANS_BOLD.get_string_size(s.name,HORIZONTAL_ALIGNMENT_CENTER,-1,13).x+16,74,132)
+				var tx := clampf(sp.x + side*(36 + tag_w*0.5), area.position.x + tag_w*0.5 + 6, area.end.x - tag_w*0.5 - 6)
+				var badge := centered(Vector2(tx, sp.y).round(), Vector2(tag_w, 22))
+				cut(badge.grow(2), NIGHT, 5)
+				cut(badge, Color("fff4d7"), 4)
+				lettering(s.name, badge.get_center(), 13, tag_w-10, DEEP, 0, SANS_BOLD)
 	for i in route.points.size():
 		var p: Vector2=scene.position+scene.size*route.points[i]
 		if area.grow(12).has_point(p):
@@ -442,7 +457,9 @@ func travel_view() -> void:
 		box(view_rect(),SPRUCE)
 	var delta := roundf(46*t)
 	var shift := delta if forward else 46-delta
-	var focus := 0.33 if vehicle=="ferry" or vehicle=="trajinera" else 0.22
+	# Crop Bainbridge ferry to open Puget Sound horizon (0.0) and Xochimilco to its
+	# lower reflective canal & willow reflections (1.0) so no painted boat collides.
+	var focus := 1.0 if vehicle=="trajinera" else (0.0 if vehicle=="ferry" else 0.22)
 	Places.backdrop(self,Rect2(frame.position-Vector2(shift,0),frame.size+Vector2(46,0)),scenery_key,focus)
 	var saved := outfit
 	outfit=book.outfit_for(place)

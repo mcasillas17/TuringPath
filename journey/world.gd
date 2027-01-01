@@ -154,8 +154,8 @@ func world_field() -> Rect2:
 
 func world_size() -> Vector2:
 	var field := world_field()
-	var width := minf(field.size.x,maxf(field.size.y*.77,270))
-	return Vector2(width,clampf(field.size.y,width*1.24,width*1.85))*world_zoom
+	var width := minf(field.size.x - 8.0, maxf(field.size.y * 0.90, minf(field.size.x - 8.0, 320.0)))
+	return Vector2(width, clampf(field.size.y, width * 1.12, width * 1.72)) * world_zoom
 
 func keep_world_in_view() -> void:
 	var extent := world_size()
@@ -334,14 +334,14 @@ var _route_inactive_pts := PackedVector2Array()
 static func _route_dot(active: bool) -> Texture2D:
 	if not _route_dot_tex.has(active):
 		var img := Image.create_empty(16,16,false,Image.FORMAT_RGBA8)
-		var rim := Color("583239") if active else Color("173443bb")
-		var fill := GOLD[0] if active else Color("fff4cc")
+		var rim := Color("282132e6") if active else Color("172838cc")
+		var fill := GOLD[0] if active else Color("fff6d2")
 		for y in 16:
 			for x in 16:
 				var d := Vector2(x+0.5-8.0,y+0.5-8.0).length()
-				if d<=5.4:
+				if d<=5.0:
 					img.set_pixel(x,y,fill)
-				elif d<=7.6:
+				elif d<=7.8:
 					img.set_pixel(x,y,rim)
 		_route_dot_tex[active] = PixelArt.pack(img)
 	return _route_dot_tex[active]
@@ -359,7 +359,7 @@ func world_route(scene: Rect2, first: int, end_id: int) -> void:
 			var start: Vector2=pins[place]
 			var distance := 0.0
 			var active: bool=playable_in(chapters[id+1])>=0 and chapters[id].count==chapters[id].last-chapters[id].start+1
-			var gap := 23.0 if active else 32.0
+			var gap := 22.0 if active else 30.0
 			var bucket := _route_active_pts if active else _route_inactive_pts
 			for step in range(path.size()+1):
 				var end: Vector2=path[step] if step<path.size() else pins[chapters[id+1].place]
@@ -369,7 +369,7 @@ func world_route(scene: Rect2, first: int, end_id: int) -> void:
 					distance+=gap
 				distance-=length
 				start=end
-	var d := clampf((scene.size.x/CHART_SIZE.x)*11,4.0,9.0)+3.0
+	var d := clampf((scene.size.x/CHART_SIZE.x)*13.5,4.8,10.5)+3.5
 	var span := Vector2.ONE*d
 	var half_span := span*0.5
 	if not _route_inactive_pts.is_empty():
@@ -381,25 +381,37 @@ func world_route(scene: Rect2, first: int, end_id: int) -> void:
 		for pt: Vector2 in _route_active_pts:
 			draw_texture_rect(tex,Rect2((scene.position+pt*scene.size).round()-half_span,span),false)
 
+const SHORT_NAMES := {
+	"home":"Home","park":"Marymoor","redmond":"Redmond","kirkland":"Kirkland",
+	"bainbridge":"Bainbridge","seattle":"Seattle","alki":"Alki","orcas":"Orcas",
+	"orchard":"Orchard","snow":"Cascades","xochimilco":"Xochimilco","coyoacan":"Coyoacán",
+	"san_angel":"San Ángel","museo":"Museo","ajusco":"Ajusco","marquesa":"Marquesa"
+}
+
 func world_marker(center: Vector2, id: int, field: Rect2, extent: Vector2, companion: int) -> void:
 	var area := chapters[id]
 	var locked := playable_in(area)<0
-	var here := id==world_stop
+	var selected_stop := id==world_stop
+	var is_companion := id==companion
 	var done: bool=area.count==area.last-area.start+1
 	var compact_map := extent.y<420
-	var d := 46 if here else (35 if done else 32)
+	var d := 44 if (selected_stop or is_companion) else (35 if done else 32)
 	if not overview:
-		d=(45 if here else 37) if compact_map else (56 if here else 45)
+		d=(45 if (selected_stop or is_companion) else 37) if compact_map else (56 if (selected_stop or is_companion) else 45)
 	var pos := center.round()
-	var state := "here" if here else ("done" if done else "later")
+	# Never turn a locked stop hero-gold when tapped; keep Turing's unlocked stop highlighted.
+	var state := "later" if locked else ("here" if (selected_stop or is_companion) else ("done" if done else "later"))
+	if selected_stop and locked:
+		draw_circle(pos, d * 0.56 + 2.5, NIGHT)
+		draw_circle(pos, d * 0.56, Color("f6e4bc"))
 	mounted(Marker.button(state),pos,d)
 	if locked:
 		glyph("lock",pos-Vector2(0,1),1.45,PLUM)
 	elif done:
-		glyph("check",pos-Vector2(0,2),1.55,PLUM if here else WHITE)
+		glyph("check",pos-Vector2(0,2),1.55,PLUM if state=="here" else WHITE)
 	else:
 		paw(pos-Vector2(0,1),20,PLUM)
-	if id==companion:
+	if is_companion:
 		var saved := outfit
 		outfit=book.outfit_for(area.place)
 		var clearance := 17 if overview or compact_map else 23
@@ -413,12 +425,30 @@ func world_marker(center: Vector2, id: int, field: Rect2, extent: Vector2, compa
 	# Both the landmark and its pin open the place.
 	var target := (extent*Vector2(.22,.16)).clamp(Vector2(43,43),Vector2(156,140))
 	var hit := centered(pos-Vector2(0,target.y*.5-22),target)
-	if not overview:
-		var tag := area_label(pos,field,extent,area.place,here)
+	if overview:
+		var tag := overview_label(pos,field,area.place,selected_stop,locked)
+		hit=hit.merge(tag)
+	else:
+		var tag := area_label(pos,field,extent,area.place,selected_stop,locked)
 		hit=hit.merge(tag)
 	touch(hit.intersection(field),"place%d"%id,enter_place.bind(id),field)
 
-func area_label(pos: Vector2, field: Rect2, extent: Vector2, place: String, here: bool) -> Rect2:
+func overview_label(pos: Vector2, field: Rect2, place: String, selected_stop: bool, locked: bool) -> Rect2:
+	var label: String = SHORT_NAMES.get(place, Places.name_of(place))
+	var pts := 14
+	var width := clampf(SANS_BOLD.get_string_size(label,HORIZONTAL_ALIGNMENT_CENTER,-1,pts).x+14,56,110)
+	var x := clampf(pos.x,field.position.x+width*.5+3,field.end.x-width*.5-3)
+	var y := pos.y+27
+	if y+11>field.end.y:
+		y=pos.y-27
+	var tag := centered(Vector2(x,y),Vector2(width,22))
+	cut(tag.grow(2),NIGHT,5)
+	var fill := GOLD[0] if (selected_stop and not locked) else (SLATE[0] if locked else PARCHMENT)
+	cut(tag,fill,4)
+	lettering(label,tag.get_center(),pts,width-8,PLUM,0,SANS_BOLD)
+	return tag
+
+func area_label(pos: Vector2, field: Rect2, extent: Vector2, place: String, here: bool, locked: bool) -> Rect2:
 	var label := Places.name_of(place)
 	var small_chart := extent.y<420
 	var limit := field.size.x*.6
@@ -433,8 +463,10 @@ func area_label(pos: Vector2, field: Rect2, extent: Vector2, place: String, here
 	if tag.end.y>field.end.y:
 		return centered(pos,Vector2(1,1))
 	cut(tag.grow(3),NIGHT,6)
-	cut(tag.grow(1),GOLD[2] if here else Color("875642"),5)
-	cut(tag,GOLD[0] if here else PARCHMENT,4)
+	var rim := GOLD[2] if (here and not locked) else (Color("6f6559") if locked else Color("875642"))
+	var face := GOLD[0] if (here and not locked) else (SLATE[0] if (here and locked) else (Color("eee5d0") if locked else PARCHMENT))
+	cut(tag.grow(1),rim,5)
+	cut(tag,face,4)
 	lettering(label,tag.get_center()-Vector2(0,1),25,width-10,PLUM)
 	return tag
 
@@ -452,20 +484,46 @@ func world_footer() -> void:
 		sub="Locked · Finish walk %d"%c.start
 	var p := Vector2(216,size.y-46)
 	if spread():
-		var photo := Rect2(16,17,400,size.y-139)
-		plaque(photo)
-		Places.backdrop(self,photo.grow(-6),c.place,.24)
-		note_sign(TOURS[world_stop/TOUR_SIZE],Vector2(216,64),304,34)
-		var d := minf(photo.size.y*.51,188)
-		sitting(Vector2(216,photo.end.y-d*.55-8),d,idle_pose())
+		# Frame the preview photo cleanly at ~4:3 on spacious book/wide screens
+		# instead of stretching a tall hallway strip across the right pane.
+		var panel_h := size.y - 122.0
+		var photo_h := minf(panel_h * 0.62, 430.0)
+		var card_top := 17.0
+		if panel_h > photo_h + 90.0:
+			var sheet := Rect2(16, card_top, 400, panel_h)
+			paper_card(sheet)
+			var photo := Rect2(28, card_top + 12, 376, photo_h - 12)
+			box(photo.grow(3), PLUM)
+			Places.backdrop(self, photo, c.place, .26)
+			note_sign(TOURS[world_stop/TOUR_SIZE], Vector2(216, card_top + 46), 280, 30)
+			var d := minf(photo.size.y * .52, 184)
+			sitting(Vector2(216, photo.end.y - d * .48 - 6), d, idle_pose())
+			var info_y := photo.end.y + (sheet.end.y - photo.end.y) * 0.5
+			lettering(Places.name_of(c.place), Vector2(216, info_y - 34), 38, 356, DEEP)
+			small(Areas.NAMES[area_id()], 216, info_y - 2, 16, 350, MUTED)
+			small("Walks %d–%d  •  %d/%d complete" % [c.start+1, c.last+1, c.count, c.last-c.start+1], 216, info_y + 22, 17, 350, PLUM)
+			var bar := Rect2(56, info_y + 44, 320, 8)
+			cut(bar, Color("d8be96"), 4)
+			var fill := bar
+			fill.size.x *= float(c.count) / maxi(1, c.last - c.start + 1)
+			if fill.size.x > 0:
+				cut(fill, EMERALD, 4)
+		else:
+			var photo := Rect2(16,17,400,size.y-139)
+			plaque(photo)
+			Places.backdrop(self,photo.grow(-6),c.place,.24)
+			note_sign(TOURS[world_stop/TOUR_SIZE],Vector2(216,64),304,34)
+			var d := minf(photo.size.y*.51,188)
+			sitting(Vector2(216,photo.end.y-d*.55-8),d,idle_pose())
 	var icon := centered(p-Vector2(168,0),Vector2(60,60))
 	button(icon,"","locate",find_turing,CREAM)
-	sitting(icon.get_center(),55,0)
+	sitting(icon.get_center()-Vector2(0,5),42,0)
+	lettering("Find",icon.get_center()+Vector2(0,20),12,52,PLUM,0,SANS_BOLD)
 	var card := centered(p+Vector2(38,0),Vector2(325,66))
-	plaque(card,CREAM if locked else GOLD)
+	plaque(card,SLATE if locked else GOLD)
 	lettering(label,p+Vector2(14,-13),32,258,PLUM)
-	small(sub,230,p.y+12,17,251,PLUM)
-	glyph("lock" if locked else "play",p+Vector2(171,0),2,PLUM)
+	small(sub,230,p.y+12,16,251,PLUM)
+	glyph("lock" if locked else "play",p+Vector2(171,0),1.9,PLUM)
 	if not locked:
 		touch(card,"explore",enter_place.bind(world_stop))
 
@@ -556,11 +614,12 @@ func world_view() -> void:
 			draw_texture_rect(clouds,centered(p,size_px),false,Color(1,1,1,.87*(1-lift)))
 	var bar := pane
 	bar.size.y=78
-	# Carry the illustrated sky through the camera inset above the tabs.
+	# Carry the illustrated sky through the camera inset above the tabs,
+	# trimmed tightly at bar.end.y so roofs and Space Needle spires stay clear.
 	var sky := bar if spread() else view_rect()
 	var drift := sin(clock*.20)*8 if ambient_motion else 0.0
-	var bank := Vector2(sky.size.x*1.14,maxf(sky.size.x*.48,bar.end.y-sky.position.y+40))
-	draw_texture_rect(clouds_texture(),Rect2(Vector2(sky.get_center().x+drift-bank.x*.5,bar.end.y+18-bank.y).round(),bank),false)
+	var bank := Vector2(sky.size.x*1.14,maxf(sky.size.x*.44,bar.end.y-sky.position.y+22))
+	draw_texture_rect(clouds_texture(),Rect2(Vector2(sky.get_center().x+drift-bank.x*.5,bar.end.y+3-bank.y).round(),bank),false,Color(1,1,1,0.92))
 	var center := bar.get_center()
 	var dx := minf(pane.size.x*.5-35,184)
 	if journey:
@@ -568,16 +627,16 @@ func world_view() -> void:
 		lettering(Places.name_of(chapters[world_stop].place),center,35,dx*2-28)
 	else:
 		button(centered(center-Vector2(dx,0),Vector2.ONE*50),"","home",world_back,CREAM,"back")
-		var right := centered(center+Vector2(dx,0),Vector2.ONE*50)
+		var right := centered(center+Vector2(dx,0),Vector2(54,52))
 		if overview:
-			button(right,"","show",browse_world,CREAM,"map")
-			var tab_width := dx-41
+			labeled_button(right,"List","show",browse_world,"list",CREAM,pane)
+			var tab_width := dx-43
 			var offset := Vector2(tab_width*.5+5,0)
 			region_tab(center-offset,tab_width,false)
 			region_tab(center+offset,tab_width,true)
 		else:
-			button(right,"","atlas",open_overview,CREAM,"map")
-			area_header(center,2*dx-74)
+			labeled_button(right,"Region","atlas",open_overview,"region",CREAM,pane)
+			area_header(center,2*dx-78)
 	if spread():
 		var side := view_rect()
 		if pane.end.x<0:

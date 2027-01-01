@@ -29,7 +29,9 @@ static func background(origin: String, destination: String, vehicle: String) -> 
 	match vehicle:
 		"plane": return "sky"
 		"trajinera": return "xochimilco"
-		"ferry": return destination if destination in ISLANDS else origin
+		# Use the open Puget Sound island panorama for ferry rides so no static
+		# background ferry collides with Turing's moving boat.
+		"ferry": return "orcas"
 	return destination
 
 static func length(vehicle: String) -> float:
@@ -61,16 +63,31 @@ static func travel(scene: Control, kind: String, t: float, forward: bool) -> voi
 static func by_water(scene: Control, bounds: Rect2, dock: Vector2, k: float, t: float, dir: int, canal: bool) -> void:
 	var surface := dock.y+11*k
 	var lower := bounds.end.y
-	var turquoise := Color("107f79" if canal else "186e95")
-	var deep := Color("115969" if canal else "13375a")
-	var top := surface-k*29
-	var quad := PackedVector2Array([Vector2(bounds.position.x,top),Vector2(bounds.end.x,top),bounds.end,Vector2(bounds.position.x,lower)])
-	scene.draw_polygon(quad,PackedColorArray([Color(turquoise,0.0),Color(turquoise,0.0),deep,deep]))
+	var turquoise := Color("18867c" if canal else "1d7ca3")
+	var deep := Color("0f5768" if canal else "123d62")
+	# Bring shimmering water up smoothly over the lower half of the horizon.
+	var solid_y := bounds.position.y + bounds.size.y * (0.46 if canal else 0.48)
+	var fade_top := solid_y - k * 34.0
+	var mist := PackedVector2Array([Vector2(bounds.position.x,fade_top),Vector2(bounds.end.x,fade_top),Vector2(bounds.end.x,solid_y),Vector2(bounds.position.x,solid_y)])
+	scene.draw_polygon(mist,PackedColorArray([Color(turquoise,0.0),Color(turquoise,0.0),Color(turquoise,0.94 if not canal else 0.72),Color(turquoise,0.94 if not canal else 0.72)]))
+	var quad := PackedVector2Array([Vector2(bounds.position.x,solid_y),Vector2(bounds.end.x,solid_y),bounds.end,Vector2(bounds.position.x,lower)])
+	scene.draw_polygon(quad,PackedColorArray([Color(turquoise,0.94 if not canal else 0.72),Color(turquoise,0.94 if not canal else 0.72),deep,deep]))
+	scene.box(Rect2(bounds.position.x, solid_y - 1*k, bounds.size.x, 3*k), Color(1.0, 0.96, 0.78, 0.30))
 	for i in 75:
 		var x := bounds.position.x+fposmod(i*67*k-dir*t*64*k,bounds.size.x)
-		var y := surface+fposmod(i*39*k,lower-surface)
+		var y := solid_y+6*k+fposmod(i*39*k,maxf(8.0,lower-solid_y-6*k))
 		var color := Color("b6f5e9") if i%3 else Color("05254c")
-		scene.box(Rect2(Vector2(x,y).round(),Vector2(3+i%15,1+i%2)*k),Color(color,0.28+0.19*sin(i+19*t)))
+		scene.box(Rect2(Vector2(x,y).round(),Vector2(3+i%15,1+i%2)*k),Color(color,0.32+0.19*sin(i+19*t)))
+	if canal:
+		# Drifting Xochimilco lily pads & marigolds on the reflective canal water.
+		for i in 12:
+			var lx := bounds.position.x + fposmod(i*97*k - dir*t*48*k, bounds.size.x)
+			var ly := surface + (26 + (i%5)*19)*k
+			if ly < lower - 8*k:
+				scene.draw_circle(Vector2(lx, ly), 6*k, Color("196e52"))
+				scene.draw_circle(Vector2(lx-k, ly-k), 4*k, Color("48aa62"))
+				if i%3==0:
+					scene.draw_circle(Vector2(lx, ly-k), 2.5*k, Color("ffb830"))
 	var deck := (dock+Vector2(0,2*k*sin(t*TAU*3))).round()
 	var hull := Boats.boat("xochimilco" if canal else "bainbridge")
 	for i in 18:

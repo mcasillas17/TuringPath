@@ -160,7 +160,7 @@ func result_view() -> void:
 	if photo:
 		journal_stamp(caption_y)
 	else:
-		small(result_detail(),216,caption_y,21,382,HINT)
+		small(result_detail(),216,caption_y,19,382,YELLOW if is_optimal() else HINT)
 	if badge:
 		reward_strip(badge_y)
 	var target := next_walk()
@@ -169,12 +169,15 @@ func result_view() -> void:
 	if next and target!=selected+1:
 		action="Continue · Walk %d"%(target+1)
 	button(centered(Vector2(216,actions_y),Vector2(338,65)),action,"nextwalk",onward,GOLD,"play" if next else "home",37)
-	quiet_button(Rect2(13,alternate-27,116,54),"Map","leave",goto.bind("map"))
-	quiet_button(Rect2(131,alternate-27,170,54),"Postcard","postcard",print_postcard)
-	quiet_button(Rect2(303,alternate-27,116,54),"Replay","retry",retry)
+	quiet_button(Rect2(13,alternate-27,116,54),"Map","leave",goto.bind("map"),WHITE,"map",18)
+	quiet_button(Rect2(131,alternate-27,170,54),"Postcard","postcard",print_postcard,WHITE,"share",18)
+	quiet_button(Rect2(303,alternate-27,116,54),"Replay","retry",retry,WHITE,"again",18)
+
+func is_optimal() -> bool:
+	return optimal_moves>0 and board.run!=null and board.run.turns>0 and board.run.turns<=optimal_moves
 
 # A single print lands at the second note of the win cue (180 ms).
-# The paper, ink and all four toes move as one solid seal.
+# Matching the shortest path earns a gold paw wax seal.
 func paw_postmark(center: Vector2, radius: float) -> void:
 	var t := entry_time()
 	if t<=0.075:
@@ -183,16 +186,18 @@ func paw_postmark(center: Vector2, radius: float) -> void:
 	var press := clampf((t-0.139)/0.041,0,1)
 	var release := clampf((t-0.18)/0.105,0,1)
 	var zoom := (1.0-pow(1.0-rise,2))*(1.0+0.28*(1-press*press)-0.08*(1-release))
-	var ink := Color("b12f37")
+	var gold_seal := is_optimal()
+	var ink := Color("c67d1b") if gold_seal else Color("b12f37")
+	var paper := Color("fff4c4") if gold_seal else PARCHMENT
 	draw_set_transform(center.round(),-0.23,Vector2.ONE*(radius*zoom/36.0))
 	draw_circle(Vector2(0,3),37,Color("281c2d73"))
-	draw_circle(Vector2.ZERO,35,PARCHMENT)
+	draw_circle(Vector2.ZERO,35,paper)
 	for i in 24:
-		draw_circle(Vector2.RIGHT.rotated(TAU*i/24)*33,4,PARCHMENT)
+		draw_circle(Vector2.RIGHT.rotated(TAU*i/24)*33,4,paper)
 	draw_circle(Vector2.ZERO,31,ink)
-	draw_circle(Vector2.ZERO,28,PARCHMENT)
+	draw_circle(Vector2.ZERO,28,paper)
 	draw_circle(Vector2.ZERO,24,ink)
-	draw_circle(Vector2.ZERO,22,PARCHMENT)
+	draw_circle(Vector2.ZERO,22,paper)
 	paw(Vector2(0,1),36,ink)
 	draw_set_transform(Vector2.ZERO)
 	if t>=0.18 and t<0.65:
@@ -203,13 +208,18 @@ func paw_postmark(center: Vector2, radius: float) -> void:
 			glint(p,(7+i%3)*sin(PI*u),YELLOW if i%2 else MINT)
 
 func journal_stamp(y: float) -> void:
-	glyph("book",Vector2(96,y),2.2)
-	small("Added to your journal",236,y,20,272,WHITE)
+	# Show both the move count (with par celebration) and journal stamp on first visits.
+	var summary := result_detail() + "  •  Added to journal"
+	glyph("book",Vector2(36,y),1.9,WHITE)
+	small(summary,224,y,16,348,YELLOW if is_optimal() else WHITE)
 
 func result_detail() -> String:
+	var par := "  •  Shortest path!" if is_optimal() else ""
 	if not day.is_empty():
-		return "Best today   •   "+move_count(profile.get_value("daily",day,board.run.turns))
-	return move_count(board.run.turns)+"   •   Both boards complete" if course.boards.size()>1 else move_count(board.run.turns)
+		return "Best today  •  "+move_count(profile.get_value("daily",day,board.run.turns))+par
+	if course.boards.size()>1:
+		return move_count(board.run.turns)+("  •  Shortest!" if is_optimal() else "  •  Both boards")
+	return move_count(board.run.turns)+par
 
 func draw_memory(bounds: Rect2, photo: bool, stamp_on_picture: bool) -> void:
 	var width := minf(bounds.size.x,484)
@@ -244,7 +254,8 @@ func draw_memory(bounds: Rect2, photo: bool, stamp_on_picture: bool) -> void:
 
 func finish_pose(pic: Rect2, photo: bool) -> void:
 	var basket := finish_kind()=="basket"
-	var d := minf(pic.size.x*(0.62 if photo else 0.52),pic.size.y*0.81)
+	var has_tower: bool = not course.boards.is_empty() and course.boards.back().has("tower")
+	var d := minf(pic.size.x*(0.62 if photo else 0.54),pic.size.y*0.81)
 	var foot := Vector2(pic.get_center().x,pic.end.y-pic.size.y*0.09)
 	var t_pose := entry_time()
 	var frame := int(t_pose*14.0)
@@ -260,26 +271,35 @@ func finish_pose(pic: Rect2, photo: bool) -> void:
 		if course.place in ["park","alki","bainbridge","kirkland","orcas"]:
 			item("ball",foot+Vector2(0.46,-0.09)*d,d*0.43,0)
 		return
-	# Keep the cels intact. Turing glances at this walk's finish, then
-	# turns back for his wag. Nothing here holds up the next tap.
-	foot.x-=d*0.31
-	var target := foot+Vector2(0.76,-0.26)*d
-	if basket:
-		var total: int=course.boards.back().balls.size()
-		var incoming := t_pose<0.50
-		var mask := (1<<total)-1-int(incoming)
-		FetchArt.draw_basket(self,centered(target.round(),Vector2.ONE*(d*0.57)),mask,total,frame)
-		if incoming:
-			var t := clampf(t_pose/0.50,0,1)
-			var p := (foot+Vector2(0.22,-0.18)*d).lerp(target-Vector2(0,d*0.09),t)
-			p.y-=4.0*t*(1.0-t)*d*0.44
-			mounted(FetchArt.ball(0,0),p,d*0.19)
+	# Keep grounded toys (toy basket or completed ring tower) beside Turing;
+	# omit flat top-down architectural door/flag stickers on perspective photos.
+	if basket or has_tower:
+		foot.x-=d*0.28
+		var target := foot+Vector2(0.72,-0.22)*d
+		if basket:
+			var total: int=course.boards.back().balls.size()
+			var incoming := t_pose<0.50
+			var mask := (1<<total)-1-int(incoming)
+			FetchArt.draw_basket(self,centered(target.round(),Vector2.ONE*(d*0.56)),mask,total,frame)
+			if incoming:
+				var t := clampf(t_pose/0.50,0,1)
+				var p := (foot+Vector2(0.22,-0.18)*d).lerp(target-Vector2(0,d*0.09),t)
+				p.y-=4.0*t*(1.0-t)*d*0.44
+				mounted(FetchArt.ball(0,0),p,d*0.19)
+		else:
+			shadow(target+Vector2(0,d*0.22),d*0.25,0.20)
+			mounted(Rings.tower(3),target,d*0.58)
+		if frame<4:
+			on_ground(foot-Vector2(0,d*0.445),d,Vector2i.RIGHT,t_pose)
+		else:
+			sitting(foot-Vector2(0,d*0.445),d,pose)
 	else:
-		finish_icon(target,d*0.65)
-	if frame<4:
-		on_ground(foot-Vector2(0,d*0.445),d,Vector2i.RIGHT,t_pose)
-	else:
-		sitting(foot-Vector2(0,d*0.445),d,pose)
+		sitting(foot-Vector2(0,d*0.445),d*1.08,pose)
+		if course.place in ["park","alki","bainbridge","kirkland","orcas"]:
+			item("ball",foot+Vector2(0.44,-0.08)*d,d*0.38,0)
+		if ambient_motion:
+			for i in 3:
+				sparkle(foot+Vector2((i-1)*d*0.42,-d*(0.62+0.12*(i%2))),clock*3.1+i*1.9)
 
 func put_on_reward() -> void:
 	if reward not in book.unlocked:
@@ -294,13 +314,12 @@ func reward_strip(y: float) -> void:
 	var pattern_name: String=Designs.BANDANAS[reward]
 	var r := Rect2(25,y-40,382,80)
 	cut(r,PARCHMENT,8)
-	draw_set_transform(Vector2(69,y+3),0,Vector2.ONE*(0.75+0.25*settle(0.21,0.16)))
-	scarf_patch(Vector2.ZERO,reward)
-	draw_set_transform(Vector2.ZERO)
-	small("New bandana",189,y-16,16,155,MUTED)
+	var badge_scale := 0.78+0.22*settle(0.21,0.16)
+	bandana_badge(Vector2(69,y+2), 54.0 * badge_scale, reward)
+	small("New bandana",189,y-16,15,155,MUTED)
 	lettering(pattern_name,Vector2(189,y+11),30,165,DEEP)
 	if worn:
 		glyph("check",Vector2(336,y-12),1.6,EMERALD)
-		small("Wearing",336,y+13,17,98,DEEP)
+		small("Wearing",336,y+13,16,98,DEEP)
 	else:
 		button(Rect2(284,y-26,108,52),"Wear","wear",put_on_reward,JADE,"",30)

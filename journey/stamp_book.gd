@@ -5,16 +5,22 @@ const LEATHER := [Color("87402d"),Color("d5884d"),Color("49262c")]
 
 func map_header(p: Vector2, width: float, place: String, landmark: String, choose: Callable) -> void:
 	var span := minf(420,width-12)
-	var r := centered(p,Vector2(span-124,66))
+	var r := centered(p,Vector2(span-128,66))
 	trail_sign(r,false)
 	var detour := route_index!=focus_index
-	lettering(Places.name_of(place),p-Vector2(0,11),33,r.size.x-24)
-	lettering("Back to walk %d"%(route_index+1) if detour else landmark,p+Vector2(0,14),23,r.size.x-28,YELLOW)
+	lettering(Places.name_of(place),p-Vector2(0,12),31 if detour else 33,r.size.x-24)
 	if detour:
+		# Explicit warm pill affordance so players know "Back to walk N" is tappable.
+		var pill := centered(p+Vector2(0,14),Vector2(minf(r.size.x-24,188),24))
+		cut(pill,GOLD[2],6)
+		cut(pill.grow(-1.5),GOLD[0],5)
+		lettering("Back to walk %d"%(route_index+1),pill.get_center(),14,pill.size.x-10,PLUM,0,SANS_BOLD)
 		touch(r,"route",travel.bind(route_index))
+	else:
+		lettering(landmark,p+Vector2(0,14),22,r.size.x-28,YELLOW)
 	var dx := span*.5-28
 	button(centered(p-Vector2(dx,0),Vector2(50,50)),"","home",goto.bind("world"),CREAM,"back")
-	button(centered(p+Vector2(dx,0),Vector2(50,50)),"","show",choose,CREAM,"map")
+	labeled_button(centered(p+Vector2(dx,0),Vector2(54,52)),"List","show",choose,"list",CREAM)
 
 func map_footer(play: Callable, locate: Callable, stamps: Callable, opened: bool) -> void:
 	var base := size.y-93
@@ -29,13 +35,14 @@ func map_footer(play: Callable, locate: Callable, stamps: Callable, opened: bool
 	plaque(r,GOLD,1 if held_id=="playpin" else 4)
 	var center := r.get_center()
 	lettering(label,center-Vector2(0,12),33,r.size.x-24,PLUM)
-	small(book.levels[focus_index].title,center.x,center.y+14,17,r.size.x-18,PLUM)
+	small(book.levels[focus_index].title,center.x,center.y+14,16,r.size.x-18,PLUM)
 	touch(r,"playpin",play)
 	var icon := p-Vector2(169,0)
 	button(centered(icon,Vector2(60,60)),"","locate",locate,CREAM)
-	sitting(icon+Vector2(0,1 if held_id=="locate" else -2),55,0)
+	sitting(icon+Vector2(0,-4 if held_id=="locate" else -6),42,0)
+	lettering("Find",icon+Vector2(0,20),12,52,PLUM,0,SANS_BOLD)
 	if show_book:
-		button(centered(p+Vector2(169,0),Vector2(60,60)),"","stamps",stamps,CREAM,"book")
+		labeled_button(centered(p+Vector2(169,0),Vector2(60,60)),"Stamps","stamps",stamps,"stamps",CREAM)
 
 func book_height() -> float:
 	return clampf(size.y*.46,306,409)
@@ -139,8 +146,7 @@ func stamp_page(site: Dictionary, slide: float, preview: Callable, dismiss: Call
 	if not spread():
 		cut(centered(center-Vector2(0,21),Vector2(46,5)),Color("c48d60"),2)
 		if slide==1:
-			button(centered(center+Vector2(158,11),Vector2(45,45)),"","fold_page",dismiss,CREAM)
-			stamp(DOWN,center+Vector2(158,11),2,PLUM)
+			button(centered(center+Vector2(158,11),Vector2(45,45)),"","fold_page",dismiss,CREAM,"down")
 	# A flower pressed into the page picks up the palette of this place.
 	var flower := center-Vector2(157,-5)
 	var ink := Color("de8352")

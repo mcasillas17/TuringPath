@@ -39,6 +39,7 @@ var board := Board.new()
 var audio := Foley.new()
 var course: Dictionary
 var limit := 0
+var optimal_moves := 0
 var reward := ""
 var first_memory := false
 var last_pickup := ""
@@ -55,6 +56,10 @@ func _init() -> void:
 func _play_board_effect(event: String) -> void:
 	if screen=="walk":
 		audio.play(event)
+		match event:
+			"land": haptic(10, 0.25)
+			"fetch","ring","dig","hoop","pickup","pen": haptic(16, 0.45)
+			"bark","rock": haptic(22, 0.60)
 
 func start_level(index: int) -> void:
 	if not walk_unlocked(index):
@@ -67,6 +72,7 @@ func start_level(index: int) -> void:
 	book.select(index)
 	course=book.active()
 	limit=book.answer.limit
+	optimal_moves=book.answer.minimum
 	remember_walk(index)
 	save_profile()
 	begin_attempt(true)
@@ -79,6 +85,7 @@ func daily_walk() -> void:
 	var generated := Daily.generate_with_limit(day)
 	course=generated.level
 	limit=generated.limit
+	optimal_moves=generated.minimum
 	begin_attempt(true)
 
 func retry() -> void:
@@ -100,7 +107,7 @@ func begin_attempt(arriving: bool) -> void:
 	layout_board()
 
 func layout_board() -> void:
-	board.show_behind_parent=board.riding and not spread()
+	board.show_behind_parent = (screen=="confirm") or (board.riding and not spread())
 	if spread():
 		var side := minf(extra_pane.size.x,extra_pane.size.y)*(0.94 if board.riding else 0.98)
 		board.size=Vector2.ONE*side
@@ -116,10 +123,10 @@ func layout_board() -> void:
 	board.position=Vector2((432-w)/2,roundf(top))
 	board.size=Vector2(w,w)
 
-# Keep routine first-board retries instant. Prevent losing a later
-# board to a stray tap, and make it clear what leaving a walk costs.
+# Keep early-turn retries quick, but protect multi-move attempts (>= 3 turns)
+# and second-board progress from accidental thumb taps.
 func leave_attempt(restart := false) -> void:
-	if restart and board.floor_id==0:
+	if restart and board.floor_id==0 and board.run.turns<3:
 		retry()
 	elif board.run.turns==0:
 		exit_walk()
@@ -128,19 +135,31 @@ func leave_attempt(restart := false) -> void:
 		goto("confirm")
 
 func confirm_view() -> void:
-	scenery(course.place)
-	box(view_rect(),Color("1d172c94"))
+	# Keep the live board visible and dimmed underneath the modal by slicing the
+	# single unbroken backdrop cleanly around board.get_rect().
+	var vr := view_rect()
+	var br := board.get_rect()
+	var anchor := 0.24 if not spread() else 0.24
+	if board.visible and br.has_area():
+		var top_r := Rect2(vr.position, Vector2(vr.size.x, maxf(0.0, br.position.y - vr.position.y)))
+		var bot_r := Rect2(Vector2(vr.position.x, br.end.y), Vector2(vr.size.x, maxf(0.0, vr.end.y - br.end.y)))
+		var left_r := Rect2(Vector2(vr.position.x, br.position.y), Vector2(maxf(0.0, br.position.x - vr.position.x), br.size.y))
+		var right_r := Rect2(Vector2(br.end.x, br.position.y), Vector2(maxf(0.0, vr.end.x - br.end.x), br.size.y))
+		for strip in [top_r, bot_r, left_r, right_r]:
+			if strip.has_area():
+				Places.backdrop(self, vr, course.place, anchor, strip)
+	else:
+		scenery(course.place,0.24)
+	box(vr,Color("1510269c"))
 	var center := Vector2(216,size.y*0.5)
-	if spread():
-		perched(extra_pane.get_center(),minf(203,extra_pane.size.x*0.6))
-	var r := centered(center,Vector2(396,346)*(0.96+0.04*settle(0.18)))
+	var r := centered(center,Vector2(388,332)*(0.96+0.04*settle(0.18)))
 	plaque(r)
-	var heading := "Restart both boards?" if confirming_restart else "Leave this walk?"
-	var detail := "You’ll start again on board one." if board.floor_id>0 else "This attempt will start over."
-	lettering(heading,center-Vector2(0,119),39,361,DEEP)
-	small(detail,216,center.y-62,19,350)
+	var heading := "Restart both boards?" if confirming_restart and board.floor_id>0 else ("Restart this walk?" if confirming_restart else "Leave this walk?")
+	var detail := "You’ll start again on board one." if board.floor_id>0 else "Your moves on this walk will reset."
+	lettering(heading,center-Vector2(0,112),39,356,DEEP)
+	small(detail,216,center.y-58,18,348)
 	button(centered(center+Vector2(0,20),Vector2(315,61)),"Keep playing","stay",goto.bind("walk"),GOLD,"play",33)
-	button(centered(center+Vector2(0,104),Vector2(315,56)),"Restart" if confirming_restart else "Leave walk","confirm",retry if confirming_restart else exit_walk,CREAM,"again" if confirming_restart else "back",31)
+	button(centered(center+Vector2(0,100),Vector2(315,56)),"Restart" if confirming_restart else "Leave walk","confirm",retry if confirming_restart else exit_walk,CREAM,"again" if confirming_restart else "back",31)
 
 func exit_walk() -> void:
 	if day.is_empty():
@@ -281,35 +300,33 @@ func move_count(n: int) -> String:
 func power_pressed(kind: String) -> void:
 	if board.busy() or kind not in board.run.powers():
 		return
-	if not board.selected:
-		board.attention_tile=board.run.state.y
-		board.attention_time=0.46
-		board.queue_redraw()
-		say("Tap Turing first")
-	elif board.run.targets(kind).is_empty():
+	if board.run.targets(kind).is_empty():
 		say("No target for "+kind.capitalize())
-	else:
-		notice_time=0
-		board.toggle_power(kind)
+		return
+	# One-tap power activation: auto-select Turing if he isn't selected yet.
+	if not board.selected:
+		board.attention_time=0.0
+		board.selected=true
+	notice_time=0
+	haptic(12, 0.35)
+	board.toggle_power(kind)
 
 func walk_heading(height: float) -> void:
-	# The heading shares the painting with the current walk. Only the
-	# sign moves. The buttons and board are active immediately.
+	# Always expose a visible '?' Guide button alongside Back and Sound so rules
+	# are discoverable before failing, while keeping the title sign uncluttered.
 	var cy := roundf(minf(58,height*0.5))-2
 	var loss := screen=="lost"
-	square(39,cy,"back",exit_walk if loss else leave_attempt)
-	if loss:
-		button(Rect2(352,cy-24,74,48),"Guide","guide",guide.bind("lost",course,board.floor_id,board.run),CREAM,"",25)
-	else:
-		square(393,cy,"sound" if audio.enabled else "quiet",view_requested.emit.bind("sound"))
-	var tag := "Walk %d"%(selected+1) if day.is_empty() else "Daily Walk"
+	square(34,cy,"back",exit_walk if loss else leave_attempt)
+	button(Rect2(316,cy-24,48,48),"","guide" if loss else "help",guide.bind("lost" if loss else "walk",course,board.floor_id,board.run),CREAM,"help")
+	square(398,cy,"sound" if audio.enabled else "quiet",view_requested.emit.bind("sound"))
+	var tag := "Walk %d"%(selected+1) if day.is_empty() else "Daily Walk  •  "+day
 	if course.boards.size()>1:
 		tag+="   •   Board %d/2"%(board.floor_id+1)
 	elif day.is_empty():
 		tag+="   •   "+Places.name_of(course.place)
 	var panel_h := minf(81,height-9)
-	var panel_w := 270 if loss else 284
-	var x := 207 if loss else 216
+	var panel_w := 244.0
+	var x := 187.0
 	var y := cy-roundf(16*(1.0-settle(0.17)))
 	trail_sign(centered(Vector2(x,y),Vector2(panel_w,panel_h)),false)
 	var cue := "" if loss else walk_cue()
@@ -318,66 +335,101 @@ func walk_heading(height: float) -> void:
 	elif learning() and not loss and not board.selected and not board.busy() and day.is_empty() and course.boards.size()==1:
 		tag="Walk %d   •   %s"%[selected+1,cue]
 		cue=""
-	if not loss:
-		touch(centered(Vector2(x,cy),Vector2(panel_w-12,panel_h)),"help",guide.bind("walk",course,board.floor_id,board.run))
-	small(tag,x,y-roundf(panel_h*0.19),18,panel_w-25,HINT)
-	lettering(course.title if cue.is_empty() else cue,Vector2(x,y+13),37 if panel_h>=76 else 32,panel_w-26,WHITE)
+	small(tag,x,y-roundf(panel_h*0.19),16,panel_w-24,HINT)
+	lettering(course.title if cue.is_empty() else cue,Vector2(x,y+13),35 if panel_h>=76 else 31,panel_w-24,WHITE)
 
 func draw_moves(x: float, y: float, width: float) -> void:
 	var left := limit-board.run.turns
 	var color: Color=ROSE[0] if left<=2 else DEEP
 	if width<118:
-		lettering(str(left),Vector2(x,y-10),45,width-6,color)
-		small("move left" if left==1 else "moves left",x,y+17,16,width-6,DEEP)
+		lettering(str(left),Vector2(x,y-10),44,width-6,color)
+		small("move left" if left==1 else "moves left",x,y+17,15,width-6,DEEP)
 	else:
-		lettering(str(left),Vector2(x-28,y),57,width*0.48,color)
-		small("move" if left==1 else "moves",x+26,y-10,17,61,DEEP)
-		small("left",x+26,y+10,17,61,DEEP)
+		lettering(str(left),Vector2(x-28,y),56,width*0.48,color)
+		small("move" if left==1 else "moves",x+26,y-10,16,61,DEEP)
+		small("left",x+26,y+10,16,61,DEEP)
 
 func ring_slots(x: float, y: float, width: float, done: int) -> void:
-	var gap := minf(57.0,width*0.32)
+	var gap := minf(52.0,width*0.30)
 	for i in 3:
 		var at := Vector2(x+(i-1)*gap,y)
-		mounted(Rings.ring(i),at,minf(50,gap*0.91))
+		mounted(Rings.ring(i),at,minf(46,gap*0.88))
 		if i<done:
 			var p := at+Vector2(gap*0.22,7)
-			cut(centered(p,Vector2(21,18)),EMERALD,4)
-			glyph("check",p,1.2,WHITE)
+			cut(centered(p,Vector2(20,17)),EMERALD,4)
+			glyph("check",p,1.15,WHITE)
 		elif i==done:
-			box(centered(at+Vector2(0,19),Vector2(minf(29,gap*0.67),3)),DEEP)
+			box(centered(at+Vector2(0,18),Vector2(minf(27,gap*0.64),3)),DEEP)
 		if i<2:
-			glyph("next",at+Vector2(gap*0.55,0),1.05,PLUM)
+			glyph("next",at+Vector2(gap*0.54,0),0.95,PLUM)
 
 func task_counter(g: Dictionary, x: float, y: float, w: float, tall: bool) -> void:
 	var label: String=GOAL_LABELS[g.kind]
 	if g.kind=="balls" and board.run.rings_left()>0 and w>=145:
 		label="Fetch anytime"
-	small(label,x,y-(20 if tall else 16),19 if tall else 17,w-8,DEEP)
-	var at := Vector2(x,y+(17 if tall else 13))
+	small(label,x,y-(20 if tall else 16),17 if tall else 15,w-8,DEEP)
+	var at := Vector2(x,y+(16 if tall else 13))
 	if g.kind=="rings":
-		ring_slots(x,at.y,w-5,g.done)
+		ring_slots(x,at.y,w-6,g.done)
 		return
 	var tex := FetchArt.ball(0,0) if g.kind=="balls" else FieldArt.icon("sheep" if g.kind=="pen" else g.kind)
-	mounted(tex,at-Vector2(minf(26,w*0.23),0),minf(37,w*0.39))
-	at.x+=minf(24,w*0.21)
+	mounted(tex,at-Vector2(minf(24,w*0.23),0),minf(34,w*0.36))
+	at.x+=minf(22,w*0.21)
 	if g.done==g.total:
-		glyph("check",at,2,EMERALD)
+		glyph("check",at,1.8,EMERALD)
 	else:
-		lettering("%d/%d"%[g.done,g.total],at,31,w*0.49,DEEP)
+		lettering("%d/%d"%[g.done,g.total],at,30,w*0.49,DEEP)
 
 func status_strip(goals: Array, y: float, tall := false) -> void:
 	var start := 20.0
 	var tower: bool=not goals.is_empty() and goals[0].kind=="rings"
-	var packed := goals.size()>3
-	var width := 154.0 if goals.is_empty() else (125.0 if goals.size()<3 else 91.0)
+	var width := 154.0 if goals.is_empty() else (122.0 if goals.size()<3 else 96.0)
 	draw_moves(start+width*0.5,y,width)
 	start+=width
-	box(Rect2(start,y-26,2,52),SEAM)
+	box(Rect2(start,y-28,2,56),SEAM)
 	if goals.is_empty():
 		var x := (start+414)*0.5
 		var label_width := minf(405-start-56,TITLE.get_string_size(finish_text(),HORIZONTAL_ALIGNMENT_LEFT,-1,30).x)
 		finish_icon(Vector2(x-label_width*0.5-7,y),55)
 		lettering(finish_text(),Vector2(x+30,y),30,405-start-56,DEEP)
+		return
+	# On 3+ goal boards, stack cleanly in two compact rows on the right of Moves
+	# so icons and counters never crowd dividers.
+	if goals.size()>=3:
+		var right_w := 412.0-start
+		var top_y := y-17.0
+		var bot_y := y+18.0
+		if tower:
+			var ring_w := right_w*0.52
+			ring_slots(start+ring_w*0.5,y+2,ring_w-8,goals[0].done)
+			small(GOAL_LABELS["rings"],start+ring_w*0.5,y-22,13,ring_w-6,DEEP)
+			var col_x := start+ring_w+2
+			box(Rect2(col_x-2,y-28,2,56),SEAM)
+			var rem_w := 412.0-col_x
+			var others := goals.slice(1)
+			for idx in others.size():
+				var g: Dictionary = others[idx]
+				var ry := top_y if idx==0 else bot_y
+				var tex := FetchArt.ball(0,0) if g.kind=="balls" else FieldArt.icon("sheep" if g.kind=="pen" else g.kind)
+				mounted(tex,Vector2(col_x+22,ry),24)
+				left_text(GOAL_LABELS[g.kind],col_x+38,ry,14,rem_w-82,DEEP,SANS_BOLD)
+				if g.done==g.total:
+					glyph("check",Vector2(col_x+rem_w-22,ry),1.5,EMERALD)
+				else:
+					lettering("%d/%d"%[g.done,g.total],Vector2(col_x+rem_w-24,ry),24,44,DEEP)
+			return
+		var cols := ceili(goals.size()/2.0)
+		var cw := right_w/cols
+		for idx in goals.size():
+			var g: Dictionary = goals[idx]
+			var cx := start+(idx%cols)*cw
+			var ry := top_y if idx<cols else bot_y
+			var tex := FetchArt.ball(0,0) if g.kind=="balls" else FieldArt.icon("sheep" if g.kind=="pen" else g.kind)
+			mounted(tex,Vector2(cx+20,ry),24)
+			if g.done==g.total:
+				glyph("check",Vector2(cx+cw*0.5+14,ry),1.5,EMERALD)
+			else:
+				lettering("%d/%d"%[g.done,g.total],Vector2(cx+cw*0.5+14,ry),24,cw-42,DEEP)
 		return
 	var space := 412.0-start
 	var ring_width := minf(space,clampf(space-(goals.size()-1)*93,128,177)) if tower else 0.0
@@ -389,13 +441,7 @@ func status_strip(goals: Array, y: float, tall := false) -> void:
 		var w := ring_width if g.kind=="rings" else column
 		if i>0:
 			box(Rect2(start,y-26,2,52),SEAM)
-		# Custom editor boards can exceed the campaign's three goals.
-		if packed and g.kind!="rings" and w<68:
-			var tex := FetchArt.ball(0,0) if g.kind=="balls" else FieldArt.icon("sheep" if g.kind=="pen" else g.kind)
-			mounted(tex,Vector2(start+w*0.5,y-13),29)
-			lettering("%d/%d"%[g.done,g.total],Vector2(start+w*0.5,y+16),26,w-2,DEEP)
-		else:
-			task_counter(g,start+w*0.5,y,w,tall)
+		task_counter(g,start+w*0.5,y,w,tall)
 		start+=w
 
 # Reserve one stable position per power that exists in this puzzle. Keep
@@ -415,36 +461,42 @@ func power_slot(rect: Rect2, kind: String, amount: int) -> void:
 	var center := rect.get_center().round()
 	var face := center+Vector2(0,3 if held_id==id else 0)
 	if active:
-		cut(centered(face,rect.size-Vector2(4,0)),GOLD[0],10)
-		cut(centered(face,rect.size-Vector2(10,6)),EMERALD,8)
-	var icon := face-Vector2(4,11)
-	var tint := Color.WHITE if amount else Color("8eaca9")
-	draw_texture_rect(FieldArt.icon(kind),centered(icon,Vector2(54,54)),false,tint)
-	var badge := icon+Vector2(20,13)
-	cut(centered(badge,Vector2(26,24)),NIGHT,6)
-	cut(centered(badge,Vector2(22,20)),YELLOW if amount else Color("30544f"),5)
-	lettering(str(amount),badge,23,20,PLUM if amount else WHITE)
-	lettering(kind.capitalize(),face+Vector2(0,25),23,rect.size.x-10,WHITE if amount else Color("c7dcd2"))
+		cut(centered(face,rect.size-Vector2(4,2)),GOLD[0],10)
+		cut(centered(face,rect.size-Vector2(10,8)),EMERALD,8)
+	var icon := face-Vector2(4,12)
+	var tint := Color.WHITE if amount else Color("98b5b0")
+	draw_texture_rect(FieldArt.icon(kind),centered(icon,Vector2(46,46)),false,tint)
+	var badge := icon+Vector2(18,12)
+	cut(centered(badge,Vector2(24,22)),NIGHT,6)
+	cut(centered(badge,Vector2(20,18)),YELLOW if amount else Color("30544f"),5)
+	lettering(str(amount),badge,21,18,PLUM if amount else WHITE)
+	lettering(kind.capitalize(),face+Vector2(0,22),15,rect.size.x-8,WHITE if amount else Color("c7dcd2"),0,SANS_BOLD)
 	if amount:
 		touch(rect,id,power_pressed.bind(kind))
 
 func play_actions(y: float) -> void:
 	var types := walk_powers()
 	if types.is_empty():
-		button(centered(Vector2(216,y),Vector2(231,70)),"Restart","again",leave_attempt.bind(true),GOLD,"again",40)
+		# Demote Restart to secondary Cream so destructive resets never compete as hero Gold.
+		button(centered(Vector2(216,y),Vector2(214,66)),"Restart","again",leave_attempt.bind(true),CREAM,"again",36)
 		return
 	var held := board.run.powers()
-	var width := 76.0 if types.size()==3 else 92.0
-	var rack_width := types.size()*width+16
-	var restart_width := minf(185,388-rack_width)
-	var start := roundf((432-rack_width-14-restart_width)*0.5)
-	var rack := Rect2(start,y-47,rack_width,94)
-	trail_sign(rack,false)
+	var any_held := not held.is_empty()
+	var width := 78.0 if types.size()==3 else 94.0
+	var rack_width := types.size()*width+18
+	var restart_width := minf(178,392-rack_width)
+	var start := roundf((432-rack_width-12-restart_width)*0.5)
+	var rack := Rect2(start,y-46,rack_width,92)
+	if any_held:
+		trail_sign(rack,false)
+	else:
+		# Quiet dark-spruce tray when no powers have been collected yet.
+		signboard(rack)
 	for i in types.size():
 		var kind := types[i]
-		var area := Rect2(start+8+i*width,y-39,width,78)
+		var area := Rect2(start+9+i*width,y-38,width,76)
 		power_slot(area,kind,held.count(kind))
-	button(Rect2(rack.end.x+14,y-36,restart_width,72),"Restart","again",leave_attempt.bind(true),GOLD,"again",36)
+	button(Rect2(rack.end.x+12,y-33,restart_width,66),"Restart","again",leave_attempt.bind(true),CREAM,"again",32)
 
 func walk_view() -> void:
 	if board.riding:
@@ -458,14 +510,15 @@ func draw_playfield() -> void:
 	# Draw right up to the glass. Only interactive elements need to stay
 	# below the camera inset. The grid stays fixed when a power is picked up.
 	scenery(course.place,0.24)
+	warm_vignette(view_rect(), 0.24)
 	if spread():
 		spread_playfield(goals,loss)
 		return
 	var top := board.position.y
 	var bottom := top+board.size.y
 	walk_heading(top-86)
-	plaque(Rect2(12,top-85,408,80),CREAM)
-	status_strip(goals,top-44)
+	paper_card(Rect2(12,top-86,408,80))
+	status_strip(goals,top-45)
 	if loss:
 		cut(Rect2(10,bottom+3,412,size.y-bottom-8),SPRUCE,10)
 		retry_panel(bottom,size.y-bottom,goals)
@@ -474,23 +527,35 @@ func draw_playfield() -> void:
 
 func spread_playfield(goals: Array, loss: bool) -> void:
 	var h := size.y
-	var top := clampf(h*0.38,88,h-302)
+	var top := clampf(h*0.26,88,h-310)
 	walk_heading(top)
 	var strip_h := clampf(h*0.19,86,112)
-	plaque(Rect2(12,top,408,strip_h),CREAM)
-	status_strip(goals,top+strip_h*0.5,strip_h>=105)
 	var base := top+strip_h+12
+	var footer := h-clampf(h*0.17,74,104)
+	if not loss and not compact():
+		# Unify the right pane on book/wide screens into a cohesive journal sheet.
+		var sheet := Rect2(8,top-6,416,footer+56-(top-6))
+		paper_card(sheet)
+	else:
+		paper_card(Rect2(12,top,408,strip_h))
+	status_strip(goals,top+strip_h*0.5,strip_h>=105)
 	if loss:
-		plaque(Rect2(12,base,408,h-base-9),CREAM)
+		paper_card(Rect2(12,base,408,h-base-9))
 		retry_panel(base,h-base-9,goals,true)
 		return
-	var footer := h-clampf(h*0.18,75,106)
 	var space := footer-60-base
 	if course.boards.size()>1 and space>=123:
 		var height := minf(159,space)
 		var cy := base+space*0.5
-		plaque(centered(Vector2(216,cy),Vector2(368,height)),CREAM)
+		if compact():
+			paper_card(centered(Vector2(216,cy),Vector2(368,height)))
 		route_diagram(cy,height-14)
+	elif not compact() and space>=96:
+		# Give single-board book/wide walks a helpful rule card inside the clipboard.
+		var tip_y := base+space*0.5
+		box(Rect2(34,base+2,364,2),SEAM)
+		small(Places.name_of(course.place),216,tip_y-16,17,340,MUTED)
+		lettering(course.title,Vector2(216,tip_y+14),34,352,DEEP)
 	play_actions(roundf(footer))
 
 func route_diagram(y: float, height: float) -> void:

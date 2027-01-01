@@ -20,11 +20,13 @@ const CAPTIONS := {
 }
 const FieldArt := preload("res://game/field_art.gd")
 var wardrobe_index := 0
+var wardrobe_grid := false
 var album_page := 0
 var medals := false
 var name_box: LineEdit
 var selected_avatar := 0
 var exit_panel := Rect2()
+static var _bandana_badges := {}
 signal exit_requested
 
 # The two parts of the park sign land separately. Letters have independent
@@ -119,6 +121,9 @@ func trail_logo(logo_y: float) -> void:
 
 func title_portrait(center: Vector2, d: float) -> void:
 	var base := center+Vector2(-d*0.08,d*0.445)
+	# Subtle sunlit path glow lifts Turing's ears and coat cleanly off the park fence.
+	draw_circle(center-Vector2(0,d*0.06),d*0.56,Color(1.0,0.97,0.82,0.16))
+	draw_circle(center-Vector2(0,d*0.06),d*0.42,Color(1.0,0.98,0.88,0.14))
 	shadow(base+Vector2(0,2),d*0.49,0.23)
 	sitting(center,d,idle_pose())
 	# Two diminishing bounces, with a fixed contact shadow. The ball leaves
@@ -191,7 +196,8 @@ func title_view() -> void:
 		# the ball and both paws clear of the fence in the painting.
 		var aspect := view_rect().size.y/view_rect().size.x
 		var crop := lerpf(0.84,1.0,smoothstep(1.40,1.77,aspect))
-		scenery("park",lerpf(crop,0.35,smoothstep(1.80,2.03,aspect)))
+		scenery("park",lerpf(crop,0.44,smoothstep(1.80,2.08,aspect)))
+	warm_vignette(view_rect(), 0.20)
 	flecks()
 	var start := h-266
 	var foot := start-21
@@ -248,11 +254,26 @@ func title_view() -> void:
 	title_action(Rect2(51,start+94,330,66),"Daily Walk",daily_hint,"daily",view_requested.emit.bind("daily"),JADE,"sun")
 	title_tabs(start+174)
 	square(391,41,"settings",view_requested.emit.bind("settings"))
-	square(41,41,"help",view_requested.emit.bind("guide"))
+	# Anchor '?' at the top-left of the viewport on left-right landscape splits
+	# instead of stranding it in the center seam.
+	if spread() and extra_pane.end.x<0:
+		square(extra_pane.position.x+41,41,"help",view_requested.emit.bind("guide"))
+	else:
+		square(41,41,"help",view_requested.emit.bind("guide"))
 
 func closet() -> void:
 	wardrobe_index=Designs.BANDANAS.keys().find(book.outfit(false))
+	wardrobe_grid=false
 	goto("closet")
+
+func toggle_wardrobe_grid() -> void:
+	wardrobe_grid=not wardrobe_grid
+	queue_redraw()
+
+func pick_wardrobe_style(idx: int) -> void:
+	wardrobe_index=clampi(idx,0,Designs.BANDANAS.size()-1)
+	wardrobe_grid=false
+	queue_redraw()
 
 func change_style(direction: int) -> void:
 	wardrobe_index=posmod(wardrobe_index+direction,Designs.BANDANAS.size())
@@ -284,28 +305,59 @@ func portrait_pane(style: String, caption: String) -> void:
 	outfit=previous
 	note_sign(caption,center+Vector2(0,d*0.49+52),extra_pane.size.x-36,33)
 
-func scarf_patch(center: Vector2, style: String) -> void:
-	var colors: Array=Bandana.FABRIC.get(style,[Color("2597b1"),Color("1d6688"),Color("69d4e0")])
-	var pattern: Array=Bandana.PRINTS.get(style,["  RRR  ","  WWW  ","  K K  ","   C   ","  RRR  "," WWKWW ","  WWW  "])
-	for row in 15:
-		var half := 11-maxi(0,row-4)
-		box(Rect2(center.x-3*half-3,center.y-25+3*row,6*half+6,6),INK)
-	for row in 15:
-		var half := 11-maxi(0,row-4)
-		box(Rect2(center.x-3*half,center.y-23+3*row,6*half,3),colors[2] if row<2 else (colors[1] if row>=12 else colors[0]))
-	for j in pattern.size():
-		for i in pattern[j].length():
-			var key: String=pattern[j][i]
+## Crisp 32x32 illustrated bandana cloth sprite for medallions, rewards, and grid swatches.
+static func _bandana_texture(style: String) -> Texture2D:
+	if _bandana_badges.has(style):
+		return _bandana_badges[style]
+	var img := Image.create_empty(32, 32, false, Image.FORMAT_RGBA8)
+	var colors: Array = Bandana.FABRIC.get(style, [Color("2597b1"), Color("1d6688"), Color("69d4e0")])
+	var pattern: Array = Bandana.PRINTS.get(style, ["  RRR  ","  WWW  ","  K K  ","   C   ","  RRR  "," WWKWW ","  WWW  "])
+	# Smooth folded bandana triangle with tied knots at top corners.
+	for row in 21:
+		var y := 6 + row
+		var half := 13.0 - maxf(0.0, float(row - 4) * 0.78)
+		var x0 := clampi(roundi(16.0 - half), 1, 30)
+		var x1 := clampi(roundi(16.0 + half), 1, 30)
+		for x in range(x0 - 1, x1 + 2):
+			if x >= 0 and x < 32:
+				if x == x0 - 1 or x == x1 + 1 or row == 0 or row == 20 or half < 1.2:
+					img.set_pixel(x, y, INK)
+				else:
+					var shade: Color = colors[2] if row < 3 else (colors[1] if row > 14 or x > x1 - 2 else colors[0])
+					img.set_pixel(x, y, shade)
+	# Subtle stitched top fold highlight.
+	for x in range(5, 27, 3):
+		img.set_pixel(x, 8, colors[2].lightened(0.25))
+	# Crisp 2x2-scaled centered embroidered motif.
+	var ox := 9
+	var oy := 10
+	for j: int in pattern.size():
+		for i: int in pattern[j].length():
+			var key: String = pattern[j][i]
 			if Bandana.INK.has(key):
-				box(Rect2(center+Vector2((i-3)*3-1,(j-3)*3-5),Vector2(3,3)),Bandana.INK[key])
+				var ink_c: Color = Bandana.INK[key]
+				for dy: int in 2:
+					for dx: int in 2:
+						var px: int = ox + i * 2 + dx
+						var py: int = oy + j * 2 + dy
+						if px >= 2 and px < 30 and py >= 7 and py < 26 and img.get_pixel(px, py).a > 0.5:
+							img.set_pixel(px, py, ink_c)
+	var tex := PixelArt.pack(img)
+	_bandana_badges[style] = tex
+	return tex
 
-# Display the collectible itself until it is earned. The badge stays
-# separate from the cloth so the embroidered motif remains visible.
+func bandana_badge(center: Vector2, diameter: float, style: String) -> void:
+	draw_texture_rect(_bandana_texture(style), centered(center.round(), Vector2.ONE * roundf(diameter)), false)
+
+func scarf_patch(center: Vector2, style: String) -> void:
+	bandana_badge(center, 66.0, style)
+
+# Display the collectible itself until it is earned, at matching crisp pixel fidelity.
 func locked_print(style: String, center: Vector2, diameter: float) -> void:
 	var d := minf(diameter,244)
 	var pos := center.round()
 	var radius := d*.46
-	draw_circle(pos+Vector2(0,6),radius+4,NIGHT)
+	draw_circle(pos+Vector2(0,6),radius+4,Color("1a14284d"))
 	draw_circle(pos,radius+3,NIGHT)
 	draw_circle(pos,radius,Color("cf8547"))
 	draw_circle(pos,radius-5,PARCHMENT)
@@ -313,23 +365,48 @@ func locked_print(style: String, center: Vector2, diameter: float) -> void:
 		var a := Vector2.from_angle(i*TAU/40)
 		var b := Vector2.from_angle((i+.52)*TAU/40)
 		draw_line(pos+a*(radius-12),pos+b*(radius-12),Color("bd865c"),2)
-	draw_set_transform(pos+Vector2(0,5),0,Vector2.ONE*(d/110.0))
-	scarf_patch(Vector2.ZERO,style)
-	draw_set_transform(Vector2.ZERO)
+	bandana_badge(pos+Vector2(0,4), d * 0.62, style)
 	var lock := pos+Vector2(.66,.66)*radius
-	cut(centered(lock,Vector2(58,58)),NIGHT,11)
-	cut(centered(lock,Vector2(52,52)),GOLD[2],9)
-	cut(centered(lock-Vector2(0,2),Vector2(50,46)),GOLD[0],8)
-	glyph("lock",lock-Vector2(0,3),2.7,PLUM)
+	cut(centered(lock,Vector2(56,56)),NIGHT,11)
+	cut(centered(lock,Vector2(50,50)),GOLD[2],9)
+	cut(centered(lock-Vector2(0,2),Vector2(48,44)),GOLD[0],8)
+	glyph("lock",lock-Vector2(0,2),2.4,PLUM)
 
 func closet_view() -> void:
 	var h := size.y
-	var style: String = Designs.BANDANAS.keys()[wardrobe_index]
+	var keys := Designs.BANDANAS.keys()
+	var style: String = keys[wardrobe_index]
 	var unlocked := style in book.unlocked
 	var wearing := style==book.outfit(false)
 	var status := "Wearing" if wearing else ("Preview" if unlocked else "Locked")
 	scenery(style)
 	flecks(style=="snow")
+	if wardrobe_grid:
+		box(view_rect(),Color("15192e86"))
+		square(41,45,"back",toggle_wardrobe_grid)
+		title_sign("All 16 bandanas",Vector2(236,45),304,40)
+		var grid_rect := Rect2(14,96,404,h-114)
+		paper_card(grid_rect)
+		var cols := 4
+		var rows := 4
+		var cw := (grid_rect.size.x-24)/cols
+		var ch := (grid_rect.size.y-24)/rows
+		for i in keys.size():
+			var k: String = keys[i]
+			var cell := Rect2(grid_rect.position.x+12+(i%cols)*cw, grid_rect.position.y+12+floori(i/4.0)*ch, cw-6, ch-6)
+			var is_sel := i==wardrobe_index
+			var is_open := k in book.unlocked
+			cut(cell.grow(1), GOLD[2] if is_sel else (EMERALD if is_open else Color("c9b08e")), 8)
+			cut(cell, GOLD[0] if is_sel else (PARCHMENT if is_open else Color("ebe1cb")), 7)
+			var cc := cell.get_center()
+			bandana_badge(cc-Vector2(0,10), minf(cell.size.x,cell.size.y)*0.68, k)
+			if not is_open:
+				glyph("lock", cell.end-Vector2(14,15), 1.2, PLUM)
+			elif k==book.outfit(false):
+				glyph("check", cell.end-Vector2(14,15), 1.3, EMERALD)
+			lettering(Designs.BANDANAS[k], Vector2(cc.x, cell.end.y-16), 13, cell.size.x-8, PLUM, 0, SANS_BOLD)
+			touch(cell, "grid_%d"%i, pick_wardrobe_style.bind(i))
+		return
 	var y := h-305
 	var top := 11.0
 	if spread():
@@ -351,18 +428,19 @@ func closet_view() -> void:
 			locked_print(style,Vector2(216,(top+110+y-66)*.5),diameter)
 		note_sign(status,Vector2(216,y-36),225,32)
 	square(41,top+45,"back",view_requested.emit.bind("title"))
+	labeled_button(centered(Vector2(389,top+45),Vector2(54,52)),"Grid","grid_open",toggle_wardrobe_grid,"list",CREAM)
 	var sign_top := top-roundf(13.0*(1.0-settle(0.19)))
-	trail_sign(Rect2(79,sign_top,274,95))
-	lettering("Bandanas",Vector2(216,sign_top+32),44,221)
-	lettering("%d / %d collected"%[book.unlocked.size(),Designs.BANDANAS.size()],Vector2(216,sign_top+68),27,225,YELLOW)
-	plaque(Rect2(20,y,392,276),CREAM)
+	trail_sign(Rect2(75,sign_top,276,95))
+	lettering("Bandanas",Vector2(213,sign_top+32),44,221)
+	lettering("%d / %d collected"%[book.unlocked.size(),Designs.BANDANAS.size()],Vector2(213,sign_top+68),27,225,YELLOW)
+	paper_card(Rect2(20,y,392,276))
 	square(67,y+45,"prev",change_style.bind(-1))
 	square(365,y+45,"next",change_style.bind(1))
 	lettering(Designs.BANDANAS[style],Vector2(216,y+40),42,229,PLUM)
 	for i in Designs.BANDANAS.size():
 		var p := Vector2(216+(i-(Designs.BANDANAS.size()-1)*0.5)*14,y+75)
 		var picked := i==wardrobe_index
-		draw_circle(p,7 if picked else 4.5,PLUM if picked else (EMERALD if Designs.BANDANAS.keys()[i] in book.unlocked else Color("ab704a")))
+		draw_circle(p,7 if picked else 4.5,PLUM if picked else (EMERALD if keys[i] in book.unlocked else Color("ab704a")))
 		if picked:
 			draw_circle(p,4.5,YELLOW)
 	var target := Rect2(49,y+129,334,56)
@@ -371,11 +449,11 @@ func closet_view() -> void:
 		var detail: String = "Wearing "+Designs.BANDANAS[book.outfit(false)]
 		if wearing:
 			detail="Your favorite" if equipped else "Matched to the location"
-		small(detail,216,y+104,19,341)
+		small(detail,216,y+104,18,341)
 		button(target,"Always worn" if equipped else "Always wear this","equip",wear.bind(style),JADE if equipped else GOLD,"check" if equipped else "scarf")
 	else:
 		var walk: int = Designs.MILESTONES.find_key(style)
-		small("Complete walks 1–%d to unlock" % walk,216,y+104,19,341)
+		small("Complete walks 1–%d to unlock" % walk,216,y+104,18,341)
 		var bar := Rect2(53,y+145,208,20)
 		cut(bar,PLUM,5)
 		cut(bar.grow(-2),Color("e5caa3"),4)
@@ -440,35 +518,44 @@ func album_header() -> void:
 	title_sign("Journal",Vector2(162,45),171,40)
 	var avatar := portrait_index()
 	var card := Rect2(258,16,161,58)
-	plaque(card,GOLD)
-	preview_dog(book.unlocked[avatar],Vector2(287,45),49)
+	# Keep Profile in quiet Cream so it never competes with primary gold CTAs.
+	plaque(card,CREAM)
+	preview_dog(book.unlocked[avatar],Vector2(287,45),48)
 	var name_text := author()
-	lettering("Profile",Vector2(361,45 if name_text.is_empty() else 34),29,95,PLUM)
+	lettering("Profile",Vector2(361,45 if name_text.is_empty() else 34),28,95,DEEP)
 	if not name_text.is_empty():
-		small(name_text.left(8)+("…" if name_text.length()>8 else ""),361,56,17,96)
+		small(name_text.left(8)+("…" if name_text.length()>8 else ""),361,56,15,96,PLUM)
 	touch(card,"heart",edit_name)
 
 func keepsakes_list(r: Rect2, progress: Array, first: int, count: int) -> void:
-	plaque(r,CREAM)
+	paper_card(r)
 	var step := (r.size.y-22)/count
 	for i in count:
 		var badge: Array = progress[i+first]
 		var earned: bool = badge[1]>=badge[2]
 		var anchor := r.position + Vector2(0,10+(i+0.5)*step)
-		var coin := anchor+Vector2(39,0)
-		draw_circle(coin,18,NIGHT)
-		draw_circle(coin,15,YELLOW if earned else Color("d6ab78"))
+		var coin := anchor+Vector2(36,0)
+		draw_circle(coin,17,NIGHT)
+		draw_circle(coin,14,YELLOW if earned else Color("d6ab78"))
 		if earned:
-			paw(coin,19,PLUM)
+			paw(coin,18,PLUM)
 		else:
-			glyph("lock",coin,1.3,PLUM)
-		var left := anchor+Vector2(62,0)
-		var w := r.size.x-157
-		lettering(badge[0],left+Vector2(w*0.5,-11),29,w,DEEP)
-		small(badge[3],left.x+w*0.5,left.y+12,18,w)
-		lettering("%d/%d"%[mini(badge[1],badge[2]),badge[2]],anchor+Vector2(r.size.x-52,0),27,81,Color("115d54"))
+			glyph("lock",coin,1.25,PLUM)
+		var text_x := anchor.x + 62.0
+		var text_w := r.size.x - 150.0
+		left_text(badge[0],text_x,anchor.y-12,26,text_w,DEEP,TITLE)
+		left_text(badge[3],text_x,anchor.y+7,14,text_w,PLUM,SANS)
+		# Mini progress bar per keepsake row for immediate visual scanning.
+		if step >= 46:
+			var bar := Rect2(text_x, anchor.y+19, text_w, 4)
+			cut(bar, Color("dac096"), 2)
+			var fill := bar
+			fill.size.x *= clampf(float(badge[1]) / maxf(1.0, float(badge[2])), 0.0, 1.0)
+			if fill.size.x > 0:
+				cut(fill, EMERALD if earned else GOLD[2], 2)
+		lettering("%d/%d"%[mini(badge[1],badge[2]),badge[2]],anchor+Vector2(r.size.x-48,0),24,78,EMERALD if earned else Color("115d54"))
 		if i+1<count and step>43:
-			box(Rect2(anchor+Vector2(23,step*0.5),Vector2(r.size.x-46,1)),Color("dbb986"))
+			box(Rect2(anchor+Vector2(20,step*0.5),Vector2(r.size.x-40,1)),Color("e2c99e"))
 
 func record_memory(place: String, walk_number: int, style: String) -> void:
 	# Store the actual first visit. Replays and later bandana changes
@@ -479,9 +566,8 @@ func record_memory(place: String, walk_number: int, style: String) -> void:
 
 func memory_caption(place: String, center: Vector2, width: float, collected := true) -> void:
 	var caption: String = CAPTIONS[place] if collected else "Finish a walk here to add a memory."
-	var face := ThemeDB.fallback_font
-	if face.get_string_size(caption,HORIZONTAL_ALIGNMENT_LEFT,-1,19).x<=width:
-		small(caption,center.x,center.y,19,width)
+	if SANS.get_string_size(caption,HORIZONTAL_ALIGNMENT_LEFT,-1,17).x<=width:
+		small(caption,center.x,center.y,17,width)
 		return
 	# Balance the two lines so the last word doesn't sit on a line alone.
 	var middle := floori(caption.length()*0.5)
@@ -489,8 +575,8 @@ func memory_caption(place: String, center: Vector2, width: float, collected := t
 	var before := caption.rfind(" ",middle)
 	if middle-before<split-middle:
 		split=before
-	small(caption.left(split),center.x,center.y-12,19,width)
-	small(caption.substr(split+1),center.x,center.y+12,19,width)
+	small(caption.left(split),center.x,center.y-11,17,width)
+	small(caption.substr(split+1),center.x,center.y+11,17,width)
 
 func album_photo(photo: Rect2, place: String, collected: bool) -> void:
 	box(photo.grow(9),Color("bd8153"))
@@ -549,15 +635,16 @@ func album_view() -> void:
 		if compact():
 			r=centered(r.get_center(),Vector2(392,minf(325,r.size.y)))
 			album_photo(extra_pane.grow(-34),place,done>0)
-		plaque(r,CREAM)
+		paper_card(r)
 		var short := compact() and r.size.y<260
-		lettering(Places.name_of(place),Vector2(216,r.position.y+(30 if short else 38)),41,351,PLUM)
+		lettering(Places.name_of(place),Vector2(200,r.position.y+(30 if short else 36)),38,296,DEEP)
+		small("%d/%d"%[album_page+1,Catalog.PLACES.size()],372,r.position.y+(30 if short else 36),14,66,MUTED)
 		if not compact():
-			album_photo(Rect2(48,r.position.y+80,336,r.size.y-288),place,done>0)
+			album_photo(Rect2(48,r.position.y+78,336,r.size.y-284),place,done>0)
 		var bottom := r.end.y
 		var cy := bottom-162 if not compact() else r.position.y+r.size.y*0.345
 		memory_caption(place,Vector2(216,cy),353,done>0)
-		lettering("All visits · %d / %d walks"%[done,total],Vector2(216,bottom-(98 if short else 113)),30,333,EMERALD)
+		lettering("All visits · %d / %d walks"%[done,total],Vector2(216,bottom-(98 if short else 113)),28,333,EMERALD)
 		var nav := bottom-(47 if short else 56)
 		square(69,nav,"prev",album_turn.bind(-1))
 		if destination>=0:
@@ -582,7 +669,7 @@ func edit_name() -> void:
 		name_box=LineEdit.new()
 		name_box.max_length=18
 		name_box.alignment=HORIZONTAL_ALIGNMENT_CENTER
-		name_box.add_theme_font_override("font",ThemeDB.fallback_font)
+		name_box.add_theme_font_override("font",SANS_BOLD)
 		name_box.add_theme_color_override("font_color",PLUM)
 		name_box.add_theme_color_override("font_placeholder_color",Color("765146"))
 		name_box.add_theme_color_override("caret_color",DEEP)
@@ -601,8 +688,8 @@ func edit_name() -> void:
 	name_box.show()
 
 func fit_name(value: String) -> void:
-	var points := 23
-	while points>15 and ThemeDB.fallback_font.get_string_size(value,HORIZONTAL_ALIGNMENT_LEFT,-1,points).x>318:
+	var points := 22
+	while points>14 and SANS_BOLD.get_string_size(value,HORIZONTAL_ALIGNMENT_LEFT,-1,points).x>318:
 		points-=1
 	name_box.add_theme_font_size_override("font_size",points)
 
