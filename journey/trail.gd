@@ -487,10 +487,11 @@ func travel_view() -> void:
 		box(view_rect(),SPRUCE)
 	var delta := roundf(46*t)
 	var shift := delta if forward else 46-delta
-	# Crop Bainbridge ferry to open Puget Sound horizon (0.0) and Xochimilco to its
-	# lower reflective canal & willow reflections (1.0) so no painted boat collides.
-	var focus := 1.0 if vehicle=="trajinera" else (0.0 if vehicle=="ferry" else 0.22)
-	Places.backdrop(self,Rect2(frame.position-Vector2(shift,0),frame.size+Vector2(46,0)),scenery_key,focus)
+	var bounds := Rect2(frame.position-Vector2(shift,0),frame.size+Vector2(46,0))
+	if vehicle in ["ferry","trajinera"]:
+		Transit.Boats.water_backdrop(self, bounds, vehicle=="trajinera")
+	else:
+		Places.backdrop(self,bounds,scenery_key,0.22)
 	var saved := outfit
 	outfit=book.outfit_for(place)
 	Transit.travel(self,vehicle,t,forward)

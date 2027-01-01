@@ -4,6 +4,8 @@ extends RefCounted
 ## Distances are measured on the original painting using Godot's native C++
 ## Curve2D arc-length sampler so feet stay on the road through any resize.
 var _curve := Curve2D.new()
+var curve: Curve2D:
+	get: return _curve
 var points := PackedVector2Array()
 var crossings: Array[Vector2] = []
 var length := 0.0

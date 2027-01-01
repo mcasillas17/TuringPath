@@ -13,7 +13,44 @@ func configure(url: String, key: String) -> void:
 	publishable_key = key.strip_edges()
 
 func is_configured() -> bool:
-	return supabase_url.begins_with("https://") and not publishable_key.is_empty()
+	return is_https_url(supabase_url) and not supabase_url.trim_prefix("https://").contains("/") and \
+		RegEx.create_from_string("^sb_publishable_[A-Za-z0-9_-]{20,}$").search(publishable_key) != null and \
+		not publishable_key.contains("REPLACE_ME")
+
+static func is_https_url(value: String) -> bool:
+	return RegEx.create_from_string("^https://[A-Za-z0-9-]+([.][A-Za-z0-9-]+)+(:[0-9]+)?(/[^[:space:]]*)?$").search(value) != null
+
+static func _nonnegative(n: Variant) -> bool:
+	return (n is int or n is float) and n >= 0 and n <= 9007199254740991 and n == int(n)
+
+## Fail closed on malformed RPC payloads before the merge touches local data.
+static func is_snapshot(value: Variant) -> bool:
+	if not value is Dictionary or not value.get("completed") is Array:
+		return false
+	for field: String in ["daily", "discoveries", "memories", "device_stats", "achievements", "favorite", "player", "route"]:
+		if not value.get(field) is Dictionary:
+			return false
+	for group: String in ["favorite", "player", "route"]:
+		if not _nonnegative(value[group].get("updated_at")):
+			return false
+	if not (value.favorite.get("value") is String and value.player.get("name") is String and value.player.get("portrait") is String):
+		return false
+	if not (_nonnegative(value.route.get("last")) and value.route.get("playing") is bool and value.achievements.get("shortest_paws") is bool):
+		return false
+	for group: String in ["daily", "discoveries"]:
+		for n: Variant in value[group].values():
+			if not _nonnegative(n):
+				return false
+	for memory: Variant in value.memories.values():
+		if not memory is Dictionary or not _nonnegative(memory.get("walk")) or not _nonnegative(memory.get("recorded_at")) or not memory.get("style") is String:
+			return false
+	for stats: Variant in value.device_stats.values():
+		if not stats is Dictionary:
+			return false
+		for field: String in ["balls", "dig", "pen", "hoop"]:
+			if not _nonnegative(stats.get(field)) or stats[field] > 2147483647:
+				return false
+	return true
 
 static func build_headers(api_key: String, user_jwt: String = "", extra: PackedStringArray = PackedStringArray()) -> PackedStringArray:
 	var headers := PackedStringArray([
@@ -97,7 +134,7 @@ func refresh_session(refresh_token: String) -> Dictionary:
 	)
 
 func sign_out(user_jwt: String) -> Dictionary:
-	return await _request_json(HTTPClient.METHOD_POST, "/auth/v1/logout", {}, user_jwt)
+	return await _request_json(HTTPClient.METHOD_POST, "/auth/v1/logout?scope=local", {}, user_jwt)
 
 func sync_player_state(user_jwt: String, snapshot: Dictionary) -> Dictionary:
 	return await _request_json(
@@ -122,6 +159,8 @@ func _request_json(method: HTTPClient.Method, path: String, body: Dictionary = {
 		return {"ok": false, "status": 0, "error": "Supabase client is not mounted."}
 	var req := HTTPRequest.new()
 	req.timeout = request_timeout
+	req.max_redirects = 0
+	req.body_size_limit = 2 * 1024 * 1024
 	add_child(req)
 	var headers := build_headers(publishable_key, user_jwt)
 	var raw_body := "" if method == HTTPClient.METHOD_GET else JSON.stringify(body)
@@ -137,13 +176,12 @@ func _request_json(method: HTTPClient.Method, path: String, body: Dictionary = {
 	if transport_result != HTTPRequest.RESULT_SUCCESS:
 		return {"ok": false, "status": status, "error": "Could not reach Turing Path cloud."}
 	var text := raw_bytes.get_string_from_utf8()
-	var parsed: Variant = JSON.parse_string(text) if not text.is_empty() else {}
-	if status >= 200 and status < 300:
-		return {"ok": true, "status": status, "data": parsed if parsed != null else {}}
-	var message := "Request failed (%d)." % status
-	if parsed is Dictionary:
-		var parsed_dict: Dictionary = parsed
-		var extracted := str(parsed_dict.get("msg", parsed_dict.get("error_description", parsed_dict.get("message", parsed_dict.get("error", "")))))
-		if not extracted.is_empty():
-			message = extracted
-	return {"ok": false, "status": status, "error": message, "data": parsed}
+	# Avoid including raw provider responses or tokens in logs, errors or UI.
+	if status < 200 or status >= 300:
+		return {"ok": false, "status": status, "error": "Request failed (%d)." % status}
+	var json := JSON.new()
+	if status == 204:
+		return {"ok": true, "status": status, "data": {}}
+	if json.parse(text) != OK or not json.data is Dictionary:
+		return {"ok": false, "status": status, "error": "Invalid cloud response."}
+	return {"ok": true, "status": status, "data": json.data}

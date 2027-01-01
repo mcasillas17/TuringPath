@@ -15,7 +15,8 @@ flowchart LR
     T["Trigger: git tag v* or workflow_dispatch"] --> B["Job 1: build (ubuntu-latest, contents: read)"]
     B --> C["Resolve config & validate secrets"]
     C --> G["Restore/verify Godot 4.7.2-stable + Android templates"]
-    G --> P["tools/package.py android (isolated stage, import, export, apksigner verify, ABI & asset checks)"]
+    G --> Q["Staging policy, import, boot and 26 headless suites"]
+    Q --> P["tools/package.py android (isolated stage, import, export, apksigner verify, ABI & asset checks)"]
     P --> S["Zip Licenses + generate SHA256SUMS.txt + upload artifact"]
     S -->|"should_release == true"| R["Job 2: release (ubuntu-latest, contents: write)"]
     R --> V["Download artifact & verify sha256sum -c SHA256SUMS.txt"]
@@ -134,13 +135,13 @@ Turing Path maintains two distinct Android export presets in `export_presets.cfg
 | Aspect | Direct APK (`[preset.1]` `"Android"`) | Play Store AAB (`[preset.3]` `"Android Play Store (AAB)"`) |
 | --- | --- | --- |
 | Primary channel | GitHub Releases, local phone playtests, sideloading | Google Play Console (Internal / Closed / Production tracks) |
-| Packaging command | `tools/package.py android [--android-release N \| --android-playtest N]` | `tools/package.py android --android-aab N [--play-games-app-id ID]` |
+| Packaging command | `tools/package.py android [--android-release N \| --android-playtest N]` | `tools/package.py android --android-aab N [--connected --play-games-app-id ID]` |
 | Build backend | Prebuilt Godot template (`android_release.apk` / `android_debug.apk`), no Gradle | Gradle build from `android_source.zip` (`minSdk 24`, `targetSdk 36`) |
 | ABIs | `arm64-v8a` by default (`--android-universal` adds `armeabi-v7a`) | Always dual-ABI (`arm64-v8a` + `armeabi-v7a`) for Play Store delivery |
-| Permissions & plugins | Fully offline (`permissions/internet=false`); no Android plugin required | Enables `addons/turing_android` AARs, Play Games Services v2, `INTERNET` + `ACCESS_NETWORK_STATE` |
+| Permissions & plugins | Fully offline (`permissions/internet=false`); no Android plugin required | With `--connected`, enables `addons/turing_android` AARs, Play Games Services v2, `INTERNET` + `ACCESS_NETWORK_STATE` |
 | Signature check | `apksigner verify` (supports distinct JKS key password) | `jarsigner -verify` (requires matching store/key password; PKCS12 recommended) |
 
-The current `.github/workflows/android-release.yml` automates direct APK releases (`[preset.1]`). Play Store AAB exports (`[preset.3]`) run through `tools/package.py android --android-aab` after building the Kotlin plugin AARs (`addons/turing_android`) and configuring `connected_play.json` / `TURING_PLAY_GAMES_APP_ID`; see [docs/CONNECTED-PLAY.md](CONNECTED-PLAY.md) for the complete Play Console and Supabase checklist.
+The current `.github/workflows/android-release.yml` automates direct APK releases (`[preset.1]`). Play Store AAB exports (`[preset.3]`) with sign-in run through `tools/package.py android --android-aab N --connected` after building the Kotlin plugin AARs (`addons/turing_android`) and configuring `connected_play.json` / `TURING_PLAY_GAMES_APP_ID`; see [docs/CONNECTED-PLAY.md](CONNECTED-PLAY.md) for the complete Play Console and Supabase checklist.
 
 ---
 
@@ -149,6 +150,6 @@ The current `.github/workflows/android-release.yml` automates direct APK release
 `tools/package.py` guarantees reproducible, side-effect-free builds on both macOS and Linux:
 
 - **Isolated temp home & project**: Each run stages into a fresh `tempfile.TemporaryDirectory`, leaving `.godot/`, local saves, drafts, editor settings, and user keystores untouched. On macOS, Godot config and data live under `<temp>/home/Library/Application Support/Godot`; on Linux, `tools/package.py` sets `XDG_CONFIG_HOME`, `XDG_DATA_HOME`, and `XDG_CACHE_HOME` inside `<temp>/home` so Godot reads `<temp>/home/.config/godot/editor_settings-4.7.tres` and `<temp>/home/.local/share/godot/export_templates/4.7.2.stable/`.
-- **Allow-listed staging**: Copies only runtime code (`core/`, `services/`, `game/`, `journey/`, `art/`), campaign/checkpoint JSON (`levels/opening.json`, `journey.json`, `routes.json`, `examples.json`, `levels/edits/level_NNN.json`), optional `connected_play.json`, font OFL texts (`art/type/OFL-*.txt`), and (for `--android-aab`) `addons/turing_android` plugin files. Unused art listed in `EXCLUDED_ART` is omitted, and `export_presets.cfg` further strips desktop-only workbench scripts (`game/workbench.gd`, `game/wardrobe.gd`, `game/interface.gd`) from Android and iOS builds.
-- **Asset & notice verification**: Runs `tools/package_notices.gd` to generate `art/type/Godot-notices.txt` and the 432×432 Android adaptive icon (`art/android-icon.png`), runs `godot --headless --import` using checked-in ETC2/S3TC VRAM-compressed `.import` settings, and verifies every expected data file, `.wav` foley clip, license notice, and ABI (`lib/*/libgodot_android.so`) inside the finished APK/AAB archive.
+- Standard packages omit native identity plugins and configuration. Use [Connected Play](CONNECTED-PLAY.md) for the explicit `--connected` export path.
+- The packager imports the isolated project, runs `tools/package_notices.gd`, imports the generated assets and checks the exported contents, including music. A connected export must include the public client configuration.
 - **Environment knobs**: `GODOT_BIN`, `ANDROID_HOME` / `ANDROID_SDK_ROOT`, `JAVA_HOME` / `JAVA_HOME_17_X64`, `GODOT_COMMAND_TIMEOUT` (default `600` seconds), `TURING_PLAY_GAMES_APP_ID`, and `GODOT_ANDROID_KEYSTORE_RELEASE_*`.

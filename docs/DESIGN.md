@@ -73,7 +73,7 @@ To prevent visual monotony where every container shouts at the same weight, UI s
 - **Cascade Pass & Ice Contrast Rule**: `SURFACES["snow"]` uses alpine lavender-slate (`#f3f5fc` / `#cfd7eb`) so cyan Thin Ice (`#71d2ef` / `#5cb7e8`) reads unmistakably. On snow boards and any icy tile, legal landing highlights switch from aqua (`#89e6f4`) to **warm amber-gold** (`#ffe066` fill / `#ffda5268` ice tint) with `#7c3b15` / `#fffdf0` corners and `#6c3413` paws—eliminating cyan-on-cyan-on-cyan overlap.
 - **Alki Beach Contrast Rule**: `SURFACES["alki"]` uses bright sunlit sand (`#fff3cc` / `#e0c694`) so tan sandcastles, grey rocks, and orange Bark charms pop cleanly.
 - **Continuous Turing Ground Halo**: On idle turns in live play, a subtle pulsing warm ivory halo sits under Turing's paws so players locate him in < 100 ms even on crowded 8×8 boards; selecting Turing transitions it to a crisp aqua (or gold on snow) contact ring.
-- **3-Pass Batched Rendering**: Preserves PR #6's 3-pass `Board._draw()` batching (tile fills + icy tiles + borders/bevels → shared-atlas shadows/props/obstacles → actors/telegraphing/overlays) and cached `Items.traffic()`.
+- **Board layers** keep the static board, actors, highlights, effects and crossings separate. The prop atlas and cached traffic plans are shared across redraws.
 
 ### On-Board Visual Telegraphing & Colorblind Redundancy
 - **Mud & Tunnel Chain Previews (`_draw_chain_previews()`)**: Selecting Turing draws golden dotted trajectory curves and a destination ring from any legal Mud or Tunnel entrance directly to the resulting exit/resting square.
@@ -119,7 +119,7 @@ To prevent visual monotony where every container shouts at the same weight, UI s
   - All win screens—including first-visit memory Polaroids—display move count and celebrate optimal solutions (`turns <= optimal_moves`) with `"Shortest path!"` and a **Gold Paw wax seal** (`#c67d1b` / `#fff4c4`) synced to the 180 ms second win note.
   - Perspective win snapshots pair Turing with grounded toys (woven toy basket + flying ball, or completed 3-ring peg tower) rather than pasting flat top-down door/flag tile sprites onto rugs or paths.
 - **Audio & Haptics (`journey/foley.gd`, `journey/canvas.gd`)**:
-  - Procedural 8-second seamless regional acoustic music loops (`home` acoustic guitar, `pnw` folk kalimba/harp, `snow` winter chimes, `mexico` marimba & nylon guitar) play alongside the existing 26 foley cues, controlled independently by **Cozy music** and **Sound effects** toggles.
+  - Each region loops a 32-second Ogg Vorbis arrangement of its original theme. Music and the 26 sound cues have independent controls. Use `tools/render_regions.py` to render edited arrangements with NumPy and SoundFile.
   - Gentle mobile haptics (`Input.vibrate_handheld`) trigger on power selection, landings, pickups, and Bark impacts, gated by the **Haptics** toggle.
 - **Battery & Redraw Discipline (`project.godot`, `journey/player.gd`)**:
   - Runs with `application/run/low_processor_mode=true` (`6900 µs` sleep).

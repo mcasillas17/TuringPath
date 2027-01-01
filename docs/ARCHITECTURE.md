@@ -55,7 +55,7 @@ flowchart TD
 | `theme/` | `turing_theme.gd` builder & baked `turing_theme.tres` (`Theme` + semantic `StyleBoxFlat` variations) | `Theme`, `StyleBoxFlat`, OFL Nunito & Jersey 10 fonts |
 | `tools/` | Campaign generator (`build_journey.gd`), asset/theme/registry baker (`bake_atlases.gd`), multi-platform export packager (`package.py`) | Headless `SceneTree` / Python 3 |
 
-All production scripts declare explicit, non-colliding `class_name` identifiers (`PuzzleRules`, `BoardItems`, `PuzzleSolver`, `PuzzleCatalog`, `DailyPuzzle`, `PuzzleDesigns`, `CampaignCatalog`, `SaveRepository`, `WorkbenchStore`, `PuzzleBoard`, `TuringPathApp`, `JourneyPlayer`, `FoleyAudio`, etc.).
+Core gameplay and UI types use Godot `class_name` declarations. Service adapters and several utilities are accessed by preload or autoload name.
 
 ---
 
@@ -65,8 +65,8 @@ All production scripts declare explicit, non-colliding `class_name` identifiers 
 - **Low-processor battery mode (`project.godot`)**: `run/low_processor_mode=true` (`low_processor_mode_sleep_usec=6900`) keeps idle CPU/GPU consumption minimal on mobile; screens redraw only on active animations, input, or dirty idle frames (`_needs_idle_redraw()`).
 - **Modular SceneTree shell (`res://ui/app_shell.tscn`)**:
   - `AdaptiveSplitContainer` (`res://ui/adaptive_split_container.gd`): Real `Control` container wrapping `AdaptiveLayout.panes()` for portrait, landscape, tablet, foldable hinge, and tabletop postures (`primary_pane` + `secondary_pane`).
-  - `ScreenRouter` (`res://ui/screen_router.gd`): Registers screen `PackedScene`s, manages modal stacks (`push_modal`/`pop_modal`), runs `Tween` entrance transitions respecting `ambient_motion`, and exposes `step_transition(delta)` calling `Tween.custom_step(delta)` for deterministic testing.
-  - **Themed `.tscn` screens (`res://ui/screens/`)**: `settings_screen.tscn` (`SettingsScreen`, wired to `SettingsStore` with `CheckButton` controls and AccessKit labels) and `confirm_dialog.tscn` (`ConfirmDialogScreen`) establish the target pattern for incrementally migrating remaining legacy `journey/` screens out of the immediate-mode inheritance chain.
+  - `ScreenRouter` mounts one persistent player canvas in `AppShell`. Its active screen ID drives the illustrated views. Navigation retains the board, keyboard focus and camera state. Independent scenes can use the router’s factory, tween and modal APIs.
+  - The standalone settings and confirmation scenes exercise the themed controls. Production uses the illustrated settings and confirmation views on the persistent canvas.
 
 ---
 
@@ -116,7 +116,8 @@ godot --headless --script res://tools/bake_atlases.gd
   - `PuzzleSolver.solve()` retains lightweight `[Vector3i, Dictionary]` BFS state keys (`MAX_STATES := 120000`, with precomputed SHA-256-verified routes in `levels/routes.json`). Do **not** allocate `Resource` instances inside the solver BFS inner loop.
 - **Split of `core/designs.gd` (`PuzzleDesigns`)**:
   - `CampaignCatalog` (`core/campaign_catalog.gd`): Shared read-only repository of the 840 original levels + chapter boundaries. Player mode (`PuzzleDesigns.new("", true)`) shares read-only level dictionaries via copy-on-write (`_detach`) instead of deep-copying 840 puzzles twice on launch.
-  - `SaveRepository` (`core/save_store.gd`): Atomic (`temp + flush + DirAccess.rename_absolute`), schema-versioned (`schema_version = 2`) player save at `profile_v2.json`. Automatically performs lossless migration from legacy `trail.cfg` + `progress.json` + `wardrobe.json` (ignoring stale unlocked lists since consecutive wins own unlocks), records permanent Daily Walk snapshots with `rules_version`, and implements deterministic CRDT `merge_remote()` (set-union wins with earliest timestamp, `min()` daily moves, `max()` discoveries/stats, preserved first-visit memories, LWW profile identity) aligned with `core/sync_merge.gd` and `core/achievements.gd`.
+  - The player gets its `SaveRepository` from the `SaveStore` autoload. Both the player and workbench use `user://profile_v2.json` as the authoritative save. An explicit test folder isolates the profile, legacy files and workbench. The repository flushes a temporary file before renaming it, keeps unreadable input in a timestamped backup before recovery and refuses to overwrite unsupported schema versions.
+  - On upgrade, the repository imports `trail.cfg`, `edits/progress.json` and `edits/wardrobe.json`. Subsequent saves refresh the corresponding compatibility files. The journey uses a `ConfigFile` view of the profile. Daily Walk records include the played board, limit, best move count and rules version. Cloud merges in `core/sync_merge.gd` persist the journal and retain this device’s local Gold Paws. Bandanas derive from consecutive wins. See [profile migration tests](../tests/profile_migration.gd) for upgrade and recovery cases.
   - `WorkbenchStore` (`core/workbench_store.gd`): Editor-only persistence for `level_NNN.json`, `draft_NNN.json`, `previous_NNN.json`, `conflict_<pid>_NNN.json`, multi-window `_seen` conflict protection, and `workbench.json`.
 
 ---
@@ -139,7 +140,7 @@ godot --headless --script res://tools/bake_atlases.gd
 
 ## 7. Unified `MapStage` & Texture Residency
 
-- **`MapStage` (`res://ui/map_stage.tscn` / `ui/map_stage.gd`)**: Unified Godot 2D map engine combining `Sprite2D`, `Camera2D` (bounds-clamped `pan()`, `zoom_at()`, `Tween`-eased `focus_on()`), `Path2D`/`Curve2D`, `PathFollow2D`, and GPU-batched 3-layer `Line2D` roads (`RoadShadow`, `RoadBorder`, `RoadFill`), with deterministic `step(delta)` (`Tween.custom_step(delta)`) for tests.
+- **MapStage** owns the map sprite, camera projection, pan and zoom. Its `PathFollow2D` follows the same `Curve2D` as Turing. The camera leaves the HUD and the other pane stationary. Dotted routes and interactive markers are drawn in `journey/world.gd`.
 - **`TrailStroll` (`journey/stroll.gd`)**: Uses Godot's native C++ `Curve2D` (`get_baked_length()`, `sample_baked()`) for constant-speed road traversal and ferry spans.
 - **Bounded texture residency (`game/places.gd`, `journey/world.gd`, `journey/trail.gd`)**: `PlaceBackdrop` bounds `trails-*.png` sheets to a 2-sheet LRU (`MAX_CACHED_SHEETS := 2`), lazily loads `marymoor-route.png`, and provides `ResourceLoader.load_threaded_request()` async preloading (`preload_async()` / `preload_place_async()` / `load_texture()`) for adjacent subworlds and destinations.
 
@@ -149,14 +150,14 @@ godot --headless --script res://tools/bake_atlases.gd
 
 - **Audio (`res://audio/default_bus_layout.tres` + `journey/foley.gd`)**:
   - Five-bus hierarchy: `Master` (with `AudioEffectLimiter`, ceiling `-0.5 dB`, threshold `-2.0 dB`) ← `SFX`, `UI`, `Ambience`, `Music`.
-  - Clip events use `AudioStreamRandomizer` (sequential multi-take `bark`, pitch-varied single takes); muting toggles `AudioServer.set_bus_mute()` on gameplay/UI/ambience buses and independently on `Music` for procedural regional acoustic loops.
+  - Clip events use `AudioStreamRandomizer`. The active player binds one mixer to `AudioService`. The four pre-rendered Ogg regions share the Music bus. Disabling sound effects leaves music independently controllable.
 - **Input (`project.godot` `[input]`)**:
   - Semantic actions `ui_back`, `nav_prev`, `nav_next`, `nav_up`, `nav_down`, and `editor_save` are handled in `_unhandled_input()` in `journey/player.gd` (preserving desktop keyboard board play `Arrows`/`WASD`/`Space`/`Enter`/`1-3`/`P`/`R`/`H`/`?` and `"world"` arrow-key panning) and `game/workbench.gd`.
 - **Theme (`res://theme/turing_theme.tres`)**:
   - Generated by `TuringThemeBuilder` (`theme/turing_theme.gd`) using OFL `Nunito-SemiBold.ttf` and `Jersey10-Regular.ttf`, with semantic type variations (`PrimaryButton`, `ActionButton`, `MutedButton`, `DangerButton`, `WoodSign`, `ParchmentPlaque`, `LeatherBar`, `HeadingLabel`, `CaptionLabel`).
 - **GL Compatibility Shaders (`res://shaders/`)**:
-  - `bandana_recolor.gdshader` + `BandanaRenderer.create_shader_material()` / `cloth_mask()` (built directly over zero-retained-CPU-Image `_mask_for_sheet()`).
-  - `water_ripple.gdshader` for GPU water gradient and shimmer effects.
+  - The actor layer applies `bandana_recolor.gdshader` to a dedicated sprite registered to the active cloth mask. Headless tests and other canvases can draw cached CPU patches.
+  - The crossing layer applies `water_ripple.gdshader` below the boat and hides the material for land and elevator transitions.
 - **Accessibility & Testing (`res://ui/accessibility_overlay.gd`, `res://ui/ui_test_driver.gd`)**:
   - `AccessibilityOverlay` is mounted inside `JourneyPlayer` and mirrors active hit targets into real, transparent, non-blocking Godot `Button` controls with exact screen rects, semantic `accessibility_name`, and activation callbacks — exposing native VoiceOver (iOS/macOS) and TalkBack (Android) AccessKit controls across all 16 player screens.
   - `UiTestDriver` resolves interactive elements uniformly across native `Control` trees and legacy hit lists, and validates that every visible interactive `BaseButton` has an accessible label (`check_accessible_controls()`).
@@ -168,7 +169,7 @@ godot --headless --script res://tools/bake_atlases.gd
 - `tools/package.py`'s `stage()` allow-list stages all runtime folders:
   `("core", "services", "game", "journey", "art", "audio", "data", "shaders", "theme", "ui")`
   and all runtime extensions:
-  `{".gd", ".uid", ".tscn", ".tres", ".res", ".gdshader", ".import", ".svg", ".png", ".ttf", ".wav"}`
-  while excluding dev/reference art (`EXCLUDED_ART`), tests, tools, and editor plugins (except `addons/turing_android` for Play Store AAB builds).
+  `{".gd", ".uid", ".tscn", ".tres", ".res", ".gdshader", ".import", ".svg", ".png", ".ttf", ".wav", ".ogg"}`
+  while excluding dev/reference art (`EXCLUDED_ART`), tests, tools, and editor plugins (except the selected native plugin for an explicit `--connected` build).
 - `export_presets.cfg` uses `export_filter="all_resources"`, automatically packing all `.tscn`, `.tres`, `.gdshader`, `.gd`, and `.uid` assets not listed in `exclude_filter`.
-- Verification runs `tools/package.py` staging checks, `godot --headless --import`, all 24 headless suites (including `tests/architecture.gd`, `tests/achievements.gd`, `tests/sync_merge.gd`, `tests/journey.gd`, and 60fps `tests/campaign_input.gd`), all 8 graphical suites (`scenery`, `hop`, `board_journey`, `journal`, `walk_ui`, `menus`, `motion`, `trail`), and a `main.tscn` Autoload boot smoke check.
+- Verification runs `tools/package.py` staging checks, `godot --headless --import`, all 26 headless suites (including `tests/architecture.gd`, `tests/achievements.gd`, `tests/sync_merge.gd`, `tests/journey.gd`, and 60fps `tests/campaign_input.gd`), all 8 graphical suites (`scenery`, `hop`, `board_journey`, `journal`, `walk_ui`, `menus`, `motion`, `trail`), and a `main.tscn` Autoload boot smoke check.

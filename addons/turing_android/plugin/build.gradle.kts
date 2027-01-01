@@ -12,7 +12,6 @@ android {
     defaultConfig {
         minSdk = 24
         consumerProguardFiles("consumer-rules.pro")
-        setProperty("archivesBaseName", pluginName)
     }
 
     buildTypes {
@@ -42,17 +41,20 @@ dependencies {
 
 val copyDebugAar by tasks.registering(Copy::class) {
     from(layout.buildDirectory.dir("outputs/aar"))
-    include("$pluginName-debug.aar")
+    dependsOn("assembleDebug")
+    include("plugin-debug.aar")
+    rename { "$pluginName-debug.aar" }
     into(rootProject.layout.projectDirectory.dir("bin/debug"))
 }
 
 val copyReleaseAar by tasks.registering(Copy::class) {
     from(layout.buildDirectory.dir("outputs/aar"))
-    include("$pluginName-release.aar")
+    dependsOn("assembleRelease")
+    include("plugin-release.aar")
+    rename { "$pluginName-release.aar" }
     into(rootProject.layout.projectDirectory.dir("bin/release"))
 }
 
 tasks.register("copyAars") {
-    dependsOn("assembleDebug", "assembleRelease")
-    finalizedBy(copyDebugAar, copyReleaseAar)
+    dependsOn(copyDebugAar, copyReleaseAar)
 }

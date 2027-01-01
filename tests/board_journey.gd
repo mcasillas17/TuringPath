@@ -56,6 +56,9 @@ func test() -> void:
 		board.setup(level,6)
 		check_grid(4)
 		await process_frame
+		if place == "home":
+			var cloth := board.actors_layer.get_node_or_null("Bandana") as Sprite2D
+			check(cloth != null and cloth.visible and cloth.material is ShaderMaterial, "Board uses cloth shader")
 		await jump(5,"dig")
 		check(board.run.items[5]=="pit","Hole remains after digging")
 		await jump(3,"hoop")
@@ -67,6 +70,16 @@ func test() -> void:
 		for frame in 10:
 			board.advance_time(Board.RIDE_SECONDS*0.095)
 			await process_frame
+		var water := place in BoardCrossingStage.WATER_PLACES
+		check(board.crossing_stage.water_overlay.visible == water, "Water shader confined to water crossings")
+		if water:
+			var frame := root.get_texture().get_image()
+			var colored := 0
+			for y in range(12, mini(90, frame.get_height()), 9):
+				for x in range(12, mini(300, frame.get_width()), 12):
+					if frame.get_pixel(x, y).s > .1:
+						colored += 1
+			check(colored > 12, "Crossing background retained " + place)
 		check(board.riding and board.run.turns==3,"Keep the turn count on the journey")
 		board.advance_time(0.25)
 		check(board.floor_id==1 and not board.busy() and board.run.state.y==56,"Arrive in "+place)

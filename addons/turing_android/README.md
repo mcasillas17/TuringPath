@@ -6,7 +6,7 @@ First-party Kotlin plugin (`org.turingpath.android.TuringAndroidPlugin`, Godot s
 
 - **Google Play Games Services v2** (`com.google.android.gms:play-services-games-v2:21.0.0`): cold-start `PlayGamesSdk.initialize` in `onMainCreate`, silent & manual sign-in (`isAuthenticated`, `signIn`), monotonic achievements (`unlockAchievement`, `setAchievementSteps`, `loadAchievements`, `showAchievements`), and `requestServerSideAccess`.
 - **Android Credential Manager** (`androidx.credentials:credentials:1.5.0`, `androidx.credentials:credentials-play-services-auth:1.5.0`, `com.google.android.libraries.identity.googleid:googleid:1.1.1`, `kotlinx-coroutines-android:1.9.0`): native Google Sign-In (`signInWithGoogle(webClientId, hashedNonce)`) returning an OIDC `id_token` for Supabase Auth.
-- **Android Keystore AES-256-GCM**: hardware-backed encrypted `SharedPreferences` (`writeSecret`, `readSecret`, `deleteSecret`) for Supabase refresh tokens without requiring deprecated `androidx.security:security-crypto`.
+- **Android Keystore AES-256-GCM**: Keystore-encrypted `SharedPreferences` (`writeSecret`, `readSecret`, `deleteSecret`) for Supabase refresh tokens without requiring deprecated `androidx.security:security-crypto`.
 
 ### Emitted Signals
 
@@ -39,10 +39,10 @@ This builds and copies:
 - `addons/turing_android/bin/debug/TuringAndroid-debug.aar`
 - `addons/turing_android/bin/release/TuringAndroid-release.aar`
 
-The compiled `.aar` binaries are gitignored; rebuild them before exporting a Play Store AAB (using a PKCS12 upload keystore whose keystore and key passwords match, with checked-in ETC2/S3TC VRAM-compressed art and `services/` staged automatically):
+Set up the public `connected_play.json` for a connected release. The compiled `.aar` binaries are gitignored; rebuild them before exporting a Play Store AAB (using a PKCS12 upload keystore whose keystore and key passwords match, with checked-in ETC2/S3TC VRAM-compressed art and `services/` staged automatically):
 
 ```sh
-python3 tools/package.py android --android-aab <BUILD> \
+python3 tools/package.py android --connected --android-aab <BUILD> \
   --version-name 1.0.0 \
   --play-games-app-id <NUMERIC_APP_ID> \
   --templates "$HOME/Downloads/Godot_v4.7.2-stable_export_templates.tpz" \

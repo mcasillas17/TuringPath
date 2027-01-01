@@ -2,7 +2,8 @@ class_name TuringPathApp
 extends Control
 
 const Player := preload("res://journey/player.gd")
-const Layout := preload("res://journey/layout.gd")
+const ShellScene := preload("res://ui/app_shell.tscn")
+var shell: AppShell
 const AccountService := preload("res://services/account_service.gd")
 var player: Player
 var account: AccountService
@@ -21,7 +22,11 @@ func _ready() -> void:
 		account=AccountService.new()
 	add_child(account)
 	player.connected=account
-	add_child(player)
+	shell = ShellScene.instantiate()
+	add_child(shell)
+	var initial := player.screen
+	player.screen_router = shell.router
+	shell.router.mount_canvas(player, initial)
 	account.cloud_merged.connect(func(_res: Dictionary) -> void: player.apply_cloud_refresh())
 	account.state_changed.connect(player.queue_redraw)
 	account.account_deleted.connect(func(_ok: bool, msg: String) -> void:
@@ -57,15 +62,15 @@ func fit_screen() -> void:
 	apply_layout(frame,cutouts)
 
 func apply_layout(frame: Rect2, cutouts: Array) -> void:
-	var pages := Layout.panes(frame,cutouts,player.tabletop and frame.size.y>frame.size.x)
-	var main := pages[0]
+	shell.apply_safe_layout(frame, cutouts, player.tabletop)
+	var main := shell.split.primary_pane.get_rect()
 	# Short screens put navigation and content in separate panes. Shrinking
 	# a full portrait menu into half a phone made the labels hard to read.
 	# On portrait tablets, expand the virtual height so controls stay around
 	# ~1.24x scale instead of blowing up phone buttons across an iPad.
-	var minimum := 418.0 if pages.size()==2 else 700.0
+	var minimum := 418.0 if shell.split.is_spread else 700.0
 	var h := clampf(432*main.size.y/maxf(1,main.size.x),minimum,1024)
-	if pages.size()==1 and main.size.x>=680 and main.size.y>=900:
+	if not shell.split.is_spread and main.size.x>=680 and main.size.y>=900:
 		h = clampf(maxf(h,826.0),minimum,1024)
 	var factor := minf(main.size.x/432.0,main.size.y/h)
 	player.size=Vector2(432,h)
@@ -74,8 +79,8 @@ func apply_layout(frame: Rect2, cutouts: Array) -> void:
 	player.world_rect=Rect2(-player.position/factor,size/factor)
 	player.safe_page=Rect2((main.position-player.position)/factor,main.size/factor)
 	player.extra_pane=Rect2()
-	if pages.size()>1:
-		player.extra_pane=Rect2((pages[1].position-player.position)/factor,pages[1].size/factor)
+	if shell.split.is_spread:
+		player.extra_pane=Rect2((shell.split.secondary_pane.position-player.position)/factor,shell.split.secondary_pane.size/factor)
 	player.refresh_layout()
 
 func _notification(what: int) -> void:

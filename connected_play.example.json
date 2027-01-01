@@ -2,8 +2,8 @@
   "supabase_url": "https://YOUR_PROJECT_REF.supabase.co",
   "supabase_publishable_key": "sb_publishable_REPLACE_ME",
   "google_web_client_id": "YOUR_WEB_CLIENT_ID.apps.googleusercontent.com",
-  "privacy_url": "https://turingpath.org/privacy",
-  "account_deletion_url": "https://turingpath.org/account-deletion",
+  "privacy_url": "",
+  "account_deletion_url": "",
   "achievement_ids": {
     "android": {
       "first_walk": "",
@@ -24,22 +24,23 @@
       "shortest_paws": ""
     },
     "ios": {
-      "first_walk": "org.turingpath.ach.first_walk",
-      "first_bandana": "org.turingpath.ach.first_bandana",
-      "first_daily": "org.turingpath.ach.first_daily",
-      "fetch_25": "org.turingpath.ach.fetch_25",
-      "home_and_park": "org.turingpath.ach.home_and_park",
-      "dig_10": "org.turingpath.ach.dig_10",
-      "herd_10": "org.turingpath.ach.herd_10",
-      "agility_25": "org.turingpath.ach.agility_25",
-      "daily_7": "org.turingpath.ach.daily_7",
-      "mexico_bound": "org.turingpath.ach.mexico_bound",
-      "tour_one": "org.turingpath.ach.tour_one",
-      "all_places": "org.turingpath.ach.all_places",
-      "tour_two": "org.turingpath.ach.tour_two",
-      "all_bandanas": "org.turingpath.ach.all_bandanas",
-      "whole_trail": "org.turingpath.ach.whole_trail",
-      "shortest_paws": "org.turingpath.ach.shortest_paws"
+      "first_walk": "",
+      "first_bandana": "",
+      "first_daily": "",
+      "fetch_25": "",
+      "home_and_park": "",
+      "dig_10": "",
+      "herd_10": "",
+      "agility_25": "",
+      "daily_7": "",
+      "mexico_bound": "",
+      "tour_one": "",
+      "all_places": "",
+      "tour_two": "",
+      "all_bandanas": "",
+      "whole_trail": "",
+      "shortest_paws": ""
     }
-  }
+  },
+  "apple_sign_in": false
 }

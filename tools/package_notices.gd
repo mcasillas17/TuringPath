@@ -16,7 +16,7 @@ func _initialize() -> void:
 	notices.close()
 	# Android masks the central 72 dp of a 108 dp canvas. Keep the portrait
 	# inside that circle and extend its background all the way to the edge.
-	var portrait := Image.load_from_file("res://art/app-icon.png")
+	var portrait := Image.load_from_file(ProjectSettings.globalize_path("res://art/app-icon.png"))
 	portrait.resize(288,288,Image.INTERPOLATE_LANCZOS)
 	var adaptive := Image.create_empty(432,432,false,Image.FORMAT_RGB8)
 	adaptive.fill(Color("ff923c"))

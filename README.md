@@ -1,6 +1,6 @@
 # Turing Path
 
-Take Turing, a blue merle Miniature American Shepherd, from his Redmond apartment to Marymoor Park, across Washington and on to Mexico City. This offline-first Godot 4.7.2 puzzle adventure has 840 walks with 1,480 boards, 16 illustrated locations across seven subworlds, a Daily Walk, procedural regional acoustic music and haptics, and optional [Google Play Games Services v2 achievements and Supabase cloud sync](docs/CONNECTED-PLAY.md).
+Take Turing, a blue merle Miniature American Shepherd, from his Redmond apartment to Marymoor Park, across Washington and on to Mexico City. This offline-first Godot 4.7.2 puzzle adventure has 840 walks with 1,480 boards, 16 illustrated locations across seven subworlds, a Daily Walk, four regional music loops, haptics, and optional [Play Games and Game Center achievements and Supabase cloud sync](docs/CONNECTED-PLAY.md).
 
 <p align="center">
   <img src="docs/screens/area-redmond.png" alt="The apartment, footbridge and agility field at Marymoor Park" width="30%">
@@ -21,12 +21,12 @@ On Mac, open **Turing Path.app** from the playtest folder. To run from source, d
 - **Destinations** opens from the folded map on a regional overview or a numbered trail. Browse 48 visits across three tours. You can travel to any visit with a playable walk. Tap **Back to walk** above a trail to return to your current walk.
 - **Travel** with Turing by trajinera on the canals, by bus into town, [by ferry](docs/screens/ferry.png) between islands and by plane between Washington and México. Tap anywhere to skip a trip.
 - **Playtesting** is available in the level editor. Use the level selector there to try any puzzle, including walks ahead of your campaign progress.
-- **Daily Walk** gives everyone on this version the same puzzle for the UTC date. Your best move count for that day stays on the device.
+- **Daily Walk** gives everyone on this version the same puzzle for the UTC date. The game saves your best move count locally. Connected accounts sync the best result for each day.
 - **Journal** collects memories and eight keepsakes. New first visits record the walk and bandana worn in the photo. Earlier visits keep their existing progress without an inferred date or outfit. The journal counts all visits to a place, while a stamp page counts its own landmark. Tap **Profile** to set a local name and avatar. After a win choose **Postcard** to save a spoiler-free PNG to Pictures. If the phone blocks direct saving, take a screenshot of the card.
 - **Back** returns to the trail and the speaker toggles sound. **Restart** sits below the board. After you make a move, leaving asks for confirmation. Restarting on the second board also asks first.
 - On the title screen, use the **Android Back button or gesture** to bring up the exit question. Use Back again or tap **Exit** to close the game. Tap **Stay** or anywhere outside the panel to keep playing. The question stays open until you choose or switch apps.
 - **?** on the title screen opens the field guide. During a puzzle, tap the walk title for the relevant rules and exit. On a failed attempt, tap **Guide**. A short tip appears in the title sign on the first turn of teaching walks.
-- **Settings** under the gear lets you change sound effects, regional music, haptics, ambient motion, travel animations, **Snappy pace** (faster hops while keeping Turing selected), licenses, and optional **Account & sync** when connected play is configured. Switch off travel animations to skip map walks and crossings. Switch off ambient motion to stop the map scenery and skip the title and journal animations. Those preferences are saved locally. You can still tap a trip or crossing to skip it with animations enabled.
+- **Settings** under the gear lets you change sound effects, regional music, haptics, ambient motion, travel animations and **Snappy pace** (faster hops while keeping Turing selected). You can also read the licenses and open **Account & sync** to see whether this build supports cloud saves. Switch off travel animations to skip map walks and crossings. Switch off ambient motion to stop the map scenery and skip the title and journal animations. Those preferences are saved locally. You can still tap a trip or crossing to skip it with animations enabled.
 - Use Tab or Shift+Tab to focus menu buttons, then press Enter or Space. Escape goes back. During a walk, press Space or Enter to select Turing and confirm moves, arrow keys or WASD to move between legal landings, 1–3 for powers, P to preview Board 2, H or `?` for the field guide, and R to restart. You can use the arrow keys to explore the trail.
 
 ### Tablets and foldables
@@ -69,7 +69,7 @@ Open **Bandanas** or tap Turing on the title screen. Start with **Red Heart**. C
 
 Earlier playtest wins count, even if you skipped ahead. For example, if you already won walk 40 but missed walk 39, Evergreen stays locked until you finish 1–39. You won’t need to replay 40. Solver replays and browsing the map earn nothing.
 
-Tap **Wear** on a reward to equip it immediately, or choose a favorite later. **Match the location** picks a print for each place and uses Red Heart until that print unlocks. The editor can preview all 16. The game checks wins in `user://edits/progress.json` for unlocks and stores your choice in `user://edits/wardrobe.json`. The journal, local profile, Daily Walk records, sound setting and resume point use `user://trail.cfg`.
+Tap **Wear** on a reward to equip it immediately, or choose a favorite later. **Match the location** picks a print for each place and uses Red Heart until that print unlocks. The editor can preview all 16. Your wins, Gold Paws, favorite print, journal, Daily Walk records, settings and resume point live together in `user://profile_v2.json`.
 
 ## Build a puzzle
 
@@ -113,14 +113,18 @@ In the editor, select walk 69 and switch to Play to test collecting Dash and Dia
 
 ## Saving and recovery
 
+On first launch after an upgrade, the game imports `user://edits/progress.json`, `user://edits/wardrobe.json` and `user://trail.cfg`. It keeps these files updated for older builds and can recover from them if it cannot read the new profile. Back up the whole `user://` folder to keep your workbench designs too.
+
+The 149 campaign walks revised since `9e74148` keep their checkmarks when the old and new layouts match the shipped versions. Gold Paws stay with the exact puzzles you solved. Solve a revised walk in the minimum moves to earn its Gold Paw.
+
 The workbench remembers your last level and **Play** or **Editor** tab in `user://edits/workbench.json`. Play starts a fresh attempt. A level that cannot be played yet opens in Editor. If the saved selection is missing or invalid, the most recent draft opens in Editor when available.
 
 The editor writes a local draft after each change, even if the puzzle has no title, is missing Turing or the finish, or cannot be solved yet. Look for **Draft autosaved**. A dot before a level number marks a draft. All drafts stay available from the level menu.
 
 - **Save level** (⌘S on Mac, Ctrl+S elsewhere) sets a checkpoint for a named, solvable puzzle.
-- `user://edits/progress.json` records which versions you solved in each slot. Changing the title, scenery or Turing’s outfit preserves your checkmark. A change to the layout or move allowance needs its own win. Restoring a solved version brings its checkmark back.
+- Your profile records which versions you solved in each slot. Changing the title, scenery or Turing’s outfit preserves your checkmark. A change to the layout or move allowance needs its own win. Restoring a solved version brings its checkmark back.
 - **Revert edits** returns to that checkpoint. **Previous save** opens the preceding checkpoint as a draft. **Restore original** opens the original campaign layout. Save again to make that draft your new checkpoint.
-- Source builds write checkpoints to `levels/edits/level_NNN.json`. Local copies, drafts and one previous checkpoint per level live in `user://edits`. On macOS this is `~/Library/Application Support/Godot/app_userdata/Turing Path/edits`. Exported games use this local folder for all saves.
+- Source builds write checkpoints to `levels/edits/level_NNN.json`. Local copies, drafts and one previous checkpoint per level live in `user://edits`. On macOS this is `~/Library/Application Support/Godot/app_userdata/Turing Path/edits`. Exported games use this local folder for workbench files.
 - If another window has changed the same level, the editor reports the conflict and keeps a separate `conflict_<process>_NNN.json` in the local folder. Reopen to load the latest draft. To recover a conflict copy, close the editor, back up the current draft and copy the desired file to `draft_NNN.json` in that folder.
 
 ## Project map
@@ -131,7 +135,7 @@ The editor writes a local draft after each change, even if the puzzle has no tit
 - [Mechanics & solver](docs/MECHANICS.md) — Puzzle rules, solver invariants, campaign progression, and Daily Walk design.
 - [Visual & UX design](docs/DESIGN.md) — Art direction, bundled OFL typography (Nunito, Pixelify Sans, Jersey 10), board craft, audio, and UI hierarchy.
 - [Performance](docs/PERFORMANCE.md) — Checked-in ETC2/S3TC VRAM textures, draw-call batching, memory budgets, low-processor mode, and solver optimizations.
-- [Connected Play](docs/CONNECTED-PLAY.md) — Optional Google Play Games Services v2 achievements, Android Kotlin plugin, and Supabase accounts/cloud sync.
+- [Connected Play](docs/CONNECTED-PLAY.md) — Optional Play Games achievements, Android Google and iOS Apple identity, and Supabase sync.
 - [Release engineering & CI/CD](docs/RELEASES.md) — GitHub Actions APK release pipeline, permissions, signing modes, secrets lifecycle, and APK vs. Play Store AAB packaging.
 - [Local & CI exports](docs/EXPORT.md) — Local macOS/Linux builds, Android playtests and AABs, iOS Xcode projects, and release triggers.
 - [Pacing and sound checks](docs/PACING.md) — Teaching sequence, before-and-after measurements, suggested playtests, and audio checks.
@@ -148,20 +152,11 @@ The editor writes a local draft after each change, even if the puzzle has no tit
 
 ## Verify
 
-Run from the project directory with Godot on your PATH. On macOS you can replace `godot` with `/Applications/Godot.app/Contents/MacOS/Godot`.
+Run from the project directory with Godot 4.7.2 on your PATH or set `GODOT_BIN` to its executable. The runner uses disposable saves. It fails on engine errors even when Godot exits successfully.
 
 ```sh
-set -e
-godot --headless --import
-for suite in check landmarks designs field tower wardrobe progress workbench input daily journey_rules guide_sweep progression achievements sync_merge player layout pacing foley_events cue_sweep foley journey
-do
-    godot --headless --script "res://tests/$suite.gd"
-done
-godot --headless --fixed-fps 60 --script res://tests/campaign_input.gd
-for suite in scenery hop board_journey journal walk_ui menus motion trail
-do
-    godot --script "res://tests/$suite.gd"
-done
+python3 -m unittest tools.test_package
+python3 tools/verify.py --graphics
 ```
 
-Run the final eight suites with a graphical display (once PR #5 lands, also include `architecture` in the headless loop). See the [UI review](docs/UI-REVIEW.md) to repeat the screenshot checks. The journey suite solves every original puzzle and replays the worksheet moves, independently of saved edits. The guide suite checks first lessons, carried powers, prompts and matching exits during every stored solution. The layout suite tests selection, rotation during a jump, hinge clearance and tabletop controls.
+The release workflow omits `--graphics` and runs the import, main scene boot and 26 headless suites. The final eight suites require a graphical display. See the [UI review](docs/UI-REVIEW.md) to repeat the screenshot checks. The journey suite solves every original puzzle and replays the worksheet moves, independently of saved edits. The guide suite checks first lessons, carried powers, prompts and matching exits during every stored solution. The layout suite tests selection, rotation during a jump, hinge clearance and tabletop controls.

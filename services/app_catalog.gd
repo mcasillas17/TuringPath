@@ -23,6 +23,10 @@ func catalog() -> CampaignCatalog:
 func place(id: String) -> PlaceData:
 	return registry().place(id)
 
+func place_name(id: String) -> String:
+	var entry := place(id)
+	return entry.display_name if entry else PlaceBackdrop.name_of(id)
+
 func bandana(id: String) -> BandanaData:
 	return registry().bandana(id)
 

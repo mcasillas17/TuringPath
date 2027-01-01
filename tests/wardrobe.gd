@@ -134,9 +134,13 @@ func exercise() -> void:
 		check(collection.outfit(false)==place,"Unlocked print matches "+place)
 	var path := folder.path_join("wardrobe.json")
 	for bad: String in ['{"favorite":"snow","unlocked":["bogus",7]}','{"favorite":"unknown","unlocked":false}','{broken']:
+		var previous_favorite := Designs.new(folder).favorite
 		var file := FileAccess.open(path,FileAccess.WRITE)
 		file.store_string(bad)
 		file.close()
+		check(Designs.new(folder).favorite == previous_favorite, "A stale legacy preference cannot override v2")
+		# Exercise first-launch migration from each old wardrobe independently.
+		DirAccess.remove_absolute(folder.path_join("profile_v2.json"))
 		var restored := Designs.new(folder)
 		var expected := "snow" if bad.contains('"favorite":"snow"') else "auto"
 		check(restored.favorite==expected and restored.unlocked==collection.unlocked,"Restore only valid preferences without dropping earned rewards")

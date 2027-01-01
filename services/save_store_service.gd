@@ -22,6 +22,14 @@ func use_isolated(folder: String, legacy_edits: String = "", legacy_cfg: String 
 	return repo
 
 func _attach(repo: SaveRepository) -> void:
+	reset()
+	_repo = repo
+	_repo.profile_changed.connect(_on_profile_changed)
+	_repo.progress_recorded.connect(_on_progress_recorded)
+	_repo.wardrobe_changed.connect(_on_wardrobe_changed)
+	_repo.daily_recorded.connect(_on_daily_recorded)
+
+func reset() -> void:
 	if _repo != null:
 		if _repo.profile_changed.is_connected(_on_profile_changed):
 			_repo.profile_changed.disconnect(_on_profile_changed)
@@ -31,11 +39,7 @@ func _attach(repo: SaveRepository) -> void:
 			_repo.wardrobe_changed.disconnect(_on_wardrobe_changed)
 		if _repo.daily_recorded.is_connected(_on_daily_recorded):
 			_repo.daily_recorded.disconnect(_on_daily_recorded)
-	_repo = repo
-	_repo.profile_changed.connect(_on_profile_changed)
-	_repo.progress_recorded.connect(_on_progress_recorded)
-	_repo.wardrobe_changed.connect(_on_wardrobe_changed)
-	_repo.daily_recorded.connect(_on_daily_recorded)
+	_repo = null
 
 func _on_profile_changed() -> void:
 	profile_changed.emit()
@@ -48,6 +52,3 @@ func _on_wardrobe_changed(favorite: String) -> void:
 
 func _on_daily_recorded(day: String, moves: int) -> void:
 	daily_recorded.emit(day, moves)
-
-func reset() -> void:
-	_repo = null

@@ -134,12 +134,74 @@ def _replace_section_options(presets, section_header, options):
     return presets[:match.start(1)] + block + presets[match.end(1):]
 
 
+def public_config(src):
+    """Only validated client settings may enter an explicitly connected package."""
+    config = src / "connected_play.json"
+    try:
+        values = json.loads(config.read_text())
+    except (OSError, ValueError):
+        raise SystemExit("Supply a valid connected_play.json to build with --connected.") from None
+    allowed = {"supabase_url", "supabase_publishable_key", "google_web_client_id",
+               "privacy_url", "account_deletion_url", "apple_sign_in", "achievement_ids"}
+    if not isinstance(values, dict) or values.keys() - allowed:
+        raise SystemExit("Unrecognized connected_play.json fields. Never embed server credentials.")
+    for name in allowed - {"achievement_ids", "apple_sign_in"}:
+        if not isinstance(values.get(name, ""), str):
+            raise SystemExit(f"Invalid {name}")
+    if not isinstance(values.get("apple_sign_in", False), bool):
+        raise SystemExit("apple_sign_in must be boolean")
+    if not re.fullmatch(r"https://[a-z0-9-]+(?:\.[a-z0-9-]+)+/?", values.get("supabase_url", "")):
+        raise SystemExit("Expected an HTTPS Supabase project origin.")
+    key = values.get("supabase_publishable_key", "")
+    if not re.fullmatch(r"sb_publishable_[A-Za-z0-9_-]{20,}", key) or "REPLACE_ME" in key:
+        raise SystemExit("Provide a Supabase publishable key. Secret keys are forbidden.")
+    for field in ("privacy_url", "account_deletion_url"):
+        if values.get(field) and not re.fullmatch(r"https://[a-zA-Z0-9.-]+(?:/[a-zA-Z0-9./_-]*)?", values[field]):
+            raise SystemExit(f"Invalid public HTTPS URL for {field}.")
+    client = values.get("google_web_client_id", "")
+    if client and not re.fullmatch(r"[0-9]+-[A-Za-z0-9_-]+\.apps\.googleusercontent\.com", client):
+        raise SystemExit("Invalid Google Web client ID.")
+    ids = values.get("achievement_ids", {})
+    if not isinstance(ids, dict) or ids.keys() - {"ios", "android"}:
+        raise SystemExit("Invalid achievement platforms.")
+    names = set(re.findall(r'"id":\s*"([a-z0-9_]+)"', (src / "core/achievements.gd").read_text()))
+    for mapping in ids.values():
+        if not isinstance(mapping, dict) or mapping.keys() - names or any(
+            not isinstance(v, str) or not re.fullmatch(r"[A-Za-z0-9_.-]{0,160}", v)
+            or v.startswith(("sb_secret_", "eyJ")) for v in mapping.values()
+        ):
+            raise SystemExit("Invalid achievement mapping.")
+    return values
+
+
+def stage_connected(src, dest, target, app_id):
+    values = public_config(src)
+    if target == "ios":
+        if not values.get("apple_sign_in"):
+            raise SystemExit("Connected iOS builds require apple_sign_in and a built TuringApple plugin.")
+        paths = ["ios/plugins/TuringApple/TuringApple." + ext for ext in ("gdip", "a")]
+    elif target == "android":
+        if not re.fullmatch(r"[1-9][0-9]{0,19}", app_id) or not values.get("google_web_client_id"):
+            raise SystemExit("Set a numeric Play Games APP_ID and a Google Web client ID.")
+        paths = ["addons/turing_android/" + name for name in (
+            "plugin.cfg", "export_plugin.gd", "bin/debug/TuringAndroid-debug.aar",
+            "bin/release/TuringAndroid-release.aar")]
+    else:
+        raise SystemExit("Choose one connected platform per build.")
+    for relative in paths:
+        if not (src / relative).is_file():
+            raise SystemExit(f"Build the native plugin first. Missing {relative}.")
+        (dest / relative).parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(src / relative, dest / relative)
+    (dest / "connected_play.json").write_text(json.dumps(values))
+
+
 def stage(src, dest, playtest_build=None, android_universal=False,
           release_build=None, version_name=None, android_signed=True,
-          android_aab=None, play_games_app_id=None):
+          android_aab=None, play_games_app_id=None, connected_target=None):
     # Allow-list only runtime files. Do not copy the editor's .godot data,
     # export credentials, user saves, conflict copies, tests or editor plugins.
-    runtime_exts = {".gd", ".uid", ".tscn", ".tres", ".res", ".gdshader", ".import", ".svg", ".png", ".ttf", ".wav"}
+    runtime_exts = {".gd", ".uid", ".tscn", ".tres", ".res", ".gdshader", ".import", ".svg", ".png", ".ttf", ".wav", ".ogg"}
     for folder in ("core", "services", "game", "journey", "art", "audio", "data", "shaders", "theme", "ui"):
         folder_path = src / folder
         if not folder_path.exists():
@@ -152,16 +214,11 @@ def stage(src, dest, playtest_build=None, android_universal=False,
             target = dest / path.relative_to(src)
             target.parent.mkdir(parents=True, exist_ok=True)
             shutil.copyfile(path, target)
-    if (src / "connected_play.json").exists():
-        shutil.copyfile(src / "connected_play.json", dest / "connected_play.json")
-    if android_aab:
-        plugin_src = src / "addons/turing_android"
-        for rel in ("plugin.cfg", "export_plugin.gd", "bin/debug/TuringAndroid-debug.aar", "bin/release/TuringAndroid-release.aar"):
-            item = plugin_src / rel
-            if item.exists():
-                target = dest / "addons/turing_android" / rel
-                target.parent.mkdir(parents=True, exist_ok=True)
-                shutil.copyfile(item, target)
+    app_id = (play_games_app_id or os.environ.get("TURING_PLAY_GAMES_APP_ID", "")).strip()
+    if connected_target:
+        if connected_target == "android" and not android_aab:
+            raise SystemExit("Connected Android requires a Gradle AAB.")
+        stage_connected(src, dest, connected_target, app_id)
     data = [src / "levels" / name for name in ("opening.json", "journey.json", "routes.json", "examples.json")]
     data += [p for p in (src / "levels/edits").glob("level_*.json") if re.fullmatch(r"level_\d{3,4}\.json", p.name)]
     data += list((src / "art/type").glob("OFL-*.txt"))
@@ -173,10 +230,19 @@ def stage(src, dest, playtest_build=None, android_universal=False,
     if "textures/vram_compression/import_etc2_astc" not in config:
         config = config.replace("[rendering]", "[rendering]\ntextures/vram_compression/import_etc2_astc=true")
     config = re.sub(r"(?ms)^\[editor_plugins\].*?(?=^\[|\Z)", "", config)
-    if android_aab:
+    if connected_target == "android":
         config = config.rstrip() + '\n\n[editor_plugins]\n\nenabled=PackedStringArray("res://addons/turing_android/plugin.cfg")\n'
     (dest / "project.godot").write_text(config)
     presets = (src / "export_presets.cfg").read_text()
+    if connected_target:
+        number = 2 if connected_target == "ios" else 3
+        section = f"[preset.{number}]"
+        start = presets.index(section)
+        presets = presets[:start] + presets[start:].replace(
+            'include_filter="', 'include_filter="connected_play.json,', 1)
+        if connected_target == "ios":
+            presets = presets.replace("[preset.2.options]", "[preset.2.options]\nplugins/TuringApple=true")
+
     # The exporter requires a value even in project-only mode. Strip this
     # staging token from the generated Xcode files before delivery.
     presets = presets.replace('application/app_store_team_id=""', 'application/app_store_team_id="UNASSIGNED"')
@@ -192,8 +258,7 @@ def stage(src, dest, playtest_build=None, android_universal=False,
         }
         if version_name:
             aab_options["version/name"] = json.dumps(version_name)
-        app_id = (play_games_app_id or os.environ.get("TURING_PLAY_GAMES_APP_ID", "")).strip()
-        if app_id:
+        if connected_target == "android":
             aab_options["turing_android/play_games_app_id"] = json.dumps(app_id)
         presets = _replace_section_options(presets, "[preset.3.options]", aab_options)
     else:
@@ -215,7 +280,21 @@ def stage(src, dest, playtest_build=None, android_universal=False,
         presets = _replace_section_options(presets, "[preset.1.options]", android_options)
     (dest / "export_presets.cfg").write_text(presets)
     audio = [p.relative_to(src).as_posix() for p in (src / "art/foley").glob("*.wav")]
-    return [p.relative_to(src).as_posix() for p in data] + audio + ["art/type/Godot-notices.txt"]
+    audio += [p.relative_to(src).as_posix() for p in (src / "art/music").glob("*.ogg")]
+    assets = [p.relative_to(src).as_posix() for p in data] + audio + ["art/type/Godot-notices.txt"]
+    if connected_target:
+        assets.append("connected_play.json")
+    return assets
+
+
+def install_android_source(destination, project_dir):
+    build_dir = project_dir / "android/build"
+    build_dir.mkdir(parents=True, exist_ok=True)
+    with zipfile.ZipFile(destination / "android_source.zip") as archive:
+        archive.extractall(build_dir)
+    (build_dir / "gradlew").chmod(0o755)
+    (build_dir / ".gdignore").touch()
+    (build_dir.parent / ".build_version").write_text(VERSION)
 
 
 def prepare_templates(source, destination, platforms, android_release=False, android_aab=False, project_dir=None):
@@ -233,10 +312,7 @@ def prepare_templates(source, destination, platforms, android_release=False, and
                 raise SystemExit(f"Missing export template {name} in {source}")
             shutil.copyfile(src_template, destination / name)
         if android_aab and project_dir is not None:
-            build_dir = project_dir / "android/build"
-            build_dir.mkdir(parents=True, exist_ok=True)
-            with zipfile.ZipFile(destination / "android_source.zip") as src_zip:
-                src_zip.extractall(build_dir)
+            install_android_source(destination, project_dir)
         return
     with source.open("rb") as stream:
         checksum = hashlib.sha256()
@@ -250,10 +326,7 @@ def prepare_templates(source, destination, platforms, android_release=False, and
             with archive.open("templates/" + name) as entry, (destination / name).open("wb") as output:
                 shutil.copyfileobj(entry, output)
     if android_aab and project_dir is not None:
-        build_dir = project_dir / "android/build"
-        build_dir.mkdir(parents=True, exist_ok=True)
-        with zipfile.ZipFile(destination / "android_source.zip") as src_zip:
-            src_zip.extractall(build_dir)
+        install_android_source(destination, project_dir)
 
 
 def check_assets(filenames, expected):
@@ -290,7 +363,7 @@ def playtest_signing(java):
             "GODOT_ANDROID_KEYSTORE_RELEASE_PASSWORD": password.read_text().strip()}
 
 
-def configure_xcode(ios):
+def configure_xcode(ios, connected=False, game_center=False):
     # Read the actual library slices. Some Godot distributions advertise a
     # universal simulator library but ship only x86_64 in that directory.
     framework = ios / "TuringPath.xcframework"
@@ -312,6 +385,34 @@ def configure_xcode(ios):
         if info.get(name) == "":
             del info[name]
     path.write_bytes(plistlib.dumps(info, sort_keys=False))
+    # Godot already references this resource. Merge its required-reason APIs
+    # with the app declarations, without replacing Apple's project structure.
+    privacy = ios / "PrivacyInfo.xcprivacy"
+    if not privacy.is_file() or "PrivacyInfo.xcprivacy in Resources" not in project.read_text():
+        raise SystemExit("The iOS export is missing its target privacy manifest.")
+    manifest = plistlib.loads(privacy.read_bytes())
+    app = plistlib.loads((ROOT / "ios/PrivacyInfo.xcprivacy").read_bytes())
+    apis = {}
+    for entry in manifest.get("NSPrivacyAccessedAPITypes", []) + app["NSPrivacyAccessedAPITypes"]:
+        if entry.get("NSPrivacyAccessedAPIType"):
+            apis.setdefault(entry["NSPrivacyAccessedAPIType"], set()).update(entry["NSPrivacyAccessedAPITypeReasons"])
+    app["NSPrivacyAccessedAPITypes"] = [
+        {"NSPrivacyAccessedAPIType": api, "NSPrivacyAccessedAPITypeReasons": sorted(reasons)}
+        for api, reasons in apis.items()]
+    if connected:
+        if "TuringApple" not in project.read_text():
+            raise SystemExit("Native Apple integration is absent from the Xcode target.")
+        entitlements = ios / "TuringPath/TuringPath.entitlements"
+        rights = plistlib.loads(entitlements.read_bytes())
+        rights["com.apple.developer.applesignin"] = ["Default"]
+        if game_center:
+            if "GameKit.framework" not in project.read_text():
+                raise SystemExit("Missing GameKit framework in connected target.")
+            rights["com.apple.developer.game-center"] = True
+        entitlements.write_bytes(plistlib.dumps(rights))
+    else:
+        app["NSPrivacyCollectedDataTypes"] = []
+    privacy.write_bytes(plistlib.dumps(app, sort_keys=False))
 
 
 def default_apk_name(args):
@@ -380,6 +481,7 @@ def build(args, temp):
         android_signed=godot_signed,
         android_aab=args.android_aab,
         play_games_app_id=args.play_games_app_id,
+        connected_target=platforms[0] if args.connected else None,
     )
 
     def run(*command, extra_env=None, redact=()):
@@ -510,7 +612,9 @@ def build(args, temp):
                 text = path.read_bytes()
                 if b"UNASSIGNED" in text:
                     path.write_bytes(text.replace(b"UNASSIGNED", b'""' if path.suffix == ".pbxproj" else b""))
-        configure_xcode(ios)
+        settings = json.loads((project / "connected_play.json").read_text()) if args.connected else {}
+        game_center = any(settings.get("achievement_ids", {}).get("ios", {}).values())
+        configure_xcode(ios, args.connected, game_center)
         run("/usr/bin/plutil", "-lint", ios / "TuringPath.xcodeproj/project.pbxproj")
         check_assets(next(ios.rglob("*.pck")).read_bytes(), assets)
         run("/usr/bin/ditto", "-c", "-k", "--keepParent", ios, output / "TuringPath-iOS.zip")
@@ -533,6 +637,8 @@ if __name__ == "__main__":
                               help="Build a signed Play Store Gradle AAB (arm64-v8a + armeabi-v7a) with this version code")
     parser.add_argument("--version-name",
                         help="Override Android version/name (e.g. 1.0.0) for release, playtest, or AAB builds")
+    parser.add_argument("--connected", action="store_true",
+                        help="Include validated public configuration and a native plugin for iOS or Android AAB")
     parser.add_argument("--play-games-app-id", type=str, default=None,
                         help="Optional Google Play Games Services numeric APP_ID override for --android-aab")
     parser.add_argument("--android-universal", action="store_true",
@@ -551,6 +657,10 @@ if __name__ == "__main__":
         parser.error("--android-unsigned requires --android-release or --android-playtest.")
     if args.version_name and "android" not in args.platforms:
         parser.error("--version-name requires android.")
+    if args.connected and not (args.platforms == ["ios"] or (args.platforms == ["android"] and args.android_aab)):
+        parser.error("--connected requires a single iOS or Android AAB target.")
+    if args.play_games_app_id and not args.connected:
+        parser.error("--play-games-app-id requires --connected.")
     if args.play_games_app_id and not args.android_aab:
         parser.error("--play-games-app-id requires --android-aab.")
     if args.android_apk_name:

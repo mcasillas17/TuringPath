@@ -67,18 +67,61 @@ func test_phase1() -> void:
 	app.board.set_process(false)
 	await process_frame
 	app.goto("world")
-	app.world_zoom = 2.0
+	var stage := app.get_node_or_null("MapStage") as MapStage
+	check(stage != null and stage.is_visible_in_tree() and stage.map_sprite.texture.resource_path.ends_with("area-redmond.png") and not stage.camera.enabled, "The world mounts a MapStage without taking over the HUD camera")
 	app.world_at = Vector2(0.5, 0.5)
-	var before_y := app.world_at.y
-	var down_ev := InputEventKey.new()
-	down_ev.keycode = KEY_DOWN
-	down_ev.pressed = true
-	root.push_input(down_ev, true)
-	await process_frame
-	check(app.world_at.y > before_y, "World map pans downward via nav_down InputMap action")
+	var offset := Vector2(42, -32)
+	var anchor := app.world_at + offset / app.world_size()
+	app.zoom_world(2.0, app.world_field().get_center() + offset)
+	check(anchor.is_equal_approx(app.world_at + offset / app.world_size()), "Zoom keeps the point under the pointer fixed")
+	var directions := {KEY_DOWN:Vector2.DOWN, KEY_UP:Vector2.UP, KEY_RIGHT:Vector2.RIGHT, KEY_LEFT:Vector2.LEFT}
+	for key: int in directions:
+		var before := app.world_at
+		await press_arrow(key)
+		var delta := app.world_at - before
+		check(delta.dot(directions[key]) > 0 and app.area_id() == 0 and app.world_zoom == 2.0, "Zoomed arrow %d pans without turning a page" % key)
+	app.find_turing()
+	await press_arrow(KEY_RIGHT)
+	check(app.area_id() == 1, "Right browses the next chart at minimum zoom")
+	await press_arrow(KEY_LEFT)
+	check(app.area_id() == 0, "Left browses the previous chart at minimum zoom")
+	app.closet()
+	app.toggle_wardrobe_grid()
+	check(stage != null and not stage.visible and stage.map_sprite.texture == null, "Leaving the world releases its painting")
+	for height: int in [418, 555, 934]:
+		app.size = Vector2(432, height)
+		app.queue_redraw()
+		await process_frame
+		await process_frame
+		check_wardrobe_grid(app)
 	app.queue_free()
 	await process_frame
 	_cleanup_dir(temp_folder.path_join("p1"))
+
+func press_arrow(key: int) -> void:
+	var event := InputEventKey.new()
+	event.keycode = key
+	event.pressed = true
+	root.push_input(event, true)
+	await process_frame
+
+func check_wardrobe_grid(app: JourneyPlayer) -> void:
+	var labels := app.Designs.BANDANAS.values()
+	var found := 0
+	for hit: Dictionary in app.hits:
+		if not hit.id.begins_with("grid_"):
+			continue
+		found += 1
+		var cell: Rect2 = hit.surface
+		var label: String = labels[int(hit.id.trim_prefix("grid_"))]
+		var layout := app.wardrobe_cell_layout(cell, label)
+		check(" ".join(layout.lines) == label and layout.lines.size() <= 2, "Full bandana name " + label)
+		for row in layout.lines.size():
+			var line: Rect2 = layout.labels[row]
+			var text_size := app.SANS_BOLD.get_string_size(layout.lines[row], HORIZONTAL_ALIGNMENT_LEFT, -1, app.GRID_FONT_SIZE)
+			var glyphs := app.centered(line.get_center(), text_size)
+			check(cell.encloses(glyphs) and not glyphs.intersects(layout.icon) and not glyphs.intersects(layout.badge), "Bandana lettering clears icon and print for " + label)
+	check(found == labels.size(), "Every bandana is present on the wardrobe grid")
 
 func test_phase2() -> void:
 	# 1. Validated ContentRegistry .tres
@@ -155,6 +198,7 @@ func test_phase2() -> void:
 	# 4. Autoload service classes instantiate with test isolation
 	var cat_svc: Node = load("res://services/app_catalog.gd").new()
 	check(cat_svc.call("place", "park") is PlaceData, "AppCatalog service resolves PlaceData")
+	check(cat_svc.call("place_name", "park") == reg.place("park").display_name, "Walk labels use the catalog display name")
 	cat_svc.free()
 	var save_svc: Node = load("res://services/save_store_service.gd").new()
 	var iso_repo: SaveRepository = save_svc.call("use_isolated", temp_folder.path_join("iso"))

@@ -6,6 +6,7 @@ extends "res://journey/stamp_book.gd"
 const Stroll := preload("res://journey/stroll.gd")
 const Marker := preload("res://journey/waymark.gd")
 const Areas := preload("res://journey/subworlds.gd")
+const StageScene := preload("res://ui/map_stage.tscn")
 const CHART_SIZE := Vector2(1024,1536)
 const TOUR_SIZE := 16
 const WA_COUNT := 10
@@ -47,12 +48,13 @@ const PIERS := {
 }
 const WA_GLINTS := [Vector2(47,314),Vector2(382,374),Vector2(548,328),Vector2(932,361),Vector2(363,608),Vector2(486,689),Vector2(63,686),Vector2(780,865),Vector2(912,814),Vector2(379,860),Vector2(969,968),Vector2(354,1016),Vector2(431,1310),Vector2(784,1434)]
 const MX_GLINTS := [Vector2(211,311),Vector2(340,249),Vector2(483,175),Vector2(292,150),Vector2(473,338),Vector2(793,306),Vector2(199,768),Vector2(284,781),Vector2(466,940),Vector2(575,1022),Vector2(496,1298),Vector2(479,1386)]
-const SEA := Color("09576d")
 const HALF := Vector2(.5,.5)
 var world_stop := 0
 var overview := false
 var overview_from := 0
-var chart: Texture2D
+var map_stage: MapStage
+var chart: Texture2D:
+	get: return map_stage.map_sprite.texture if map_stage else null
 var _clouds: Texture2D
 var cloud_time := 1.0
 
@@ -60,8 +62,12 @@ func clouds_texture() -> Texture2D:
 	if _clouds == null:
 		_clouds = load("res://art/worlds/clouds.png")
 	return _clouds
-var world_zoom := 1.0
-var world_at := HALF
+var world_zoom: float:
+	get: return map_stage.camera.zoom.x if map_stage else 1.0
+	set(value): map_stage.camera.zoom = Vector2.ONE * value
+var world_at: Vector2:
+	get: return map_stage.camera.position / CHART_SIZE if map_stage else HALF
+	set(value): map_stage.camera.position = value * CHART_SIZE
 var journey: Stroll
 var dive_to := -1
 var dive_time := 0.0
@@ -75,13 +81,21 @@ func map_area() -> Rect2:
 		return Rect2(safe_page.position.x,0,safe_page.size.x,size.y)
 	return Rect2(Vector2.ZERO,size)
 
+func _exit_tree() -> void:
+	Places.clear_cache()
+
 func goto(view: String) -> void:
-	journey=null
-	if view=="world":
-		if screen!="directory":
-			show_chart(find_chapter(route_index) if screen=="title" else chapter,false)
-	elif view!="directory":
-		chart=null
+	if view!="world":
+		journey=null
+		if map_stage and view!="directory":
+			map_stage.load_map_texture(null)
+	elif not journey:
+		if screen=="title":
+			find_turing()
+		elif screen!="directory" or not chart:
+			show_chart(last_chapter,false)
+	if map_stage:
+		map_stage.visible=view=="world"
 	if view not in ["world","map"]:
 		_clouds=null
 	cloud_time=1.0
@@ -92,11 +106,15 @@ func area_id() -> int:
 	return Areas.index_for(world_stop%TOUR_SIZE)
 
 func show_chart(id: int, whole: bool, animate := true) -> void:
+	if not map_stage:
+		map_stage=StageScene.instantiate() as MapStage
+		map_stage.embed()
+		add_child(map_stage)
 	world_stop=id
 	overview=whole
 	var painting: String=("mexico" if region(id) else "washington") if whole else "area-"+Areas.FILES[area_id()]
 	# Only the displayed chart stays resident while exploring the atlas.
-	chart=Places.load_texture("res://art/worlds/"+painting+".png")
+	map_stage.load_map_texture(Places.load_texture("res://art/worlds/"+painting+".png"))
 	if not whole:
 		var idx := area_id()
 		for neighbor_step: int in [-1, 1]:
@@ -172,10 +190,13 @@ func world_field() -> Rect2:
 	pane.size.y-=(top+(6.0 if spread() else 92.0))
 	return pane
 
-func world_size() -> Vector2:
+func chart_size() -> Vector2:
 	var field := world_field()
 	var width := minf(field.size.x - 8.0, maxf(field.size.y * 0.90, minf(field.size.x - 8.0, 320.0)))
-	return Vector2(width, clampf(field.size.y, width * 1.12, width * 1.72)) * world_zoom
+	return Vector2(width, clampf(field.size.y, width * 1.12, width * 1.72))
+
+func world_size() -> Vector2:
+	return chart_size() * world_zoom
 
 func keep_world_in_view() -> void:
 	var extent := world_size()
@@ -189,19 +210,23 @@ func keep_world_in_view() -> void:
 
 func pan_world(delta: Vector2) -> void:
 	if not journey and dive_to<0:
-		world_at-=delta/world_size()
+		map_stage.pan(delta * CHART_SIZE / chart_size())
 		keep_world_in_view()
 		queue_redraw()
 
 func zoom_world(factor: float, anchor: Vector2) -> void:
 	if journey or dive_to>=0:
 		return
-	var before := world_zoom
-	world_zoom=clampf(before*factor,1.0,2.8)
-	pan_world((anchor-world_field().get_center())*(1.0-world_zoom/before))
+	var offset := (anchor-world_field().get_center())/world_size()
+	map_stage.zoom_at(factor,(world_at+offset)*CHART_SIZE)
+	keep_world_in_view()
+	queue_redraw()
 
 func find_turing() -> void:
-	show_chart(find_chapter(route_index),false,false)
+	# Find returns Turing to the frontier without changing the last replay
+	# bookmark. Browsing a different chart alone never changes his location.
+	last_chapter=find_chapter(route_index)
+	show_chart(last_chapter,false,false)
 
 func browse_world() -> void:
 	directory()
@@ -302,15 +327,18 @@ func start_stroll(index: int, play: bool) -> void:
 		return
 	var whole := Areas.index_for(id%TOUR_SIZE)!=Areas.index_for(origin%TOUR_SIZE)
 	var same_chart := screen=="world" and not whole and area_id()==Areas.index_for(id%TOUR_SIZE)
-	if screen!="world":
-		goto("world")
+	# A trip from Continue already has a departure. Opening its map must
+	# not run the title's Find action or load a second painting.
+	journey=path_between(origin,id,whole)
 	if not same_chart:
 		show_chart(id,whole,false)
 	world_stop=id
+	if screen!="world":
+		goto("world")
 	destination=index
 	play_on_arrival=play
 	vehicle=""
-	journey=path_between(origin,id,whole)
+	map_stage.bind_path(journey.curve)
 	dive_scale=world_zoom
 	dive_from=world_at
 	cloud_time=1
@@ -326,6 +354,7 @@ func finish_stroll() -> void:
 func advance_world(delta: float) -> void:
 	if journey:
 		journey.advance(delta)
+		map_stage.follower.progress=journey.distance
 		var follow := 1.9 if not overview else 1.65
 		world_zoom=lerpf(dive_scale,maxf(dive_scale,follow),journey.departure())+.38*journey.arrival()
 		world_at=dive_from.lerp(journey.focus,journey.departure()).lerp(journey.position,journey.arrival())
@@ -597,21 +626,8 @@ func world_view() -> void:
 	var pane := map_area()
 	var field := world_field()
 	keep_world_in_view()
-	var extent := world_size()
-	var scene := Rect2((field.get_center()-world_at*extent).round(),extent.round())
-	box(view_rect(),SEA)
-	# Wide displays leave room for the gold edge of the chart.
-	if extent.x<field.size.x-2 or extent.y<field.size.y-2:
-		for y in range(int(field.position.y)+11,int(field.end.y),31):
-			for x in range(int(field.position.x)+(y%3)*25,int(field.end.x),79):
-				if not scene.grow(20).has_point(Vector2(x,y)):
-					box(Rect2(x,y,11,2),Color("1a7183"))
-					box(Rect2(x+11,y-2,8,2),Color("1a7183"))
-		box(scene.grow(7),NIGHT)
-		box(scene.grow(5),GOLD[0])
-		box(scene.grow(2),NIGHT)
+	var scene := map_stage.project_chart(view_rect(),field,world_size())
 	var mexico := region(world_stop)
-	draw_texture_rect(chart,scene,false)
 	var first: int=region_start(mexico) if overview else region_start(false)+Areas.START[area_id()]
 	var end_id: int=region_end(mexico) if overview else region_start(false)+Areas.START[area_id()+1]
 	if ambient_motion:
@@ -630,16 +646,15 @@ func world_view() -> void:
 		paw(goal,19,PLUM)
 		var saved := outfit
 		outfit=book.outfit_for(chapters[last_chapter].place)
-		var foot := scene.position+scene.size*journey.position
+		var foot := scene.position+scene.size*map_stage.follower.position/CHART_SIZE
 		foot.y-=23*(1-journey.departure())+18*journey.arrival()
 		journey.draw(self,foot,clampf(scene.size.x*.102,56,86),outfit)
 		outfit=saved
 	else:
-		var active_stop := find_chapter(route_index)
 		for id in range(first,end_id):
 			var p := scene.position+world_pin(id)*scene.size
 			if field.grow(-22).has_point(p):
-				world_marker(p,id,field,scene.size,active_stop)
+				world_marker(p,id,field,scene.size,last_chapter)
 	if cloud_time<1:
 		var lift := smoothstep(0,1,cloud_time)
 		var clouds := Transit.Flight.part("cloud")

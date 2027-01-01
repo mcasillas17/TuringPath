@@ -10,6 +10,15 @@ extends SceneTree
 const Achievements := preload("res://core/achievements.gd")
 const Bandana := preload("res://game/bandana.gd")
 
+const Icons := preload("res://journey/ui_icons.gd")
+const Effects := preload("res://game/field_art.gd")
+const Fetch := preload("res://game/fetch_art.gd")
+const Transit := preload("res://game/journey_art.gd")
+const Symbols := {
+	"first_walk": "heart", "first_bandana": "scarf", "first_daily": "sun",
+	"home_and_park": "home", "daily_7": "stamps", "tour_one": "map",
+	"all_places": "region", "tour_two": "book", "shortest_paws": "check",
+}
 const OUT_DIR := "res://tools/play_console"
 const ICON_DIR := "res://tools/play_console/icons"
 
@@ -39,7 +48,11 @@ func _initialize() -> void:
 		quit(1)
 		return
 
-	var base_dog := Image.load_from_file("res://art/turing-idle.png")
+	# Console CSVs are not translation tables. Keep generated files out of imports.
+	_write_text(ProjectSettings.globalize_path(OUT_DIR.path_join(".gdignore")), "")
+	# Crop before recoloring. Neck coordinates are relative to the first cel.
+	var sheet := Image.load_from_file(ProjectSettings.globalize_path("res://art/turing-idle.png"))
+	var base_dog := sheet.get_region(TuringIllustration.SEATED)
 	var meta_lines := PackedStringArray()
 	var icon_map_lines := PackedStringArray()
 	var order := 10
@@ -47,7 +60,7 @@ func _initialize() -> void:
 	for entry: Dictionary in Achievements.ROSTER:
 		var id: String = str(entry.id)
 		var palette: Array = PALETTES.get(id, ["116356", "ffe198", "ffcc50", "home"])
-		var icon := _render_medallion(base_dog, Color(palette[0]), Color(palette[1]), Color(palette[2]), str(palette[3]))
+		var icon := _render_medallion(id, base_dog, Color(palette[0]), Color(palette[1]), Color(palette[2]), str(palette[3]))
 		var filename := id + ".png"
 		var out_path := ProjectSettings.globalize_path(ICON_DIR.path_join(filename))
 		var save_err := icon.save_png(out_path)
@@ -70,7 +83,18 @@ func _initialize() -> void:
 	print("Generated ", Achievements.ROSTER.size(), " 512x512 achievement icons and Play Console CSVs in tools/play_console/")
 	quit(0)
 
-func _render_medallion(base_dog: Image, bg: Color, ring: Color, accent: Color, bandana_style: String) -> Image:
+func _symbol(id: String) -> Texture2D:
+	match id:
+		"fetch_25": return Fetch.ball(0, 0)
+		"dig_10": return Effects.icon("dig")
+		"herd_10": return Effects.icon("sheep")
+		"agility_25": return Effects.icon("hoop")
+		"mexico_bound": return Transit.boat("xochimilco")
+		"all_bandanas": return RingArtGenerator.tower(3)
+		"whole_trail": return Transit.boat("orcas")
+	return Icons.icon(Symbols[id])
+
+func _render_medallion(id: String, base_dog: Image, bg: Color, ring: Color, accent: Color, bandana_style: String) -> Image:
 	var dog := base_dog.duplicate() as Image
 	var neck: Rect2i = Bandana.NECK[Vector2i.ZERO].grow(4)
 	var scarf := Bandana.cloth(dog, neck, bandana_style).get_image()
@@ -102,8 +126,24 @@ func _render_medallion(base_dog: Image, bg: Color, ring: Color, accent: Color, b
 			canvas.set_pixel(p.x + delta, p.y, Color("fffce0"))
 			canvas.set_pixel(p.x, p.y + delta, Color("fffce0"))
 
-	dog.resize(96, 96, Image.INTERPOLATE_NEAREST)
-	canvas.blend_rect(dog, Rect2i(0, 0, 96, 96), Vector2i(16, 18))
+	# Keep the face large enough to recognize in a small circular notification.
+	dog = dog.get_region(Rect2i(12, 0, 308, 308))
+	dog.resize(92, 92, Image.INTERPOLATE_NEAREST)
+	for y in 92:
+		for x in 92:
+			if Vector2(x - 45.5, y - 45.5).length() > 45.0:
+				dog.set_pixel(x,y,Color.TRANSPARENT)
+	canvas.blend_rect(dog, Rect2i(0, 0, 92, 92), Vector2i(18, 18))
+	var stamp := Vector2i(93, 92)
+	for y in range(-21,22):
+		for x in range(-21,22):
+			var radius := Vector2(x,y).length()
+			if radius <= 21:
+				canvas.set_pixelv(stamp + Vector2i(x,y), night if radius > 18.5 else Color("fff5d2"))
+	var symbol := _symbol(id).get_image()
+	symbol = symbol.get_region(symbol.get_used_rect())
+	symbol.resize(27,27,Image.INTERPOLATE_NEAREST)
+	canvas.blend_rect(symbol,Rect2i(0,0,27,27),stamp - Vector2i(13,13))
 	# Re-mask outer border to stay crisp inside Google Play's circular toast crop.
 	for y in 128:
 		for x in 128:

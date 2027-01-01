@@ -34,9 +34,20 @@ func _ready() -> void:
 	board.immersive=true
 	board.hide()
 	board.changed.connect(board_event)
+	# Register the player-owned mixer once. Standalone previews keep their own audio.
 	add_child(audio)
-	audio.enabled=bool(profile.get_value("audio","effects",true))
-	if get_tree() and get_tree().current_scene != null:
+	var settings := get_node_or_null("/root/SettingsStore")
+	if settings and screen_router:
+		settings.apply_from_config(profile)
+		settings.tabletop = tabletop
+		get_node("/root/AudioService").bind_player(audio)
+		audio.enabled = settings.sound_enabled
+		ambient_motion = settings.ambient_motion
+		travel_motion = settings.travel_motion
+	else:
+		audio.enabled=bool(profile.get_value("audio","effects",true))
+	# A headless app has no listener. Mixer tests start their own audio explicitly.
+	if get_tree() and get_tree().current_scene != null and DisplayServer.get_name() != "headless":
 		audio.music_enabled=music_enabled
 		audio.set_place("park")
 	a11y_overlay=A11yOverlay.new()
@@ -104,6 +115,8 @@ func toggle_setting(key: String) -> void:
 
 func toggle_tabletop() -> void:
 	tabletop=not tabletop
+	if screen_router:
+		get_node("/root/SettingsStore").tabletop = tabletop
 	layout_requested.emit()
 	queue_redraw()
 
@@ -115,12 +128,60 @@ func _account_subtitle() -> String:
 		return str(connected.call("status_summary"))
 	return "Offline on this device"
 
-func _open_privacy() -> void:
-	var url := "https://turingpath.org/privacy"
-	if connected != null and connected.get("privacy_url") is String:
-		url = str(connected.get("privacy_url"))
-	if OS.shell_open(url) != OK:
-		say("Visit " + url)
+func _can_sign_in(provider: String) -> bool:
+	var method := "can_sign_in_" + provider
+	return connected != null and connected.has_method(method) and bool(connected.call(method))
+
+func _privacy_view() -> void:
+	scenery("kirkland")
+	box(view_rect(),Color("102a3085"))
+	var head := extra_pane.get_center() if compact() else Vector2(216,51)
+	var span := minf(extra_pane.size.x,410) if compact() else 410.0
+	square(head.x-span/2+32,head.y,"back",goto.bind("account"))
+	title_sign("Privacy",head+Vector2(15,0),minf(span-114,264))
+	var area := Rect2(16,9,400,size.y-18) if compact() else Rect2(16,105,400,size.y-196)
+	paper_card(area)
+	var lines := [
+		"Your save",
+		"Turing Path saves your walks, journal,",
+		"bandanas and settings on this device.",
+		"No account is needed to play.",
+		"Privacy",
+		"No ads, tracking or sale of personal data.",
+		"Editor drafts and preferences stay local."
+	]
+	var online := _can_sign_in("google") or _can_sign_in("apple") or _account_signed_in()
+	if online:
+		lines.append_array([
+			"Optional cloud sync",
+			"Supabase stores your sign-in ID, email,",
+			"profile, progress and device statistics.",
+			"Delete account removes the cloud copy."
+		])
+	else:
+		lines.append_array(["Local progress", "This build has no cloud account.", "Clearing app storage can erase your save."])
+	if connected != null and connected.call("has_platform_games"):
+		lines.append("%s receives achievements." % connected.call("platform_games_name"))
+	var links: Array[Array] = []
+	if online:
+		for item: Array in [["Full policy","privacy_url"],["Deletion help","account_deletion_url"]]:
+			var url := str(connected.get(item[1]))
+			if not url.is_empty():
+				links.append([item[0],item[1],url])
+	var step := minf(37.0,(area.size.y-56-(70 if links.size()>0 else 0))/maxi(1,lines.size()-1))
+	for i in lines.size():
+		var title: bool = lines[i] in ["Your save","Privacy","Optional cloud sync","Local progress"]
+		left_text(lines[i],38,area.position.y+28+i*step,26 if title else 17,356,DEEP if title else PLUM,TITLE if title else SANS)
+	for i in links.size():
+		var link := links[i]
+		var width := 352.0/links.size()
+		button(Rect2(40+i*width,area.end.y-68,width-8,50),link[0],link[1],_open_privacy_link.bind(link[2]),CREAM,"",24)
+	if not compact():
+		button(Rect2(76,size.y-74,280,54),"Done","done",goto.bind("account"),GOLD,"check",32)
+
+func _open_privacy_link(url: String) -> void:
+	if OS.shell_open(url)!=OK:
+		say("Could not open the website.")
 
 func settings_view() -> void:
 	# Compact, cleanly grouped settings journal with audio, haptics, motion,
@@ -163,7 +224,7 @@ func settings_view() -> void:
 		if row[4]=="nav":
 			var badge := centered(Vector2(342,y+2),Vector2(96,minf(35,row_h-10)))
 			cut(badge,EMERALD if on else DEEP,9)
-			small("Synced" if on else "Open",334,y+2,15,72,WHITE)
+			small("Open",334,y+2,15,72,WHITE)
 			glyph("next",Vector2(376,y+2),1.3,YELLOW)
 			touch(r,row[0],goto.bind("account"))
 		else:
@@ -196,7 +257,7 @@ func licenses_view() -> void:
 		["", false],
 		["Turing Path", true],
 		["Offline puzzle journey · 840 walks", false],
-		["All saves stay locally on this device.", false]
+		["Play offline without an account.", false]
 	]
 	var y := area.position.y + 32.0
 	var step := minf(34.0, (area.size.y - 44.0) / lines.size())
@@ -230,47 +291,47 @@ func account_view() -> void:
 	var email := str(connected.get("user_email")) if connected != null else ""
 	var header_y := area.position.y+28
 	lettering(_account_subtitle(),Vector2(216,header_y),33,360,DEEP)
-	var sub := email if (signed_in and not email.is_empty()) else "Optional cloud sync across devices."
+	var google := _can_sign_in("google")
+	var apple := _can_sign_in("apple")
+	var local_only := not signed_in and not google and not apple
+	var sub := "Progress is saved on this device." if local_only else "Sign in to merge this journal with the cloud."
+	if signed_in:
+		sub=email if not email.is_empty() else "Your journal is linked to this account."
 	if not err_msg.is_empty():
 		sub=err_msg
 	small(sub,216,header_y+30,17,360,ROSE[0] if not err_msg.is_empty() else PLUM)
 	var actions: Array[Array] = []
-	if signed_in:
-		actions.append(["Sync now","sync_now",func() -> void:
-			if not busy and connected != null:
-				connected.call("sync_now")
-		,GOLD,"again"])
-		if has_pgs:
-			actions.append(["Play Games","account_pgs",func() -> void:
-				if connected != null:
-					connected.call("show_platform_achievements")
-			,JADE,"heart"])
-		actions.append(["Sign out","sign_out",func() -> void:
-			if not busy and connected != null:
-				connected.call("sign_out")
-		,CREAM,"back"])
-		actions.append(["Delete account","delete_account",goto.bind("delete_confirm"),ROSE,"close"])
-	else:
-		actions.append(["Sign in with Google","signin_google",func() -> void:
-			if not busy and connected != null:
-				connected.call("sign_in_with_google")
-			elif connected == null:
-				say("Cloud sync unavailable.")
-		,GOLD,"play"])
+	if not busy:
+		if signed_in:
+			actions.append(["Sync now","sync_now",connected.call.bind("sync_now"),GOLD,"again"])
+		elif google:
+			actions.append(["Sign in with Google","signin_google",connected.call.bind("sign_in_with_google"),GOLD,"play"])
+		if not signed_in and apple:
+			actions.append(["Sign in with Apple","signin_apple",connected.call.bind("sign_in_with_apple"),JADE,""])
 		if has_pgs:
 			var pgs_in := bool(connected.call("is_platform_games_signed_in"))
-			actions.append(["Play Games" if pgs_in else "Sign in · Play Games","account_pgs",func() -> void:
-				if connected != null:
-					if pgs_in:
-						connected.call("show_platform_achievements")
-					else:
-						connected.call("sign_in_platform_games")
-			,JADE,"heart"])
-		actions.append(["Privacy policy","privacy_policy",_open_privacy,CREAM,"book"])
-	var btn_h := 54.0
-	var gap := 14.0
+			var action := "show_platform_achievements" if pgs_in else "sign_in_platform_games"
+			var provider := str(connected.call("platform_games_name"))
+			actions.append([provider if pgs_in else "Sign in · " + provider,"account_pgs",connected.call.bind(action),JADE,"heart"])
+		if signed_in:
+			actions.append(["Sign out","sign_out",connected.call.bind("sign_out"),CREAM,"back"])
+			actions.append(["Delete account","delete_account",goto.bind("delete_confirm"),ROSE,"close"])
+	actions.append(["Privacy policy","privacy_policy",goto.bind("privacy"),CREAM,"book"])
+	var gap := 10.0 if actions.size()>4 else 14.0
+	var btn_h := minf(54.0,(area.size.y-104-(actions.size()-1)*gap)/actions.size())
 	var total_h := actions.size()*btn_h + maxi(0,actions.size()-1)*gap
-	var start_y := area.position.y+96+maxf(0.0,(area.size.y-112-total_h)*0.5)
+	var start_y := area.position.y+88+maxf(0.0,(area.size.y-106-total_h)*0.5)
+	if local_only:
+		start_y=area.end.y-total_h-28
+		var y := (area.position.y+84+start_y)*0.5
+		var room := start_y-area.position.y-84
+		if room>=245:
+			sitting(Vector2(216,y-65),minf(135,room*0.42),0)
+			y+=room*0.16
+		box(Rect2(48,y-44,336,2),SEAM)
+		lettering("%d / %d walks"%[complete.size(),book.originals.size()],Vector2(216,y-13),34,350,DEEP)
+		small("%d bandanas earned"%maxi(0,book.unlocked.size()-1),216,y+17,18,352,PLUM)
+		small("No cloud backup in this build.",216,y+48,16,352,MUTED)
 	for i in actions.size():
 		var item: Array=actions[i]
 		button(Rect2(36,start_y+i*(btn_h+gap),360,btn_h),item[0],item[1],item[2],item[3],item[4],30)
@@ -339,7 +400,7 @@ func _needs_idle_redraw() -> bool:
 	# Keep 100% static screens at 0 Hz (battery/low-processor friendly), while
 	# letting active ambient petals, glints, and butterflies run smoothly at ~55 fps.
 	match screen:
-		"settings","licenses","account","delete_confirm","directory","confirm","card","lost":
+		"settings","licenses","account","privacy","delete_confirm","directory","confirm","card","lost":
 			return false
 		"walk":
 			if not ambient_motion or board.riding:
@@ -424,6 +485,7 @@ func _draw() -> void:
 		"settings": settings_view()
 		"licenses": licenses_view()
 		"account": account_view()
+		"privacy": _privacy_view()
 		"delete_confirm": delete_confirm_view()
 		"confirm": confirm_view()
 		"world": world_view()
@@ -513,7 +575,11 @@ func drag_to(pos: Vector2) -> void:
 
 func swipe(direction: int) -> void:
 	match screen:
-		"world": turn_chart(direction)
+		"world":
+			if world_zoom>1.0:
+				pan_world(Vector2(-70*direction,0))
+			else:
+				turn_chart(direction)
 		"map": open_section(section_id+direction)
 		"directory": turn_page(direction)
 		"album":
@@ -637,7 +703,7 @@ func back() -> void:
 		"lost","won": exit_walk()
 		"profile": goto("album")
 		"account": goto("settings")
-		"delete_confirm": goto("account")
+		"privacy","delete_confirm": goto("account")
 		"card": goto("won")
 		"guide": goto(guide_from)
 		_: goto("title")

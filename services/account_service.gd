@@ -1,7 +1,7 @@
 extends Node
 
 ## Coordinates offline-first persistence, optional Supabase Auth + cloud sync,
-## and platform game achievements (Google Play Games v2 / future Game Center).
+## and platform game achievements (Google Play Games v2 / Game Center).
 ## Zero credentials are hardcoded: supply values via `connected_play.json` or
 ## environment variables.
 
@@ -11,10 +11,8 @@ const Designs := preload("res://core/designs.gd")
 const PlatformGames := preload("res://services/platform_games.gd")
 const SupabaseClient := preload("res://services/supabase_client.gd")
 
-const CONFIG_PATHS := ["user://connected_play.json", "res://connected_play.json"]
-const SESSION_SECRET_KEY := "supabase_session_v1"
-const DEFAULT_PRIVACY_URL := "https://turingpath.org/privacy"
-const DEFAULT_DELETION_URL := "https://turingpath.org/account-deletion"
+const CONFIG_PATH := "res://connected_play.json"
+const SESSION_SECRET_KEY := "supabase_session_v2"
 const RESUME_COOLDOWN_SEC := 30
 
 signal state_changed
@@ -28,8 +26,9 @@ var session_fallback_path := "user://account_session.json"
 var ach_cache_path := "user://ach_sync.json"
 
 var google_web_client_id := ""
-var privacy_url := DEFAULT_PRIVACY_URL
-var account_deletion_url := DEFAULT_DELETION_URL
+var privacy_url := ""
+var account_deletion_url := ""
+var apple_sign_in := false
 var provider_achievement_ids: Dictionary = Achievements.default_provider_ids()
 
 var user_id := ""
@@ -39,8 +38,10 @@ var _access_token := ""
 var _refresh_token := ""
 var _expires_at := 0
 var _pending_nonce_raw := ""
-var _pending_link_mode := false
+var _pending_provider := ""
+var _pgs_pending_user := ""
 var _pgs_bound_for_user := ""
+var _sync_state_valid := true
 var _last_resume_check := 0
 
 var auth_in_flight := false
@@ -68,24 +69,26 @@ func _ready() -> void:
 	platform_games.achievements_loaded.connect(_on_pgs_achievements_loaded)
 	platform_games.server_auth_code_received.connect(_on_pgs_server_auth_code)
 	platform_games.google_id_token_received.connect(_on_google_id_token_received)
+	platform_games.apple_id_token_received.connect(_on_apple_id_token_received)
 
 func _load_runtime_config() -> void:
+	# A writable per-user configuration must never redirect credentials.
 	var cfg := {}
-	for path: String in CONFIG_PATHS:
-		if FileAccess.file_exists(path):
-			var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(path))
-			if parsed is Dictionary:
-				cfg = parsed
-				break
+	if FileAccess.file_exists(CONFIG_PATH):
+		var json := JSON.new()
+		if json.parse(FileAccess.get_file_as_string(CONFIG_PATH)) != OK or not (json.data is Dictionary):
+			return
+		cfg = json.data
+	apple_sign_in = cfg.get("apple_sign_in", false) == true
 	var url := str(cfg.get("supabase_url", OS.get_environment("TURING_SUPABASE_URL"))).strip_edges()
 	var key := str(cfg.get("supabase_publishable_key", OS.get_environment("TURING_SUPABASE_PUBLISHABLE_KEY"))).strip_edges()
 	client.configure(url, key)
 	google_web_client_id = str(cfg.get("google_web_client_id", OS.get_environment("TURING_GOOGLE_WEB_CLIENT_ID"))).strip_edges()
 	var priv := str(cfg.get("privacy_url", OS.get_environment("TURING_PRIVACY_URL"))).strip_edges()
-	if priv.begins_with("https://"):
+	if SupabaseClient.is_https_url(priv):
 		privacy_url = priv
 	var del_url := str(cfg.get("account_deletion_url", OS.get_environment("TURING_ACCOUNT_DELETION_URL"))).strip_edges()
-	if del_url.begins_with("https://"):
+	if SupabaseClient.is_https_url(del_url):
 		account_deletion_url = del_url
 	var raw_ids: Variant = cfg.get("achievement_ids", {})
 	if raw_ids is Dictionary:
@@ -97,16 +100,36 @@ func _load_runtime_config() -> void:
 				var target_map: Dictionary = provider_achievement_ids[pkey]
 				var src_map: Dictionary = table
 				for ach_key: Variant in src_map:
-					target_map[str(ach_key)] = str(src_map[ach_key])
+					if target_map.has(ach_key) and src_map[ach_key] is String:
+						target_map[ach_key] = src_map[ach_key].strip_edges()
 
 func is_cloud_configured() -> bool:
-	return client.is_configured()
+	return _sync_state_valid and client.is_configured()
+
+func can_sign_in_google() -> bool:
+	return is_cloud_configured() and platform_games.supports_google_id_token() and \
+		platform_games.supports_secure_storage() and \
+		RegEx.create_from_string("^[0-9]+-[a-zA-Z0-9_-]+[.]apps[.]googleusercontent[.]com$").search(google_web_client_id) != null
+
+func can_sign_in_apple() -> bool:
+	return apple_sign_in and is_cloud_configured() and platform_games.supports_apple_id_token() and platform_games.supports_secure_storage()
+
+func is_busy() -> bool:
+	return auth_in_flight or sync_in_flight or delete_in_flight
 
 func is_signed_in() -> bool:
 	return not user_id.is_empty() and not _refresh_token.is_empty()
 
+func platform_games_name() -> String:
+	return "Game Center" if platform_games.provider_name() == "ios" else "Play Games"
+
 func has_platform_games() -> bool:
-	return platform_games != null and platform_games.is_available()
+	if platform_games == null or not platform_games.is_available():
+		return false
+	for value: String in provider_achievement_ids.get(platform_games.provider_name(), {}).values():
+		if not value.is_empty():
+			return true
+	return false
 
 func is_platform_games_signed_in() -> bool:
 	return has_platform_games() and platform_games.is_signed_in()
@@ -120,6 +143,8 @@ func status_summary() -> String:
 		return "Syncing..."
 	if is_signed_in():
 		var label := auth_provider.capitalize() if not auth_provider.is_empty() else "Cloud"
+		if not last_error.is_empty() or bool(sync_state.get("dirty", false)):
+			return "Sync pending · " + label
 		return "Synced · " + label if last_sync_at > 0 else "Signed in · " + label
 	return "Offline on this device"
 
@@ -147,14 +172,16 @@ func mark_dirty() -> void:
 	_save_sync_state()
 
 func sync_achievements(book: Designs, profile: ConfigFile, complete: Dictionary) -> Array[Dictionary]:
-	if book == null or profile == null:
+	if book == null or profile == null or not is_platform_games_signed_in():
 		return []
 	var evaluated := Achievements.evaluate(book, profile, complete)
 	return platform_games.sync_evaluated(evaluated, provider_achievement_ids, ach_cache_path)
 
 func show_platform_achievements() -> void:
-	if has_platform_games():
+	if is_platform_games_signed_in():
 		platform_games.show_achievements_ui()
+	else:
+		sign_in_platform_games()
 
 func sign_in_platform_games() -> void:
 	if has_platform_games():
@@ -171,97 +198,146 @@ func on_app_resumed(book: Designs, profile: ConfigFile, complete: Dictionary) ->
 	if is_signed_in() and is_cloud_configured() and not sync_in_flight and not auth_in_flight:
 		sync_now()
 
-func sign_in_with_google(link_existing: bool = false) -> void:
-	if auth_in_flight:
-		return
-	last_error = ""
-	if not is_cloud_configured():
-		last_error = "Cloud sign-in is not configured in this build."
-		state_changed.emit()
-		return
-	if not platform_games.supports_google_id_token():
-		last_error = "Native Google Sign-In requires the Android Gradle build."
-		state_changed.emit()
-		return
-	if google_web_client_id.is_empty():
-		last_error = "Google Web Client ID is not configured."
-		state_changed.emit()
-		return
-	auth_in_flight = true
-	_pending_link_mode = link_existing and is_signed_in()
-	var nonce := SupabaseClient.generate_nonce_pair()
-	_pending_nonce_raw = str(nonce.raw)
-	state_changed.emit()
-	platform_games.request_google_id_token(google_web_client_id, str(nonce.hashed))
+func sign_in_with_google() -> void:
+	if can_sign_in_google():
+		_begin_sign_in("google")
 
-func sign_in_with_apple_id_token(id_token: String, raw_nonce: String, link_existing: bool = false) -> void:
-	if auth_in_flight or id_token.is_empty():
-		return
-	last_error = ""
-	if not is_cloud_configured():
-		last_error = "Cloud sign-in is not configured in this build."
-		state_changed.emit()
+func sign_in_with_apple() -> void:
+	if can_sign_in_apple():
+		_begin_sign_in("apple")
+
+func _begin_sign_in(provider: String) -> void:
+	if is_busy() or is_signed_in():
 		return
 	auth_in_flight = true
+	last_error = ""
+	_pending_provider = provider
+	var nonce := SupabaseClient.generate_nonce_pair()
+	_pending_nonce_raw = nonce.raw
 	state_changed.emit()
-	var link_jwt := ""
-	if link_existing and is_signed_in():
-		if await _ensure_fresh_access_token():
-			link_jwt = _access_token
-	var resp := await client.sign_in_with_id_token("apple", id_token, raw_nonce, "", link_jwt)
-	_finish_auth_response(resp, "apple")
+	if provider == "apple":
+		platform_games.request_apple_id_token(nonce.hashed)
+	else:
+		platform_games.request_google_id_token(google_web_client_id, nonce.hashed)
+
+func _on_google_id_token_received(token: String, error: String) -> void:
+	_complete_sign_in("google", token, "", error)
+
+func _on_apple_id_token_received(token: String, code: String, error: String) -> void:
+	_complete_sign_in("apple", token, code, error)
+
+func _complete_sign_in(provider: String, token: String, code: String, error: String) -> void:
+	# Ignore duplicate, out-of-order or unsolicited native callbacks.
+	if not auth_in_flight or provider != _pending_provider or _pending_nonce_raw.is_empty():
+		return
+	var raw_nonce := _pending_nonce_raw
+	_pending_nonce_raw = ""
+	_pending_provider = ""
+	if not error.is_empty() or token.is_empty() or (provider == "apple" and code.is_empty()):
+		_auth_failed("Sign-in cancelled or unavailable.")
+		return
+	var response := await client.sign_in_with_id_token(provider, token, raw_nonce)
+	if not response.get("ok", false) or not _valid_session(response.get("data")):
+		_auth_failed("Sign-in failed. Please try again.")
+		return
+	var data: Dictionary = response.data
+	if provider == "apple":
+		# The single-use code belongs on the server. Never save it on device.
+		var stored := await client.invoke_function("register-apple", data.access_token, {"code": code})
+		if not _function_succeeded(stored, "registered"):
+			await client.sign_out(data.access_token)
+			_auth_failed("Apple setup failed. Please sign in again.")
+			return
+	if not _apply_session_payload(data, provider):
+		await client.sign_out(data.access_token)
+		_auth_failed("Could not store your session securely.")
+		return
+	auth_in_flight = false
+	state_changed.emit()
+	sync_now()
+
+func _auth_failed(message: String) -> void:
+	auth_in_flight = false
+	last_error = message
+	state_changed.emit()
+
+static func _function_succeeded(response: Dictionary, field: String) -> bool:
+	var data: Variant = response.get("data")
+	return response.get("ok", false) == true and data is Dictionary and data.get(field) == true
 
 func sign_out() -> void:
-	last_error = ""
-	if not _access_token.is_empty() and is_cloud_configured():
-		await client.sign_out(_access_token)
+	if is_busy() or not is_signed_in():
+		return
+	var old_token := _access_token
 	_clear_session()
+	last_error = ""
 	state_changed.emit()
+	if not old_token.is_empty() and is_cloud_configured():
+		await client.sign_out(old_token)
+
+func _owner_key() -> String:
+	return (client.supabase_url + "/" + user_id).sha256_text()
 
 func sync_now() -> bool:
-	if sync_in_flight or not is_signed_in() or not is_cloud_configured():
+	if is_busy() or not is_signed_in() or not is_cloud_configured():
 		return false
 	if _active_book == null or _active_profile == null:
+		return false
+	# A single local journal may only auto-sync with its original account.
+	var owner := _owner_key()
+	if sync_state.get("owner", owner) != owner:
+		last_error = "This save belongs to a different account."
+		state_changed.emit()
 		return false
 	sync_in_flight = true
 	last_error = ""
 	state_changed.emit()
-
 	if not await _ensure_fresh_access_token():
-		sync_in_flight = false
-		state_changed.emit()
-		return false
-
+		return _sync_failed(last_error)
 	var snapshot := SyncMerge.build_local_snapshot(_active_book, _active_profile, sync_state)
-	_save_sync_state()
-	var resp := await client.sync_player_state(_access_token, snapshot)
+	sync_state["owner"] = owner
+	sync_state["dirty"] = true
+	if not _save_sync_state():
+		return _sync_failed("Could not save sync details on this device.")
+	var response := await client.sync_player_state(_access_token, snapshot)
+	if not response.get("ok", false):
+		if response.get("status") == 401:
+			_expires_at = 0
+		return _sync_failed("Could not sync. Your save stays here.")
+	var remote: Variant = response.get("data")
+	if not SupabaseClient.is_snapshot(remote):
+		return _sync_failed("Cloud data could not be read.")
+	# A walk or profile edit can finish while the network request is pending.
+	# Re-read the local state and queue a second upload if it changed.
+	var latest := SyncMerge.build_local_snapshot(_active_book, _active_profile, sync_state)
+	var changed := latest != snapshot
+	var merged := SyncMerge.merge(latest, remote, _active_book.originals.size())
+	var applied := SyncMerge.apply_merged_snapshot(_active_book, _active_profile, sync_state, merged)
+	cloud_merged.emit(applied)
+	if not _active_book.progress_error.is_empty():
+		return _sync_failed("Could not save cloud progress here.")
+	sync_state["dirty"] = changed
+	sync_state["last_sync_at"] = int(Time.get_unix_time_from_system())
+	if not _save_sync_state():
+		return _sync_failed("Could not save sync details on this device.")
+	last_sync_at = sync_state.last_sync_at
 	sync_in_flight = false
-	if not bool(resp.get("ok", false)):
-		last_error = str(resp.get("error", "Cloud sync failed."))
-		state_changed.emit()
-		return false
-
-	var remote_data: Variant = resp.get("data", {})
-	if remote_data is Dictionary and not (remote_data as Dictionary).is_empty():
-		var merged := SyncMerge.merge(snapshot, remote_data as Dictionary, _active_book.originals.size())
-		var applied := SyncMerge.apply_merged_snapshot(_active_book, _active_profile, sync_state, merged)
-		last_sync_at = int(Time.get_unix_time_from_system())
-		sync_state["dirty"] = false
-		sync_state["last_sync_at"] = last_sync_at
-		_save_sync_state()
-		cloud_merged.emit(applied)
-		sync_achievements(_active_book, _active_profile, _active_complete)
-	else:
-		last_sync_at = int(Time.get_unix_time_from_system())
-		sync_state["dirty"] = false
-		sync_state["last_sync_at"] = last_sync_at
-		_save_sync_state()
+	sync_achievements(_active_book, _active_profile, _active_complete)
 	_maybe_bind_pgs_player()
 	state_changed.emit()
+	if changed:
+		sync_now.call_deferred()
 	return true
 
+func _sync_failed(message: String) -> bool:
+	last_error = message
+	sync_in_flight = false
+	sync_state["dirty"] = true
+	state_changed.emit()
+	return false
+
 func delete_account(wipe_local: bool = false) -> void:
-	if delete_in_flight or not is_signed_in() or not is_cloud_configured():
+	if is_busy() or not is_signed_in() or not is_cloud_configured():
 		return
 	delete_in_flight = true
 	last_error = ""
@@ -275,12 +351,16 @@ func delete_account(wipe_local: bool = false) -> void:
 
 	var resp := await client.invoke_function("delete-account", _access_token, {})
 	delete_in_flight = false
-	if not bool(resp.get("ok", false)):
-		last_error = str(resp.get("error", "Could not delete account."))
+	if not _function_succeeded(resp, "deleted"):
+		last_error = "Sign in with Apple again before deleting." if resp.get("status") == 409 else "Deletion failed. Please try again."
 		account_deleted.emit(false, last_error)
 		state_changed.emit()
 		return
 
+	if sync_state.get("owner") == _owner_key():
+		sync_state.erase("owner")
+		sync_state.erase("last_sync_at")
+		_save_sync_state()
 	_clear_session()
 	if wipe_local:
 		_wipe_local_sync_files()
@@ -296,64 +376,56 @@ func _ensure_fresh_access_token() -> bool:
 		return false
 	var resp := await client.refresh_session(_refresh_token)
 	if not bool(resp.get("ok", false)):
-		last_error = str(resp.get("error", "Session expired. Please sign in again."))
+		last_error = "Could not refresh your session."
 		if int(resp.get("status", 0)) in [400, 401]:
 			_clear_session()
 		return false
-	_apply_session_payload(resp.get("data", {}), auth_provider)
-	return not _access_token.is_empty()
+	var data: Variant = resp.get("data")
+	if not _valid_session(data) or data.user.id != user_id or not _apply_session_payload(data, auth_provider):
+		_clear_session()
+		last_error = "Please sign in again."
+		return false
+	return true
 
-func _on_google_id_token_received(id_token: String, error: String) -> void:
-	if id_token.is_empty():
-		auth_in_flight = false
-		_pending_nonce_raw = ""
-		_pending_link_mode = false
-		last_error = error if not error.is_empty() else "Sign-in cancelled."
-		state_changed.emit()
-		return
-	var link_jwt := ""
-	if _pending_link_mode and is_signed_in():
-		if await _ensure_fresh_access_token():
-			link_jwt = _access_token
-	var nonce_raw := _pending_nonce_raw
-	_pending_nonce_raw = ""
-	_pending_link_mode = false
-	var resp := await client.sign_in_with_id_token("google", id_token, nonce_raw, "", link_jwt)
-	_finish_auth_response(resp, "google")
+static func _valid_session(data: Variant) -> bool:
+	if not data is Dictionary or not data.get("user") is Dictionary:
+		return false
+	for token: Variant in [data.get("access_token"), data.get("refresh_token"), data.user.get("id")]:
+		if not token is String or token.is_empty() or token.contains("\n") or token.contains("\r"):
+			return false
+	return data.get("expires_in", 3600) is float or data.get("expires_in", 3600) is int
 
-func _finish_auth_response(resp: Dictionary, provider: String) -> void:
-	auth_in_flight = false
-	if not bool(resp.get("ok", false)):
-		last_error = str(resp.get("error", "Sign-in failed."))
-		state_changed.emit()
-		return
-	_apply_session_payload(resp.get("data", {}), provider)
-	last_error = ""
-	state_changed.emit()
-	sync_now()
-
-func _apply_session_payload(data: Variant, fallback_provider: String) -> void:
-	if not (data is Dictionary):
-		return
-	var payload: Dictionary = data
-	_access_token = str(payload.get("access_token", _access_token))
-	_refresh_token = str(payload.get("refresh_token", _refresh_token))
-	var expires_in := int(payload.get("expires_in", 3600))
-	_expires_at = int(payload.get("expires_at", int(Time.get_unix_time_from_system()) + expires_in))
-	var user_obj: Variant = payload.get("user", {})
-	if user_obj is Dictionary:
-		var u: Dictionary = user_obj
-		user_id = str(u.get("id", user_id))
-		user_email = str(u.get("email", user_email))
-		var meta: Variant = u.get("app_metadata", {})
-		if meta is Dictionary:
-			auth_provider = str((meta as Dictionary).get("provider", fallback_provider))
-	if auth_provider.is_empty():
-		auth_provider = fallback_provider
-	_save_session()
+func _apply_session_payload(data: Dictionary, provider: String) -> bool:
+	# Persist only the rotating refresh token. Revalidate it after launch.
+	var marker := SyncMerge.generate_uuid_v4()
+	var raw := JSON.stringify({
+		"marker": marker, "project": client.supabase_url, "user_id": data.user.id,
+		"provider": provider, "refresh_token": data.refresh_token,
+	})
+	if not platform_games.supports_secure_storage() or not platform_games.write_secret(SESSION_SECRET_KEY, raw):
+		return false
+	# Match the secure item to this installation. An orphaned Keychain item
+	# after uninstall or a failed secure deletion cannot restore a session.
+	sync_state["session_marker"] = marker
+	if not _save_sync_state():
+		platform_games.delete_secret(SESSION_SECRET_KEY)
+		sync_state.erase("session_marker")
+		return false
+	_access_token = data.access_token
+	_refresh_token = data.refresh_token
+	_expires_at = int(Time.get_unix_time_from_system()) + int(data.get("expires_in", 3600))
+	user_id = data.user.id
+	user_email = data.user.email if data.user.get("email") is String else ""
+	auth_provider = provider
+	last_sync_at = int(sync_state.get("last_sync_at", 0)) if sync_state.get("owner") == _owner_key() else 0
+	return true
 
 func _on_pgs_auth_changed(authenticated: bool) -> void:
 	if authenticated:
+		# The Play Games profile can change outside the app. Rebuild the
+		# local cache from the current provider on every authentication.
+		if FileAccess.file_exists(ach_cache_path):
+			DirAccess.remove_absolute(ach_cache_path)
 		platform_games.load_achievements(false)
 		if _active_book != null and _active_profile != null:
 			sync_achievements(_active_book, _active_profile, _active_complete)
@@ -361,7 +433,7 @@ func _on_pgs_auth_changed(authenticated: bool) -> void:
 	state_changed.emit()
 
 func _on_pgs_achievements_loaded(items: Array) -> void:
-	if not items.is_empty():
+	if not items.is_empty() and is_platform_games_signed_in():
 		platform_games.hydrate_from_provider(items, provider_achievement_ids, ach_cache_path)
 	if _active_book != null and _active_profile != null:
 		sync_achievements(_active_book, _active_profile, _active_complete)
@@ -369,62 +441,73 @@ func _on_pgs_achievements_loaded(items: Array) -> void:
 func _maybe_bind_pgs_player() -> void:
 	if not is_signed_in() or not is_platform_games_signed_in() or not is_cloud_configured():
 		return
-	if google_web_client_id.is_empty() or _pgs_bound_for_user == user_id:
+	if is_busy() or not can_sign_in_google() or _pgs_bound_for_user == user_id or not _pgs_pending_user.is_empty() or sync_state.get("owner") != _owner_key():
 		return
+	_pgs_pending_user = user_id
 	platform_games.request_server_auth_code(google_web_client_id, false)
 
 func _on_pgs_server_auth_code(auth_code: String, error: String) -> void:
-	if auth_code.is_empty() or not error.is_empty() or not is_signed_in():
+	var pending := _pgs_pending_user
+	_pgs_pending_user = ""
+	if pending.is_empty() or pending != user_id or auth_code.is_empty() or not error.is_empty() or not is_signed_in():
 		return
-	if not await _ensure_fresh_access_token():
+	if _access_token.is_empty() or _expires_at <= int(Time.get_unix_time_from_system()) + 60:
 		return
 	var resp := await client.invoke_function("bind-pgs", _access_token, {"auth_code": auth_code})
-	if bool(resp.get("ok", false)):
-		_pgs_bound_for_user = user_id
+	if _function_succeeded(resp, "pgs_bound") and user_id == pending:
+		_pgs_bound_for_user = pending
 
 func _load_sync_state() -> void:
 	if FileAccess.file_exists(sync_state_path):
-		var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(sync_state_path))
-		if parsed is Dictionary:
-			sync_state = parsed
-			last_sync_at = int(sync_state.get("last_sync_at", 0))
+		var json := JSON.new()
+		if json.parse(FileAccess.get_file_as_string(sync_state_path)) != OK or not json.data is Dictionary or not _valid_sync_state(json.data):
+			_sync_state_valid = false
+			last_error = "Sync details unavailable. Play offline."
+			return
+		sync_state = json.data
 	SyncMerge.ensure_device_id(sync_state)
 
-func _save_sync_state() -> void:
-	_write_json_atomic(sync_state_path, sync_state)
+static func _valid_sync_state(data: Dictionary) -> bool:
+	if not data.get("device_id") is String or data.device_id.is_empty():
+		return false
+	if not data.get("device_stats", {}) is Dictionary or not data.get("last_stat_totals", {}) is Dictionary:
+		return false
+	var buckets: Array = data.get("device_stats", {}).values()
+	buckets.append(data.get("last_stat_totals", {}))
+	for bucket: Variant in buckets:
+		if not bucket is Dictionary:
+			return false
+		for n: Variant in bucket.values():
+			if not SupabaseClient._nonnegative(n):
+				return false
+	return SupabaseClient._nonnegative(data.get("last_sync_at", 0))
+
+func _save_sync_state() -> bool:
+	return _sync_state_valid and _write_json_atomic(sync_state_path, sync_state)
 
 func _load_session() -> void:
-	var raw := ""
-	if platform_games.supports_secure_storage():
-		raw = platform_games.read_secret(SESSION_SECRET_KEY)
-	elif FileAccess.file_exists(session_fallback_path):
-		raw = FileAccess.get_file_as_string(session_fallback_path)
-	if raw.is_empty():
+	# Never read or create the obsolete plaintext fallback.
+	if FileAccess.file_exists(session_fallback_path):
+		DirAccess.remove_absolute(session_fallback_path)
+	if not is_cloud_configured() or not platform_games.supports_secure_storage():
 		return
-	var parsed: Variant = JSON.parse_string(raw)
-	if not (parsed is Dictionary):
+	platform_games.delete_secret("supabase_session_v1")
+	var raw: String = platform_games.read_secret(SESSION_SECRET_KEY)
+	var json := JSON.new()
+	if raw.is_empty() or json.parse(raw) != OK or not json.data is Dictionary:
 		return
-	var data: Dictionary = parsed
-	user_id = str(data.get("user_id", ""))
-	user_email = str(data.get("user_email", ""))
-	auth_provider = str(data.get("auth_provider", ""))
-	_refresh_token = str(data.get("refresh_token", ""))
-	_access_token = str(data.get("access_token", ""))
-	_expires_at = int(data.get("expires_at", 0))
-
-func _save_session() -> void:
-	var raw := JSON.stringify({
-		"user_id": user_id,
-		"user_email": user_email,
-		"auth_provider": auth_provider,
-		"refresh_token": _refresh_token,
-		"access_token": _access_token,
-		"expires_at": _expires_at,
-	})
-	if platform_games.supports_secure_storage():
-		platform_games.write_secret(SESSION_SECRET_KEY, raw)
-	else:
-		_write_json_atomic(session_fallback_path, JSON.parse_string(raw))
+	var data: Dictionary = json.data
+	if not sync_state.has("session_marker") or data.get("marker") != sync_state.session_marker:
+		return
+	if data.get("project") != client.supabase_url:
+		return
+	if not ((data.get("provider") == "apple" and can_sign_in_apple()) or (data.get("provider") == "google" and can_sign_in_google())):
+		return
+	if not data.get("user_id") is String or not data.get("refresh_token") is String:
+		return
+	user_id = data.user_id
+	auth_provider = data.provider
+	_refresh_token = data.refresh_token
 
 func _clear_session() -> void:
 	user_id = ""
@@ -434,6 +517,9 @@ func _clear_session() -> void:
 	_refresh_token = ""
 	_expires_at = 0
 	_pgs_bound_for_user = ""
+	sync_state.erase("session_marker")
+	_save_sync_state()
+	last_sync_at = 0
 	if platform_games.supports_secure_storage():
 		platform_games.delete_secret(SESSION_SECRET_KEY)
 	if FileAccess.file_exists(session_fallback_path):
@@ -447,16 +533,15 @@ func _wipe_local_sync_files() -> void:
 	last_sync_at = 0
 	SyncMerge.ensure_device_id(sync_state)
 
-static func _write_json_atomic(path: String, data: Dictionary) -> void:
+static func _write_json_atomic(path: String, data: Dictionary) -> bool:
 	if DirAccess.make_dir_recursive_absolute(path.get_base_dir()) != OK:
-		return
+		return false
 	var temp := path + ".%d.tmp" % OS.get_process_id()
 	var file := FileAccess.open(temp, FileAccess.WRITE)
 	if file == null:
-		return
+		return false
 	file.store_string(JSON.stringify(data, "  ") + "\n")
 	file.flush()
 	var err := file.get_error()
 	file.close()
-	if err == OK:
-		DirAccess.rename_absolute(temp, path)
+	return err == OK and DirAccess.rename_absolute(temp, path) == OK

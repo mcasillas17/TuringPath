@@ -14,6 +14,22 @@ var _modal_stack: Array[Dictionary] = []
 var _transition_tween: Tween = null
 var ambient_motion := true
 
+## The illustrated views share one persistent canvas. Navigate without
+## rebuilding its board, input focus or in-progress travel animations.
+func mount_canvas(canvas: Control, initial: String) -> void:
+	assert(_active_node == null)
+	_active_node = canvas
+	_active_id = initial
+	add_child(canvas)
+
+func navigate_canvas(id: String) -> void:
+	if id == _active_id:
+		return
+	var previous := _active_id
+	clear_modals()
+	_active_id = id
+	screen_changed.emit(previous, id)
+
 func register_screen(id: String, scene: PackedScene) -> void:
 	_factories[id] = scene
 

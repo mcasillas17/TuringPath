@@ -143,7 +143,7 @@ func world_coverage() -> void:
 				if area>0:
 					press("area_next")
 					app._process(.55)
-					await frame("")
+					await frame("detail%d"%area if first==0 and form=="phone" else "")
 				check(app.area_id()==area and not app.overview,"Browse the seven subworlds")
 				paintings[app.chart.resource_path]=true
 				var starts := [0,2,4,8,10,12,14,16]
@@ -267,6 +267,36 @@ func world_coverage() -> void:
 			check(app.focus_index==index and app.route_index==resume,"Reach walk %d"%(index+1))
 	app.ambient_motion=true
 
+func replay_coverage() -> void:
+	fit("phone")
+	# Find after a replay must move the departure point with the marker.
+	for index in 10:
+		app.complete[index]=true
+	app.chapters[0].count=10
+	app.route_index=10
+	app.arrive(0,false)
+	app.goto("world")
+	await frame("")
+	press("locate")
+	await frame("find-after-replay")
+	check(app.world_stop==1 and app.departure_pin(1)==1 and app.selected==0,"Find locates Marymoor and preserves the replay bookmark")
+	press("place1")
+	app._process(.18)
+	await frame("open-after-replay")
+	check(app.journey==null and app.dive_to==1,"Tapping Marymoor zooms in without walking from Home")
+	app._process(.5)
+	check(app.screen=="map" and app.selected==10,"The occupied stop opens its local trail")
+	app.arrive(0,false)
+	app.goto("title")
+	app.goto("world")
+	app.enter_place(0)
+	check(app.journey!=null and app.journey.position.is_equal_approx(app.world_pin(1)),"Title Map also starts journeys from the campaign marker")
+	app.back()
+	app.goto("title")
+	app.travel(10)
+	check(app.journey!=null and app.last_chapter==0 and app.journey.position.is_equal_approx(app.world_pin(0)),"A trip from Continue keeps the actual departure until arrival")
+	app.back()
+
 func stroll_coverage() -> void:
 	var resume := app.route_index
 	var bookmark: Variant=app.profile.get_value("walk","last",-1)
@@ -303,6 +333,7 @@ func stroll_coverage() -> void:
 	if not app.journey:
 		return
 	var trip := app.journey
+	check(app.map_stage.route_path.curve==trip.curve,"The stage and the walk share one Curve2D")
 	app._process(trip.lead+trip.duration*.25)
 	await frame("leave-home")
 	var before := app.world_at
@@ -314,6 +345,7 @@ func stroll_coverage() -> void:
 	app._process(trip.duration*.25)
 	await frame("bridge")
 	check(app.world_at.distance_to(before)>.04 and trip.position.distance_to(app.world_at)<.09,"Follow Turing across the bridge")
+	check(app.map_stage.follower.position.distance_to(trip.position*app.CHART_SIZE)<.1,"The map follower and Turing use the same distance")
 	check(app.last_chapter==0 and app.selected==9,"A trip commits only on arrival")
 	for shape: String in PHONES:
 		fit(shape)
@@ -349,6 +381,7 @@ func stroll_coverage() -> void:
 	app._process(app.journey.lead+app.journey.duration*.5)
 	await frame("pier")
 	check(app.journey.afloat(),"Take the ferry between Seattle and Alki")
+	check(app.map_stage.follower.position.distance_to(app.journey.position*app.CHART_SIZE)<.1,"The ferry follows the water crossing")
 	app.back()
 	app.arrive(10,false)
 	app.preview_stamp(14)
@@ -545,6 +578,7 @@ func tour() -> void:
 	app.audio.enabled=false
 	app.set_process(false)
 	app.board.set_process(false)
+	await replay_coverage()
 	app.clock=3.4
 	for label: String in PHONES:
 		fit(label)
@@ -556,6 +590,7 @@ func tour() -> void:
 	await park_return()
 	surface.queue_free()
 	await process_frame
+	check(PlaceBackdrop._pending_loads.is_empty(),"Closing the atlas collects all preloaded textures")
 	for file in DirAccess.get_files_at(folder):
 		DirAccess.remove_absolute(folder.path_join(file))
 	DirAccess.remove_absolute(folder)
