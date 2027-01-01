@@ -36,7 +36,7 @@ on:
         required: false
         default: false
       prerelease:
-        description: 'Mark GitHub Release as pre-release (auto-enabled for -* tags and playtest builds)'
+        description: 'Mark GitHub Release as pre-release (auto-enabled for -* tags, playtest, and debug builds)'
         type: boolean
         required: false
         default: false
@@ -137,12 +137,6 @@ jobs:
           if build_type not in {"release", "playtest", "debug"}:
               raise SystemExit(f"Unsupported build_type: {build_type!r}")
 
-          if should_release and build_type == "debug":
-              raise SystemExit(
-                  "Refusing to publish a debug-signed APK as a GitHub Release. "
-                  "Leave release_tag empty for a debug dry-run artifact, or choose build_type=release/playtest."
-              )
-
           if should_release and allow_unsigned:
               raise SystemExit(
                   "Refusing to publish an unsigned APK as a GitHub Release. "
@@ -197,7 +191,7 @@ jobs:
 
           abi_label = "universal" if android_universal else "arm64"
           app_id = "org.turingpath.game.playtest" if build_type == "playtest" else "org.turingpath.game"
-          prerelease = prerelease_input or build_type == "playtest" or ("-" in release_tag)
+          prerelease = prerelease_input or build_type in {"playtest", "debug"} or ("-" in release_tag)
 
           variant_suffix = ""
           if build_type == "playtest" and "playtest" not in file_tag.lower():
@@ -391,6 +385,8 @@ jobs:
             args+=(--android-release "$VERSION_CODE" --version-name "$VERSION_NAME")
           elif [ "$BUILD_TYPE" = "playtest" ]; then
             args+=(--android-playtest "$VERSION_CODE" --version-name "$VERSION_NAME")
+          else
+            args+=(--version-name "$VERSION_NAME")
           fi
 
           if [ "$ANDROID_UNIVERSAL" = "true" ]; then
@@ -566,6 +562,8 @@ jobs:
 
           if [ "$BUILD_TYPE" = "playtest" ]; then
             TITLE="Turing Path ${RELEASE_TAG} (Playtest)"
+          elif [ "$BUILD_TYPE" = "debug" ]; then
+            TITLE="Turing Path ${RELEASE_TAG} (Debug)"
           else
             TITLE="Turing Path ${RELEASE_TAG}"
           fi
@@ -573,6 +571,7 @@ jobs:
           NOTES_HEADER="$(python3 - <<'PY'
           import os
 
+          build_type = os.environ["BUILD_TYPE"]
           abi = "ARM64 + ARMv7 (universal)" if os.environ["ABI_LABEL"] == "universal" else "ARM64 (arm64-v8a)"
           apk = os.environ["APK_FILENAME"]
           size_mb = os.environ["APK_SIZE_MB"]
@@ -582,6 +581,18 @@ jobs:
           sha = os.environ["APK_SHA256"]
           licenses = os.environ["LICENSES_FILENAME"]
 
+          if build_type == "debug":
+              install_note = (
+                  f"Download `{apk}` on your Android device and open it to install. "
+                  f"This is a debug-signed pre-release APK built with a disposable debug key, so it cannot "
+                  f"update in place over a copy signed with a different key (uninstalling an existing copy may erase local saves). "
+              )
+          else:
+              install_note = (
+                  f"Download `{apk}` on your Android device and open it to install or update in place "
+                  f"(leave the existing app installed to preserve saved progress). "
+              )
+
           print(
               f"### Android APK\n\n"
               f"- **File:** `{apk}` ({size_mb} MB)\n"
@@ -589,10 +600,9 @@ jobs:
               f"- **Version:** `{ver_name}` (`versionCode` `{ver_code}`)\n"
               f"- **Architectures:** {abi}\n"
               f"- **SHA-256:** `{sha}`\n\n"
-              f"Download `{apk}` on your Android device and open it to install or update in place "
-              f"(leave the existing app installed to preserve saved progress). Verify downloads against "
-              f"`SHA256SUMS.txt`. Third-party engine and font notices are included inside the APK and "
-              f"in `{licenses}`."
+              f"{install_note}"
+              f"Verify downloads against `SHA256SUMS.txt`. Third-party engine and font notices are "
+              f"included inside the APK and in `{licenses}`."
           )
           PY
           )"
