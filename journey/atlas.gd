@@ -18,6 +18,7 @@ var selected := 0
 var route_index := 0
 var advanced_route := false
 var directory_page := 0
+var _directory_art: Array[Texture2D] = []
 var directory_from := "map"
 var zoom := 1.0
 var focus_index := 0
@@ -49,6 +50,8 @@ func goto(view: String) -> void:
 	# Only a new walk or a real completion starts its entrance again.
 	entering = not ((screen=="guide" and view in ["walk","lost"]) or
 		(screen=="confirm" and view=="walk") or (screen=="card" and view=="won"))
+	if view!="directory":
+		_directory_art.clear()
 	screen=view
 	age=0
 	velocity=Vector2.ZERO
@@ -222,6 +225,9 @@ func tour_page(tour: int) -> void:
 	queue_redraw()
 
 func directory_view() -> void:
+	# A page can span more sheets than the scenery cache. Keep each draw
+	# source alive until the next page takes over, including on idle frames.
+	var page_art: Array[Texture2D] = []
 	var top := 178.0
 	var page := floori(directory_page/4.0)
 	var pages := ceili(chapters.size()/4.0)
@@ -271,7 +277,7 @@ func directory_view() -> void:
 			paper_card(r,1 if held_id=="dest%d"%id else 3)
 		var photo := Rect2(27,r.position.y+10,104,r.size.y-20)
 		box(photo.grow(2),PLUM)
-		Places.backdrop(self,photo,c.place,0.14)
+		page_art.append(Places.backdrop(self,photo,c.place,0.14))
 		var text_x := 146.0
 		var text_w := 252.0
 		left_text(Places.name_of(c.place),text_x,cy-18,31,text_w,DEEP if target>=0 else PLUM,TITLE)
@@ -292,6 +298,7 @@ func directory_view() -> void:
 			if fill.size.x>0:
 				cut(fill,EMERALD,3)
 		touch(r,"dest%d"%id,travel.bind(target))
+	_directory_art=page_art
 
 func page_nav(center: Vector2, width: float, pages: int) -> void:
 	square(center.x-width/2+26,center.y,"prev",turn_page.bind(-1))

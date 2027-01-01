@@ -55,6 +55,7 @@ var overview_from := 0
 var map_stage: MapStage
 var chart: Texture2D:
 	get: return map_stage.map_sprite.texture if map_stage else null
+var _previous_chart: Texture2D
 var _clouds: Texture2D
 var cloud_time := 1.0
 
@@ -89,6 +90,7 @@ func goto(view: String) -> void:
 		journey=null
 		if map_stage and view!="directory":
 			map_stage.load_map_texture(null)
+			_previous_chart=null
 	elif not journey:
 		if screen=="title":
 			find_turing()
@@ -113,16 +115,13 @@ func show_chart(id: int, whole: bool, animate := true) -> void:
 	world_stop=id
 	overview=whole
 	var painting: String=("mexico" if region(id) else "washington") if whole else "area-"+Areas.FILES[area_id()]
-	# Only the displayed chart stays resident while exploring the atlas.
-	map_stage.load_map_texture(Places.load_texture("res://art/worlds/"+painting+".png"))
-	if not whole:
-		var idx := area_id()
-		for neighbor_step: int in [-1, 1]:
-			var next_area: int = idx + neighbor_step
-			if next_area >= 0 and next_area < Areas.FILES.size():
-				Places.preload_async("res://art/worlds/area-" + Areas.FILES[next_area] + ".png")
-	else:
-		Places.preload_async("res://art/worlds/" + ("washington" if region(id) else "mexico") + ".png")
+	# Keep one return trip warm. Speculative threaded loads used to hold
+	# every skipped neighbor until shutdown, even after leaving the map.
+	var path := "res://art/worlds/"+painting+".png"
+	var next := _previous_chart if _previous_chart and _previous_chart.resource_path==path else Places.load_texture(path)
+	if next!=chart:
+		_previous_chart=chart
+		map_stage.load_map_texture(next)
 	world_zoom=1
 	world_at=world_pin(id)
 	velocity=Vector2.ZERO
