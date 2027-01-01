@@ -1,3 +1,4 @@
+class_name TrailFootpath
 extends RefCounted
 
 # The bends are authored in ten-walk stretches, measured up from the

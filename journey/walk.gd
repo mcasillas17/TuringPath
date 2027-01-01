@@ -1,3 +1,4 @@
+class_name WalkStageView
 extends "res://journey/guide.gd"
 
 const Board := preload("res://game/board.gd")
@@ -222,7 +223,7 @@ func toggle_peek() -> void:
 	board.peeking=not board.peeking
 	board.selected=false
 	board.active_power=""
-	board.queue_redraw()
+	board.redraw_layers(true, true)
 	queue_redraw()
 
 func check_dead_state(entered_b2: bool) -> void:

@@ -1,3 +1,4 @@
+class_name AdaptiveLayout
 extends RefCounted
 
 ## Fit the hands-on parts inside the safe area. A separating cutout takes

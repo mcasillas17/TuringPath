@@ -1,4 +1,5 @@
 @tool
+class_name PuzzleBoard
 extends "res://game/illustration.gd"
 
 signal painted(tile: int)
@@ -55,11 +56,16 @@ var editing := false
 var immersive := false:
 	set(value):
 		immersive = value
-		queue_redraw()
+		redraw_layers(true, true)
 var swap_from := -1:
 	set(tile):
 		swap_from = tile
-		queue_redraw()
+		redraw_layers(true, true)
+var grid_layer: Control = null
+var actors_layer: Control = null
+var highlight_layer: Control = null
+var vfx_layer: Control = null
+var crossing_stage: Control = null
 var selected := false
 var active_power := ""
 var powered: bool:
@@ -72,6 +78,9 @@ var _slide := []
 var _motion := {}
 var _plans := {}
 var _plans_dirty := true
+var _cached_reserved: Dictionary = {}
+var _cached_actor_colors: Dictionary = {}
+var _traffic_recompute_count := 0
 var riding := false
 var floor_id := 0
 var replaying := false
@@ -81,7 +90,11 @@ var _facing_age := 0.0
 var ambient_motion := true
 var travel_motion := true
 var snappy := false
-var peeking := false
+var peeking := false:
+	set(value):
+		peeking = value
+		_plans_dirty = true
+		redraw_layers(true, true)
 var key_focus: int:
 	get: return keyboard_cursor
 	set(v): keyboard_cursor = v
@@ -129,9 +142,98 @@ func _ready() -> void:
 	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	clip_contents = true
 	mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	_ensure_layers()
+	resized.connect(redraw_layers.bind(true, true))
 	mouse_exited.connect(func() -> void:
 		_hover = -1
-		queue_redraw())
+		redraw_layers(true, false))
+
+func _ensure_layers() -> void:
+	if grid_layer == null:
+		grid_layer = get_node_or_null("GridLayer") as Control
+		if grid_layer == null:
+			grid_layer = load("res://game/board_layers/grid_layer.gd").new()
+			grid_layer.name = "GridLayer"
+			add_child(grid_layer)
+	grid_layer.set("board", self)
+	if actors_layer == null:
+		actors_layer = get_node_or_null("ActorsLayer") as Control
+		if actors_layer == null:
+			actors_layer = load("res://game/board_layers/actors_layer.gd").new()
+			actors_layer.name = "ActorsLayer"
+			add_child(actors_layer)
+	actors_layer.set("board", self)
+	if highlight_layer == null:
+		highlight_layer = get_node_or_null("HighlightLayer") as Control
+		if highlight_layer == null:
+			highlight_layer = load("res://game/board_layers/highlight_layer.gd").new()
+			highlight_layer.name = "HighlightLayer"
+			add_child(highlight_layer)
+	highlight_layer.set("board", self)
+	if vfx_layer == null:
+		vfx_layer = get_node_or_null("VfxLayer") as Control
+		if vfx_layer == null:
+			vfx_layer = load("res://game/board_layers/vfx_layer.gd").new()
+			vfx_layer.name = "VfxLayer"
+			add_child(vfx_layer)
+	vfx_layer.set("board", self)
+	if crossing_stage == null:
+		crossing_stage = get_node_or_null("CrossingStage") as Control
+		if crossing_stage == null:
+			crossing_stage = load("res://game/board_layers/crossing_stage.gd").new()
+			crossing_stage.name = "CrossingStage"
+			add_child(crossing_stage)
+	crossing_stage.set("board", self)
+
+func redraw_layers(static_dirty := true, highlights_dirty := true) -> void:
+	if grid_layer == null:
+		if is_inside_tree():
+			_ensure_layers()
+		else:
+			return
+	var show_board := not riding
+	grid_layer.visible = show_board
+	actors_layer.visible = show_board
+	highlight_layer.visible = show_board
+	vfx_layer.visible = show_board
+	crossing_stage.visible = riding
+	if riding:
+		crossing_stage.queue_redraw()
+		return
+	if static_dirty:
+		grid_layer.queue_redraw()
+	if highlights_dirty:
+		highlight_layer.queue_redraw()
+	actors_layer.queue_redraw()
+	vfx_layer.queue_redraw()
+
+func current_shake() -> Vector2:
+	if _shake_time > 0 and ambient_motion:
+		return Vector2(sin(_shake_time * 95.0) * 3.0 * (_shake_time / 0.18), 0.0).round()
+	return Vector2.ZERO
+
+func current_traffic_plans() -> Dictionary:
+	if design.is_empty():
+		return {}
+	var vf := _view_floor()
+	var static_view := editing or peeking
+	var board_data: Dictionary = design.boards[vf]
+	var items: Dictionary = board_data.get("items", {}) if static_view else run.items
+	if static_view or _plans_dirty:
+		_plans = Items.traffic(board_data, items, Rules.side(design, vf), {}, -1 if static_view else run.state.z)
+		_cached_reserved.clear()
+		_cached_actor_colors.clear()
+		var actor_palette := [Color("a23f30"), Color("c46a10"), Color("6d3ca6")]
+		var plan_keys := _plans.keys()
+		plan_keys.sort()
+		for idx in plan_keys.size():
+			var src: int = plan_keys[idx]
+			var col: Color = actor_palette[idx % actor_palette.size()]
+			_cached_actor_colors[src] = col
+			_cached_reserved[_plans[src][0]] = col
+		_plans_dirty = static_view
+		_traffic_recompute_count += 1
+	return _plans
 
 func setup(level: Dictionary, budget: int, edit_floor: int = -1, replay: Array = []) -> void:
 	design = level
@@ -181,7 +283,7 @@ func setup(level: Dictionary, budget: int, edit_floor: int = -1, replay: Array =
 	reset_plants()
 	_hover = -1
 	reset_idle()
-	queue_redraw()
+	redraw_layers(true, true)
 
 func reset_idle() -> void:
 	idle_frame = 0
@@ -205,7 +307,7 @@ func toggle_power(kind: String) -> void:
 	if keyboard_cursor >= 0 and keyboard_cursor not in legal:
 		keyboard_cursor = legal[0] if not legal.is_empty() else -1
 	changed.emit()
-	queue_redraw()
+	redraw_layers(true, true)
 
 func spawn_callout(tile: int, text: String) -> void:
 	if not immersive or text.is_empty():
@@ -230,7 +332,7 @@ func handle_key(event: InputEventKey) -> bool:
 			tap(run.state.y)
 			var legal := highlights()
 			keyboard_cursor = legal[0] if not legal.is_empty() else -1
-			queue_redraw()
+			redraw_layers(false, true)
 			return true
 		if keyboard_cursor >= 0 and keyboard_cursor in highlights():
 			var target := keyboard_cursor
@@ -239,7 +341,7 @@ func handle_key(event: InputEventKey) -> bool:
 			return true
 		tap(run.state.y)
 		keyboard_cursor = -1
-		queue_redraw()
+		redraw_layers(true, true)
 		return true
 	var dir := Vector2i.ZERO
 	match code:
@@ -272,7 +374,7 @@ func handle_key(event: InputEventKey) -> bool:
 			var idx := legal.find(keyboard_cursor)
 			best = legal[(idx + 1) % legal.size()]
 		keyboard_cursor = best
-		queue_redraw()
+		redraw_layers(false, true)
 		return true
 	return false
 
@@ -285,7 +387,7 @@ func tap(tile: int) -> void:
 	if peeking:
 		peeking = false
 		changed.emit()
-		queue_redraw()
+		redraw_layers(true, true)
 		return
 	if editing:
 		painted.emit(tile)
@@ -312,11 +414,11 @@ func tap(tile: int) -> void:
 		if not selected:
 			keyboard_cursor = -1
 		changed.emit()
-		queue_redraw()
+		redraw_layers(true, true)
 	elif immersive and tile >= 0:
 		attention_tile = tile if selected else run.state.y
 		attention_time = 0.46
-		queue_redraw()
+		redraw_layers(false, false)
 
 func take_off(action: int) -> void:
 	attention_time = 0.0
@@ -333,7 +435,7 @@ func take_off(action: int) -> void:
 	_motion.clear()
 	var board: Dictionary = design.boards[floor_id]
 	var side := Rules.side(design,floor_id)
-	var plans := Items.traffic(board,run.items,side,{},run.state.z)
+	var plans := current_traffic_plans()
 	if not _bark:
 		var final := Items.slide(board,run.items,plans,hop_target,side,_slide)
 		if final != (hop_target if _slide.is_empty() else _slide.back()):
@@ -346,7 +448,7 @@ func take_off(action: int) -> void:
 	elapsed = 0.0
 	reset_idle()
 	action_effect.emit("bark" if _bark else ("power" if _using_power else "jump"))
-	queue_redraw()
+	redraw_layers(true, true)
 	changed.emit()
 
 func land() -> void:
@@ -414,7 +516,9 @@ func land() -> void:
 	_next_step = 0.38 if riding else 0.12
 	reset_idle()
 	changed.emit()
-	queue_redraw()
+	redraw_layers(true, true)
+	if vfx_layer != null and not riding and _landing_item in ["dig", "hoop"]:
+		vfx_layer.call("emit_burst_particles", cell_center(run.state.y), Color("d28246") if _landing_item == "dig" else Color("ffca33"))
 
 # One foreground response to a committed move. Rings finish their flight
 # later, and a stationary Bark has no paw impact.
@@ -476,7 +580,7 @@ func skip_ride() -> void:
 	reset_plants()
 	reset_idle()
 	changed.emit()
-	queue_redraw()
+	redraw_layers(true, true)
 
 func _process(delta: float) -> void:
 	if is_visible_in_tree() and run != null and not editing:
@@ -584,21 +688,21 @@ func advance_time(delta: float) -> void:
 		return
 	if attention_time > 0:
 		attention_time = maxf(0,attention_time-delta)
-		queue_redraw()
+		redraw_layers(false, false)
 	if _dust_time > 0:
 		_dust_time = maxf(0, _dust_time - delta)
-		queue_redraw()
+		redraw_layers(false, false)
 	if _land_bounce > 0:
 		_land_bounce = maxf(0, _land_bounce - delta)
-		queue_redraw()
+		redraw_layers(true, false)
 	if _shake_time > 0:
 		_shake_time = maxf(0, _shake_time - delta)
-		queue_redraw()
+		redraw_layers(true, true)
 	if _callout_time > 0:
 		_callout_time = maxf(0, _callout_time - delta)
 		if _callout_time == 0:
 			_callout_text = ""
-		queue_redraw()
+		redraw_layers(false, false)
 	if not riding and ambient_motion:
 		_scenery_time += delta
 		var tick := floori(_scenery_time*SCENERY_FPS)
@@ -606,12 +710,12 @@ func advance_time(delta: float) -> void:
 			var prev_tick := _scenery_tick
 			_scenery_tick = tick
 			if advance_plants() or _scenery_tick_changed(prev_tick,tick):
-				queue_redraw()
+				redraw_layers(false, false)
 	if riding:
 		elapsed += delta
 		if not travel_motion or elapsed >= RIDE_SECONDS:
 			skip_ride()
-		queue_redraw()
+		redraw_layers(false, false)
 	elif hop_target >= 0:
 		var step_delta := delta * (2.0 if snappy and not replaying else 1.0)
 		var previous := elapsed
@@ -630,7 +734,7 @@ func advance_time(delta: float) -> void:
 			land()
 			if facing != Vector2i.ZERO:
 				advance_landing(excess)
-		queue_redraw()
+		redraw_layers(false, false)
 	elif facing != Vector2i.ZERO:
 		advance_landing(delta * (2.0 if snappy and not replaying else 1.0))
 	elif replaying and not _route.is_empty():
@@ -649,7 +753,7 @@ func advance_time(delta: float) -> void:
 			if _pose_time <= 0:
 				idle_frame = _poses.pop_front()
 				_pose_time = 0.065
-				queue_redraw()
+				redraw_layers(false, false)
 
 func advance_landing(delta: float) -> void:
 	_facing_age += delta
@@ -659,11 +763,13 @@ func advance_landing(delta: float) -> void:
 		if _ring_in_flight:
 			_ring_in_flight = false
 			action_effect.emit("ring")
+	var finished_turn := false
 	if _facing_age >= LOOK_SECONDS + TURN_SECONDS:
 		_landing_item = ""
 		facing = Vector2i.ZERO
 		_motion.clear()
 		_facing_age = 0.0
+		finished_turn = true
 		if snappy and not replaying and not riding and run != null and not run.won() and not run.lost():
 			selected = true
 		changed.emit()
@@ -671,7 +777,7 @@ func advance_landing(delta: float) -> void:
 			var queued := _buffered_tile
 			_buffered_tile = -1
 			tap(queued)
-	queue_redraw()
+	redraw_layers(finished_turn, finished_turn)
 
 func _view_floor() -> int:
 	return 1 if peeking and not editing and design.get("boards",[]).size() > 1 else floor_id
@@ -723,632 +829,5 @@ func _gui_input(event: InputEvent) -> void:
 		var tile := tile_at(event.position)
 		if tile != _hover:
 			_hover = tile
-			queue_redraw()
+			redraw_layers(true, false)
 
-func _draw() -> void:
-	if design.is_empty() or size.x < 4 or size.y < 4:
-		return
-	if riding:
-		if design.place=="home":
-			lift_scene(elapsed/RIDE_SECONDS)
-		else:
-			JourneyArt.draw(self,design.place,elapsed/RIDE_SECONDS)
-		return
-	var park: bool = design.place != "home"
-	var snow: bool = design.place == "snow"
-	var vf := _view_floor()
-	var static_view := editing or peeking
-	var side := Rules.side(design,vf)
-	var board: Dictionary = design.boards[vf]
-	var items: Dictionary = board.get("items",{}) if static_view else run.items
-	if static_view or _plans_dirty:
-		_plans = Items.traffic(board,items,side,{},-1 if static_view else run.state.z)
-		_plans_dirty = static_view
-	var plans := _plans
-	var open := Items.gate_open(board,items)
-	var plate: Variant = board.get("items",{}).find_key("plate")
-	if not static_view and plate != null and _facing_age < 0.10:
-		if _motion.has(plate):
-			open = false
-		elif plate in _motion.values():
-			open = true
-	var actor_palette := [Color("a23f30"),Color("c46a10"),Color("6d3ca6")]
-	var actor_color := {}
-	var reserved := {}
-	var plan_keys := plans.keys()
-	plan_keys.sort()
-	for idx in plan_keys.size():
-		var src: int = plan_keys[idx]
-		var col: Color = actor_palette[idx % actor_palette.size()]
-		actor_color[src] = col
-		reserved[plans[src][0]] = col
-	var finish := "flag" if park else "exit"
-	if vf+1 < design.boards.size():
-		finish = "sign" if park else "lift"
-	elif not board.balls.is_empty():
-		finish = "basket"
-	var seed := absi(board.start-board.goal)
-	var ball_offset := seed%3 if board.balls.size()==1 else 0
-	if not immersive:
-		if park:
-			Places.backdrop(self,Rect2(Vector2.ZERO,size),design.place)
-		else:
-			landscape(vf)
-	var g := grid()
-	var d := g.size.x/side
-	var edge := clampf(roundf(g.size.x*0.024),5,16)
-	if immersive:
-		edge = clampf(roundf(g.size.x*0.016),3,12)
-	var legal: Array[int] = []
-	var legal_set := {}
-	if not static_view:
-		legal = highlights()
-		for t_id: int in legal:
-			legal_set[t_id] = true
-	var dog: int = board.start if static_view else run.state.y
-	var mask: int = -1 if static_view else run.state.z
-	var total := mini(board.balls.size(),Rules.MAX_BALLS)
-	var collected := ((~mask)&((1<<total)-1))<<ball_offset
-	var incoming := -1 if static_view else (_picked_ball+ball_offset if _picked_ball>=0 else -1)
-	var tower: Dictionary = board.get("tower",{})
-	var stacked := 0 if static_view else run.stacked()
-	var flying := false if static_view else _ring_in_flight
-	var line := maxf(1.0,floorf(d/46.0))
-	var colors: Array = SURFACES.get(design.place,SURFACES.park)
-	var shake := Vector2.ZERO
-	if _shake_time > 0 and ambient_motion:
-		shake = Vector2(sin(_shake_time * 95.0) * 3.0 * (_shake_time / 0.18), 0.0).round()
-	if shake != Vector2.ZERO:
-		draw_set_transform(shake)
-	var tile_count := side*side
-	var cell_size := Vector2.ONE*d
-	var half_line := line*0.5
-	# Pass 1: Sculpted frame & tile surfaces (batched untextured fills, optional icy batch, then bevels/borders).
-	draw_frame(g,edge,colors)
-	var icy_tiles: Array[int] = []
-	for tile in tile_count:
-		var c := g.position+Vector2((tile%side)+0.5,floori(float(tile)/side)+0.5)*d
-		var r := centered(c,cell_size).grow(-half_line)
-		var kind: String = items.get(tile,"")
-		if kind in ["ice1","ice2","ice3","hole"]:
-			icy_tiles.append(tile)
-			continue
-		var alt := (tile%side + floori(float(tile)/side))%2 == 1
-		var swapping := editing and tile == swap_from
-		var is_legal := legal_set.has(tile)
-		var fill: Color = (Color("#ffe066") if snow else Color("#89e6f4")) if (is_legal or swapping) else colors[int(alt)]
-		box(r,fill)
-		if kind.is_empty() and not reserved.has(tile) and not is_legal and not swapping:
-			draw_ground_detail(r,tile+seed,design.place)
-	if not icy_tiles.is_empty():
-		for tile: int in icy_tiles:
-			var c := g.position+Vector2((tile%side)+0.5,floori(float(tile)/side)+0.5)*d
-			var r := centered(c,cell_size).grow(-half_line)
-			draw_texture_rect(FieldArt.icon(items[tile]),r,false)
-	for tile in tile_count:
-		var c := g.position+Vector2((tile%side)+0.5,floori(float(tile)/side)+0.5)*d
-		var r := centered(c,cell_size).grow(-half_line)
-		var swapping := editing and tile == swap_from
-		var is_legal := legal_set.has(tile)
-		var icy: bool = items.get(tile,"") in ["ice1","ice2","ice3","hole"]
-		var gold_hl: bool = snow or icy
-		if (is_legal or swapping) and icy:
-			box(r,Color("ffda5268"))
-		# Subtle tile depression on landing contact for tactile ground weight.
-		if immersive and tile == dog and _land_bounce > 0 and ambient_motion:
-			var press := sin((_land_bounce / 0.18) * PI)
-			box(Rect2(r.position, Vector2(r.size.x, line * 2.5)), Color(0.12, 0.08, 0.14, 0.24 * press))
-			box(r.grow(-line), Color(0.10, 0.07, 0.14, 0.09 * press))
-		box(Rect2(r.position,Vector2(r.size.x,line*1.5)),Color("#ffffff57"))
-		box(Rect2(r.position+Vector2.DOWN*(r.size.y-line*1.5),Vector2(r.size.x,line*1.5)),Color("#65422125"))
-		if is_legal or swapping or (selected and dog==tile and not immersive) or (editing and tile == _hover):
-			var border := Color("#e47535") if editing and not swapping else (Color("#7c3b15") if gold_hl else Color("#124c64"))
-			var inner_border := Color("#fffdf0") if gold_hl else Color("#e0ffff")
-			draw_rect(r.grow(-line),border,false,2*line)
-			draw_rect(r.grow(-line*2.5),inner_border,false,line)
-		if reserved.has(tile):
-			var stripe_col: Color = reserved[tile]
-			var fill_stripe := Color(stripe_col.r,stripe_col.g,stripe_col.b,0.55)
-			for i in range(-3,4):
-				var a := Vector2(maxf(0,i),maxf(0,-i))/4.0
-				var b := Vector2(minf(4,4+i),minf(4,4-i))/4.0
-				draw_line(r.position+a*r.size,r.position+b*r.size,fill_stripe,d*0.070)
-			draw_rect(r.grow(-line),stripe_col,false,2*line)
-	# Pass 2: All shadows, terrain features, obstacles, goals, rings, balls & paws
-	# share PixelArt._atlas so Godot batches the entire board into ~1–2 GL draw calls.
-	var petal_pos := Vector2.ZERO
-	var petal_style := -1
-	var blocked_set := {}
-	for bi in board.blocked.size():
-		blocked_set[board.blocked[bi]] = bi
-	var finish_tick := 0 if static_view else _scenery_tick
-	for tile in tile_count:
-		var c := g.position+Vector2((tile%side)+0.5,floori(float(tile)/side)+0.5)*d
-		var kind: String = items.get(tile,"")
-		var icy := kind in ["ice1","ice2","ice3","hole"]
-		if tile == plate:
-			draw_feature("plate_on" if open else "plate",c+Vector2.DOWN*d*0.11 if open else c,d)
-		if kind=="gate" and (open or (not static_view and tile==dog)):
-			kind = "gate_open"
-		if not kind.is_empty() and kind!="plate" and not icy and (static_view or not _motion.has(tile)):
-			if kind=="rock":
-				draw_obstacle(kind,c,d,(tile+seed)%3,ambient_phase(tile))
-			elif tile==plate:
-				draw_feature(kind,c-Vector2.DOWN*d*0.13,d*0.84)
-			else:
-				var heading := Vector2i.ZERO
-				if plans.has(tile) and not static_view:
-					# The dog's stored direction is for the following turn.
-					heading = (cell_coords(plans[tile][0])-cell_coords(tile)).sign()
-				elif kind.begins_with("roam_") and not static_view:
-					heading = Items.roam_heading(board,items,tile,dog,side,run.state.z)
-				draw_feature(kind,c,d,heading,ambient_phase(tile))
-				if plans.size() > 1 and actor_color.has(tile):
-					var pip := c + Vector2(d*0.30, -d*0.30)
-					draw_circle(pip, maxf(3.0, d*0.085), INK)
-					draw_circle(pip, maxf(2.0, d*0.06), actor_color[tile])
-		if tile == dog and hop_target < 0:
-			continue
-		var ball_idx: int = board.balls.find(tile)
-		var piece: Variant = tower.find_key(tile)
-		var rank := Rules.RINGS.find(piece)
-		if tile == board.goal:
-			if finish=="basket":
-				var seated := collected & ~(1<<incoming) if incoming>=0 else collected
-				shadow(c+Vector2.DOWN*d*0.36,d*0.35,0.21)
-				FetchArt.draw_basket(self,centered(c,Vector2.ONE*d*FetchArt.BASKET_SCALE),seated,total,finish_tick)
-			elif finish=="sign":
-				shadow(c+Vector2.DOWN*d*0.37,d*0.29,0.18)
-				var sign_texture := FieldArt.icon("sign",floori(finish_tick/5.0)%2)
-				draw_texture_rect(sign_texture,centered(c,Vector2.ONE*d*0.91),false)
-			else:
-				item(finish,c,d,0,finish_tick)
-		elif blocked_set.has(tile):
-			var style: int = blocked_set[tile]+seed
-			if snow:
-				draw_obstacle("fir",c,d,style%3,ambient_phase(tile))
-			elif design.place in ["orchard","alki","ajusco","marquesa","bainbridge","orcas"]:
-				shadow(c+Vector2.DOWN*d*0.37,d*0.32,0.18)
-				var prop := FieldArt.TrailArt.landmark(design.place,style%3,wind_pose(tile))
-				draw_texture_rect(prop,centered(c,Vector2.ONE*d*0.9),false)
-			else:
-				var potted: bool = design.place in ["home","san_angel","coyoacan","seattle","redmond","museo"]
-				item("block" if potted else "bush",c,d,style%4,wind_pose(tile))
-				if tile==_petal_tile:
-					petal_pos = c
-					petal_style = style%4
-		elif piece == "peg":
-			shadow(c+Vector2.DOWN*d*0.39,d*0.40)
-			draw_texture_rect(RingArt.tower(stacked-int(flying)),centered(c,Vector2.ONE*d*0.91),false)
-		elif rank >= stacked:
-			draw_ring(c,d,rank)
-		elif ball_idx >= 0 and mask & (1 << ball_idx):
-			item("ball",c,d,(ball_idx+ball_offset)%Rules.MAX_BALLS,ambient_phase(tile))
-		elif legal_set.has(tile) and kind.is_empty():
-			paw(c,d*0.41,Color("#6c3413") if (snow or icy) else Color("#15536c"))
-	if petal_style >= 0:
-		draw_petals(petal_pos,petal_style,d)
-	# Inlaid circuit link between Pressure Plate and Gates, plus Actor -> Reserved links.
-	if plate != null:
-		_draw_plate_circuits(plate, items, open, d)
-	if not static_view and not plans.is_empty():
-		_draw_traffic_links(plans, d)
-	if not static_view:
-		for dest: int in _motion:
-			if hop_target < 0:
-				var progress := smoothstep(0,0.21,_facing_age)
-				var c := cell_center(_motion[dest]).lerp(cell_center(dest),progress)
-				var kind: String = items[dest]
-				var raised := lerpf(float(_motion[dest]==plate),float(dest==plate),progress)
-				var heading := (cell_coords(dest)-cell_coords(_motion[dest])).sign()
-				if progress>=1.0 and plans.has(dest):
-					heading = (cell_coords(plans[dest][0])-cell_coords(dest)).sign()
-				if kind.begins_with("dog_"):
-					c.y -= d*0.09*sin(PI*progress)
-				draw_feature("sheep" if kind=="penned" and _facing_age < 0.2 else kind,c-Vector2.DOWN*d*0.13*raised,d*(1.0-0.16*raised),heading)
-	if not static_view and _dust_time > 0 and immersive and ambient_motion:
-		_draw_dust(_dust_pos, d, 1.0 - _dust_time / 0.24)
-	if dog >= 0:
-		var at := cell_center(dog)
-		if not static_view and hop_target >= 0:
-			if _bark:
-				sitting(at,d,0)
-				var fraction := elapsed/HOP_SECONDS
-				var aim := at.lerp(cell_center(hop_target),smoothstep(0,0.8,fraction))
-				for i in 3:
-					var radius := d*(fraction+0.08*i)
-					draw_arc(aim,radius,0,TAU,36,Color(1,0.95,0.64,1-fraction),maxf(2,d*0.05))
-			elif _tunnel_exit >= 0 and elapsed >= HOP_SECONDS+SLIDE_SECONDS*_slide.size():
-				var entrance: int = hop_target if _slide.is_empty() else _slide.back()
-				var phase := (elapsed-HOP_SECONDS-SLIDE_SECONDS*_slide.size())/TUNNEL_SECONDS
-				var pos := cell_center(entrance if phase<0.5 else _tunnel_exit)
-				var amount := smoothstep(0.0,0.48,absf(phase-0.5))
-				var heading := cell_coords(_tunnel_exit)-cell_coords(entrance)
-				if amount>0.04:
-					on_ground(pos+Vector2.DOWN*d*0.13*(1.0-amount),d*amount,heading,0)
-				for j in 6:
-					var p := pos+Vector2.RIGHT.rotated(TAU*j/6.0)*d*(0.3+amount*0.16)
-					box(centered(p,Vector2.ONE*d*0.06),PAPER)
-			elif elapsed >= HOP_SECONDS and not _slide.is_empty():
-				var t := (elapsed-HOP_SECONDS)/SLIDE_SECONDS
-				var i := mini(floori(t),_slide.size()-1)
-				var from: int = hop_target if i==0 else _slide[i-1]
-				var to: int = _slide[i]
-				var point := cell_center(from).lerp(cell_center(to),t-i)
-				on_ground(point,d,cell_coords(to)-cell_coords(from),0)
-			else:
-				board_hop(at,cell_center(hop_target),d,elapsed/HOP_SECONDS,not _using_power)
-		else:
-			if immersive and not busy() and not frozen:
-				# Continuous subtle warm ground halo keeps Turing instantly findable
-				# on crowded 8x8 boards; expands to crisp aqua/gold ring when selected.
-				draw_set_transform((at+Vector2(0,d*0.376)).round(),0,Vector2(1,0.24))
-				if selected:
-					draw_circle(Vector2.ZERO,roundf(d*0.44),Color("7c3b15") if snow else Color("115268"))
-					draw_circle(Vector2.ZERO,roundf(d*0.40),Color("ffe066") if snow else Color("93faff"))
-				else:
-					var pulse := 1.0 + (0.05 * sin(_scenery_time * 3.2) if ambient_motion else 0.0)
-					draw_circle(Vector2.ZERO,roundf(d*0.41*pulse),Color(1.0,0.95,0.72,0.42))
-					draw_circle(Vector2.ZERO,roundf(d*0.36*pulse),Color(1.0,0.98,0.86,0.52))
-				draw_set_transform(Vector2.ZERO)
-			var listening := not static_view and attention_time>0 and attention_tile==dog and ambient_motion
-			var bounce_y := 0.0
-			if not static_view and immersive and _land_bounce > 0 and ambient_motion:
-				var bt := _land_bounce / 0.18
-				bounce_y = sin(bt * PI) * d * 0.045
-			if bounce_y > 0.5:
-				var pivot := (at + Vector2(0, d * 0.445)).round()
-				var s := sin((_land_bounce / 0.18) * PI)
-				draw_set_transform(pivot + shake, 0.0, Vector2(1.0 + 0.07 * s, 1.0 - 0.08 * s))
-				on_ground(Vector2(0, -d * 0.445), d, facing, _facing_age, 3 if listening else idle_frame)
-				draw_set_transform(shake)
-			else:
-				on_ground(at,d,Vector2i.ZERO if static_view else facing,0.0 if static_view else _facing_age,3 if listening else (0 if static_view else idle_frame))
-			if not static_view and immersive and ambient_motion and facing!=Vector2i.ZERO and run.won():
-				finish_glints(at,d,_facing_age/(LOOK_SECONDS+TURN_SECONDS))
-			if not static_view and _landing_item in ["dig","hoop"]:
-				draw_burst(at,d,_facing_age/(LOOK_SECONDS+TURN_SECONDS),_landing_item=="dig")
-			if not static_view and _spark > 0:
-				for j in 7:
-					var point := at + Vector2.RIGHT.rotated(j*TAU/7.0)*d*(0.7-_spark)
-					var length := d*_spark*0.36
-					box(centered(point,Vector2(length,3)),PAPER)
-					box(centered(point,Vector2(3,length)),RIM)
-			if incoming>=0:
-				draw_fetch(at,cell_center(board.goal),d,collected,incoming,1.0-_spark/PICKUP_SECONDS)
-			elif flying:
-				var t := 1.0-_spark/PICKUP_SECONDS
-				var peg := cell_center(tower.peg)
-				var lift := 4.0*t*(1.0-t)
-				var pos := (at-Vector2.DOWN*d*0.51).lerp(peg,smoothstep(0.0,0.75,t))
-				pos.y += d*((0.20-0.165*(stacked-1))*t - 0.58*lift)
-				draw_texture_rect(RingArt.ring(stacked-1),centered(pos,Vector2.ONE*d*0.93),false)
-	# Draw above actors, the goal and collectibles, so an occupied destination
-	# has the same four corners as an empty one, even over cracked ice.
-	for tile: int in legal:
-		var t_icy: bool = snow or items.get(tile,"") in ["ice1","ice2","ice3","hole"]
-		landing_corners(cell_center(tile),d,Color("6c3413") if t_icy else Color("073d57"),Color("fffef0") if t_icy else Color("f1ffff"))
-	# Dotted destination previews for highlighted Mud slides & Tunnel exits.
-	if not legal.is_empty() and not static_view and active_power != "bark":
-		_draw_chain_previews(board, items, plans, legal, side, d)
-	# Desktop keyboard selection cursor.
-	if not static_view and keyboard_cursor >= 0 and keyboard_cursor in legal and not busy() and not frozen:
-		var kr := centered(cell_center(keyboard_cursor), Vector2.ONE * (d - line * 2.0))
-		draw_rect(kr, INK, false, maxf(3.0, line * 3.0))
-		draw_rect(kr.grow(-1.0), Color("ffe473"), false, maxf(2.0, line * 2.0))
-	if peeking:
-		draw_rect(g.grow(edge*0.35),Color("ffcc50"),false,maxf(2.0,edge*0.35))
-	if not static_view and attention_time > 0 and not busy() and not frozen:
-		var missed := cell_center(attention_tile)
-		if attention_tile==dog:
-			# Turing tilts his head and perks up at the player. The little
-			# marks stay inside his tile even on a crowded 8 × 8 board.
-			var length := minf(6.5,d*0.08)
-			var width := maxf(1,roundf(d*0.025))
-			var lift := 0.018*sin(PI*attention_time/0.46) if ambient_motion else 0.0
-			for i in 3:
-				var v := Vector2.UP.rotated(0.24+i*0.65)
-				var p := missed+Vector2(0.26,-0.22)*d+v*(0.135+lift)*d
-				draw_line((p-v*(length*0.5+1)).round(),(p+v*(length*0.5+1)).round(),INK,width+2)
-				draw_line((p-v*length*0.5).round(),(p+v*length*0.5).round(),PAPER,width)
-		else:
-			# A wrong landing leaves the selected dog and his legal moves intact.
-			var unit := maxf(1,roundf(d/34))
-			var bar := centered(missed.round(),Vector2(8,2)*unit)
-			box(bar.grow(unit),INK)
-			box(bar,Color("ffac91"))
-	if _callout_time > 0 and not _callout_text.is_empty() and immersive:
-		_draw_callout(_callout_tile, _callout_text, 1.0 - _callout_time / 1.05, d)
-	if editing:
-		var pts := clampi(roundi(d*0.17),10,16)
-		for i in side:
-			coordinate(SANS_BOLD,cell_center(i)-Vector2(0,d*0.5+edge+5),String.chr(65+i),pts)
-			coordinate(SANS_BOLD,cell_center(i*side)-Vector2(d*0.5+edge+5,0),str(i+1),pts)
-	if shake != Vector2.ZERO:
-		draw_set_transform(Vector2.ZERO)
-
-# The final contact is celebrated during the existing landing hold. The
-# rules, input lock and 0.15-second look remain exactly the same.
-func finish_glints(at: Vector2, d: float, t: float) -> void:
-	for i in 9:
-		var u := clampf((t-(i%3)*0.07)*1.18,0,1)
-		var v := Vector2.UP.rotated(i*TAU/9.0+0.2)
-		var point := (at+v*d*lerpf(0.27,0.75,1.0-pow(1-u,2))-Vector2(0,0.11*d*u)).round()
-		var radius := roundf(d*0.061*sin(u*PI))
-		if radius<1:
-			continue
-		var color := [PAPER,Color("ffd052"),Color("8dffe3")][i%3] as Color
-		var width := maxf(1,roundf(radius*0.62))
-		box(centered(point,Vector2(width,radius*2.6)),color)
-		box(centered(point,Vector2(radius*2,width)),color)
-		box(centered(point,Vector2.ONE*width),PAPER)
-
-func landing_corners(at: Vector2, d: float, dark: Color, light: Color) -> void:
-	var u := maxf(1,roundf(d/45.0))
-	var arm := maxf(6,roundf(d*0.14))
-	for x in [-1,1]:
-		for y in [-1,1]:
-			var p := (at+Vector2(x,y)*(d*0.5-u*3.5)).round()
-			for axis: Vector2 in [Vector2(-x,0),Vector2(0,-y)]:
-				var bar := centered(p+axis*(arm-u)*0.5,Vector2.ONE*u+axis.abs()*(arm-u))
-				box(bar.grow(1),light)
-				box(bar,dark)
-
-func draw_petals(center: Vector2, style: int, d: float) -> void:
-	var age := _scenery_tick-_petal_start
-	var colors: Array = GardenArt.FLOWERS[style]
-	var unit := maxf(1.0,roundf(d/41.0))
-	for i in 2:
-		var t := (age-i*6)/20.0
-		if t<0.0 or t>=1.0:
-			continue
-		var flutter := sin(t*TAU*1.5+i*PI)
-		var x := 0.01-i*0.11+0.37*(1.0-pow(1.0-t,3))+0.053*flutter
-		var y := -0.235+0.58*t*t-0.095*sin(t*PI)+i*0.05
-		var p := (center+Vector2(x,y)*d).round()
-		var fade := smoothstep(0.0,0.1,t)*(1.0-smoothstep(0.77,1.0,t))
-		var wide := absf(flutter)>0.45
-		var span := Vector2(4,2) if wide else Vector2(2,3)
-		var edge := Vector2(signf(flutter),-1)*unit
-		box(centered(p+Vector2.DOWN*unit,span*unit),Color(colors[0],fade))
-		box(centered(p,span*unit),Color(colors[1],fade))
-		box(centered(p+edge,Vector2(2,2)*unit),Color(colors[2],fade))
-
-func draw_fetch(at: Vector2, goal: Vector2, d: float, collected: int, style: int, t: float) -> void:
-	var toys := FetchArt.toys_in(collected)
-	var slot := FetchArt.seat(toys.find(style),toys.size())
-	var end := goal+(Vector2(slot)-Vector2(20,20))*(d*FetchArt.BASKET_SCALE/41.0)
-	# Launch beside his paws, clear his face on vertical throws, and keep
-	# the apex inside the viewport even when the basket is in the top row.
-	var side := signf(goal.x-at.x) if goal.x!=at.x else (1.0 if at.x<size.x*0.5 else -1.0)
-	var start := at+Vector2(side*0.28,0.16)*d
-	var rise := minf(d*0.95,d*0.57+start.distance_to(end)*0.10)
-	var apex := maxf(d*0.27,minf(start.y,end.y)-rise)
-	var launch := -sqrt(start.y-apex)
-	var drop := sqrt(end.y-apex)
-	var vertical := goal.x==at.x
-	# A short, tapering trail follows the same parabola as the toy.
-	for i in range(3,-1,-1):
-		var u := t-i*0.054
-		if u<0.0:
-			continue
-		var p := start.lerp(end,u)
-		p.y = apex+pow(lerpf(launch,drop,u),2)
-		if vertical:
-			p.x += side*d*0.22*4.0*u*(1.0-u)
-		if i>0:
-			var pixel := d*(0.085-i*0.016)*(1.0-smoothstep(0.72,1.0,t))
-			box(centered(p.round(),Vector2.ONE*pixel),PAPER if i==1 else RIM)
-		else:
-			var diameter := lerpf(0.48,0.24,smoothstep(0.1,1.0,u))*d
-			draw_texture_rect(FetchArt.ball(style,0),centered(p.round(),Vector2.ONE*diameter),false)
-
-func draw_frame(g: Rect2, edge: float, colors: Array) -> void:
-	var px := maxf(1,roundf(edge*0.24))
-	# Soft multi-layered drop shadow & recessed diorama slab thickness.
-	var slab := Rect2(g.position, g.size + Vector2(0, edge * 0.55))
-	box(Rect2(slab.position+Vector2(0,4*px),slab.size).grow(edge+4*px),Color("150f242c"))
-	box(Rect2(slab.position+Vector2(0,2*px),slab.size).grow(edge+2*px),Color("1b142958"))
-	box(slab.grow(edge+2*px),INK)
-	# Deep bottom lip gives the board physical thickness above the world.
-	box(slab.grow(edge),colors[3].darkened(0.28))
-	box(g.grow(edge),colors[3])
-	# Sculpted warm bevel along upper edge.
-	box(Rect2(g.position-Vector2(edge,edge),Vector2(g.size.x+edge*2,maxf(2,edge*0.26))),colors[3].lightened(0.28))
-	box(g.grow(edge*0.70),RIM)
-	box(g.grow(edge*0.44),PAPER)
-	box(g.grow(px*1.5),colors[2])
-	# Brass corner rivets fasten the board over its sculpted regional rim.
-	for x in [-1,1]:
-		for y in [-1,1]:
-			var corner := (g.get_center()+Vector2(x,y)*(g.size.x+edge)*0.5).round()
-			box(centered(corner,Vector2.ONE*(edge+px)),INK)
-			box(centered(corner,Vector2.ONE*(edge-px)),RIM)
-			box(centered(corner-Vector2.ONE*px,Vector2.ONE*px*1.2),PAPER)
-
-func draw_ground_detail(r: Rect2, pattern: int, place: String) -> void:
-	# Quiet tactile biome surface texture (<6% luminance delta so props stay king).
-	var unit := maxf(1,roundf(r.size.x/38.0))
-	# Subtle plank seam / stone joint texture across every tile.
-	if place == "home":
-		box(Rect2(r.position.x + unit, r.position.y + r.size.y * 0.48, r.size.x - unit * 2, unit), Color("8d4b261c"))
-	elif place in ["san_angel", "coyoacan", "museo", "redmond", "seattle"]:
-		var seam_x := r.position.x + r.size.x * (0.35 if pattern % 2 == 0 else 0.65)
-		box(Rect2(seam_x, r.position.y + unit * 2, unit, r.size.y * 0.42), Color("54393b1a"))
-	if pattern%5 in [0,1]:
-		return
-	var p := (r.position+r.size*Vector2(0.14 if pattern%3==1 else 0.72,0.72 if pattern%4==0 else 0.16)).round()
-	var light := Color("fffde961")
-	match place:
-		"home","san_angel","coyoacan","museo","seattle","redmond":
-			box(Rect2(p,Vector2(5,1)*unit),light)
-			box(Rect2(p+Vector2(-2,2)*unit,Vector2(3,1)*unit),Color("823e371e"))
-		"alki","snow":
-			box(Rect2(p,Vector2.ONE*2*unit),light)
-			box(Rect2(p+Vector2(4,1)*unit,Vector2(2,1)*unit),light)
-			box(Rect2(p+Vector2(3,3)*unit,Vector2.ONE*unit),Color("573b4e25"))
-		_:
-			for i in 3:
-				box(Rect2(p+Vector2(i*2,absi(i-1))*unit,Vector2(1,2)*unit),Color("23634138"))
-			box(Rect2(p+Vector2(2,2)*unit,Vector2(3,1)*unit),light)
-
-func _draw_plate_circuits(plate_tile: int, items: Dictionary, open: bool, d: float) -> void:
-	var origin := cell_center(plate_tile)
-	var wire_color := Color("7af27e") if open else Color("ffb946")
-	var rim_color := Color("164b3b") if open else Color("5c3222")
-	var dot_r := clampf(d * 0.055, 2.0, 4.0)
-	for tile: int in items:
-		if items[tile] not in ["gate", "gate_open"]:
-			continue
-		var target := cell_center(tile)
-		var elbow := Vector2(target.x, origin.y)
-		var pts := [origin, elbow, target]
-		for seg in 2:
-			var a: Vector2 = pts[seg]
-			var b: Vector2 = pts[seg + 1]
-			var dist := a.distance_to(b)
-			if dist < 4.0:
-				continue
-			var steps := maxi(2, floori(dist / maxf(8.0, d * 0.20)))
-			for s in range(1, steps):
-				var p := a.lerp(b, float(s) / steps).round()
-				draw_circle(p, dot_r + 1.0, Color(rim_color, 0.72))
-				draw_circle(p, dot_r, Color(wire_color, 0.90))
-		# Matching gem pip on gate corner.
-		var badge := target + Vector2(d * 0.30, -d * 0.30)
-		draw_circle(badge, dot_r + 2.0, rim_color)
-		draw_circle(badge, dot_r + 0.5, wire_color)
-	var p_badge := origin + Vector2(d * 0.30, -d * 0.30)
-	draw_circle(p_badge, dot_r + 2.0, rim_color)
-	draw_circle(p_badge, dot_r + 0.5, wire_color)
-
-func _draw_traffic_links(plans: Dictionary, d: float) -> void:
-	var dot_r := clampf(d * 0.048, 1.8, 3.5)
-	for actor_tile: int in plans:
-		var dest_tile: int = plans[actor_tile][0]
-		var a := cell_center(actor_tile)
-		var b := cell_center(dest_tile)
-		var dir := (b - a).normalized()
-		var start := a + dir * d * 0.32
-		var finish := b - dir * d * 0.32
-		var dist := start.distance_to(finish)
-		if dist < 4.0:
-			continue
-		var steps := maxi(2, floori(dist / maxf(7.0, d * 0.18)))
-		for s in range(steps + 1):
-			var p := start.lerp(finish, float(s) / steps).round()
-			draw_circle(p, dot_r + 1.0, Color("5a1e1a9e"))
-			draw_circle(p, dot_r, Color("ffd9c4d6"))
-		# Small directional tip near the reserved square.
-		var tip := finish.round()
-		var perp := dir.orthogonal() * (dot_r * 2.1)
-		var back := tip - dir * (dot_r * 2.6)
-		draw_line(back + perp, tip, Color("5a1e1ad0"), maxf(2.0, dot_r * 1.3))
-		draw_line(back - perp, tip, Color("5a1e1ad0"), maxf(2.0, dot_r * 1.3))
-		draw_line(back + perp, tip, Color("fff0dc"), maxf(1.0, dot_r * 0.7))
-		draw_line(back - perp, tip, Color("fff0dc"), maxf(1.0, dot_r * 0.7))
-
-func _draw_chain_previews(board: Dictionary, items: Dictionary, plans: Dictionary, legal: Array[int], side: int, d: float) -> void:
-	var dot_r := clampf(d * 0.055, 2.0, 4.0)
-	for tile: int in legal:
-		var kind: String = items.get(tile, "")
-		if not kind.begins_with("mud_") and kind not in Items.TUNNELS:
-			continue
-		var path := []
-		var dest := Items.slide(board, items, plans, tile, side, path)
-		if dest < 0 or dest == tile:
-			continue
-		var a := cell_center(tile)
-		var b := cell_center(dest)
-		var mid := (a + b) * 0.5 + Vector2(0, -d * (0.34 if kind in Items.TUNNELS else 0.14))
-		var steps := maxi(5, floori(a.distance_to(b) / maxf(9.0, d * 0.18)))
-		for s in range(1, steps):
-			var u := float(s) / steps
-			var p := a.lerp(mid, u).lerp(mid.lerp(b, u), u).round()
-			draw_circle(p, dot_r + 1.2, Color("241830c0"))
-			draw_circle(p, dot_r, Color("ffe570"))
-		# Landing destination ring.
-		draw_arc(b.round(), d * 0.24, 0, TAU, 24, Color("241830c8"), maxf(3.0, d * 0.065))
-		draw_arc(b.round(), d * 0.24, 0, TAU, 24, Color("fff08c"), maxf(1.5, d * 0.036))
-
-func _draw_dust(origin: Vector2, d: float, t: float) -> void:
-	var alpha := (1.0 - t) * 0.72
-	for i in 6:
-		var side := -1.0 if i % 2 == 0 else 1.0
-		var spread := (0.14 + 0.34 * sqrt(t)) * (0.7 + 0.18 * (i / 2))
-		var lift := -0.05 * sin(t * PI) - 0.04 * (i / 2)
-		var p := (origin + Vector2(side * spread, 0.38 + lift) * d).round()
-		var r := maxf(1.5, d * (0.065 - 0.035 * t))
-		draw_circle(p, r, Color(1.0, 0.96, 0.85, alpha))
-
-func _draw_callout(tile: int, text: String, t: float, d: float) -> void:
-	var pos := cell_center(tile) - Vector2(0, d * 0.56 + 24.0 * smoothstep(0.0, 0.85, t))
-	var alpha := smoothstep(0.0, 0.12, t) * (1.0 - smoothstep(0.70, 1.0, t))
-	var pts := clampi(roundi(d * 0.28), 14, 20)
-	var text_w := SANS_BOLD.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, pts).x
-	var pill_w := text_w + 18.0
-	var pill_h := pts + 10.0
-	pos.x = clampf(pos.x, pill_w * 0.5 + 6.0, size.x - pill_w * 0.5 - 6.0)
-	pos.y = clampf(pos.y, pill_h * 0.5 + 4.0, size.y - pill_h * 0.5 - 4.0)
-	var rect := centered(pos.round(), Vector2(pill_w, pill_h))
-	box(rect.grow(2), Color(0.16, 0.13, 0.20, alpha * 0.88))
-	box(rect, Color(0.06, 0.24, 0.23, alpha * 0.95))
-	var baseline := Vector2(rect.position.x, pos.y + (SANS_BOLD.get_ascent(pts) - SANS_BOLD.get_descent(pts)) * 0.5).round()
-	draw_string(SANS_BOLD, baseline, text, HORIZONTAL_ALIGNMENT_CENTER, pill_w, pts, Color(1.0, 0.96, 0.78, alpha))
-
-func draw_burst(at: Vector2, d: float, t: float, dirt: bool) -> void:
-	# Dirt kicks out to either side in two staggered sprays. The agility
-	# hoop releases lighter, tumbling paper in the same landing interval.
-	var colors := ["a45b36","d28246","814130"] if dirt else ["ff365a","ffca33","39cfdd"]
-	for i in 14:
-		var u := clampf((t-0.025*(i%6))*1.18,0,1)
-		var side := -1 if i%2==0 else 1
-		var dx := side*(0.12+u*(0.42+0.09*(i%4)))
-		var dy := (0.32 if dirt else 0.11)+u*0.19-4*u*(1-u)*(0.38+0.13*(i%5))
-		var p := (at+Vector2(dx,dy)*d).round()
-		var radius := roundf(d*(0.029+0.013*(i%3))*sin(PI*pow(u,0.7)))
-		if radius<=0:
-			continue
-		var span := Vector2(1.8,1.4)*radius
-		if dirt:
-			box(centered(p+Vector2.DOWN*radius*0.3,span*1.35),Color("512d34"))
-		else:
-			span = Vector2(1.0+absf(sin(u*TAU+i))*1.5,1)*radius
-		box(centered(p,span),Color(colors[i%3]))
-	if dirt:
-		var toward := -1.0 if at.x>size.x*0.5 else 1.0
-		var drift := Vector2(toward*(0.22+0.37*t),0.09-0.58*sin(t*PI))
-		var diameter := d*0.55*(1.0-smoothstep(0.65,1.0,t))
-		draw_texture_rect(FieldArt.TrailArt.icon("bone"),centered(at+drift*d,Vector2.ONE*diameter),false)
-
-func draw_obstacle(kind: String, c: Vector2, d: float, style: int, phase: int) -> void:
-	shadow(c+Vector2.DOWN*d*(0.39 if kind=="fir" else 0.25),d*0.32,0.18)
-	draw_texture_rect(FieldArt.obstacle(kind,style,phase),centered(c,Vector2.ONE*d*0.88),false)
-
-func draw_feature(kind: String, c: Vector2, d: float, heading := Vector2i.ZERO, phase := 0) -> void:
-	var actor := Items.truck(kind) or kind.begins_with("roam_")
-	if heading == Vector2i.ZERO and (actor or kind.begins_with("mud_")):
-		heading = Items.heading(kind)
-	var scale_factor := 0.94 if actor else (0.99 if kind.begins_with("plate") else 0.88)
-	var pos := c+Vector2.DOWN*d*0.085 if actor else c
-	var rect := centered(pos,Vector2.ONE*d*scale_factor)
-	if actor:
-		shadow(c+Vector2.DOWN*d*0.43,d*0.39,0.20)
-		if heading.x<0:
-			rect.size.x *= -1
-	draw_texture_rect(FieldArt.icon(kind,phase),rect,false)
-	if kind.begins_with("mud_") or actor:
-		var a := c+Vector2.UP*d*0.33 if actor else c
-		if kind.get_slice("_",0) in ["bike","scooter","dog"]:
-			a.x += d*(0.18 if heading.x<0 else -0.18)
-		var span := d*(0.29 if actor else 0.47)
-		draw_texture_rect(FieldArt.arrow(heading),centered(a,Vector2.ONE*span),false)
-
-func draw_ring(c: Vector2, d: float, rank: int) -> void:
-	shadow(c+Vector2.DOWN*d*(0.30-0.028*rank),d*(0.35-0.065*rank),0.20)
-	draw_texture_rect(RingArt.ring(rank),centered(c,Vector2.ONE*d*0.95),false)
-
-func coordinate(font: Font, point: Vector2, title: String, pts: int) -> void:
-	var origin := point + Vector2(-11,pts*0.33)
-	draw_string_outline(font,origin,title,HORIZONTAL_ALIGNMENT_CENTER,22,pts,4,INK)
-	draw_string(font,origin,title,HORIZONTAL_ALIGNMENT_CENTER,22,pts,PAPER)

@@ -1,10 +1,14 @@
 @tool
+class_name PuzzleDesigns
 extends RefCounted
 
 const Catalog := preload("res://core/catalog.gd")
 const Solver := preload("res://core/solver.gd")
 const Rules := preload("res://core/rules.gd")
 const Items := preload("res://core/items.gd")
+const Campaign := preload("res://core/campaign_catalog.gd")
+const EditorStore := preload("res://core/workbench_store.gd")
+const PlayerSave := preload("res://core/save_store.gd")
 
 const BANDANAS := {
 	"home":"Red Heart", "park":"Tennis Ball", "snow":"Snowman",
@@ -34,7 +38,10 @@ var _won_slots := {}
 
 var current := 0
 var answer: Dictionary
-var originals: Array = Catalog.campaign()
+var catalog: CampaignCatalog
+var store: WorkbenchStore
+var save_repo: SaveRepository
+var originals: Array = []
 var levels: Array = []
 var saved: Array = []
 var folder: String
@@ -42,7 +49,6 @@ var _draft_folder: String
 var _readonly := false
 var latest_draft := -1
 var _errors := {}
-var _seen := {}
 var _win_keys := {}
 
 func _init(path: String = "", readonly := false) -> void:
@@ -52,6 +58,10 @@ func _init(path: String = "", readonly := false) -> void:
 		folder = "res://levels/edits" if OS.has_feature("editor") else "user://edits"
 	# A source checkout can be replaced on update. Keep recovery data outside it.
 	_draft_folder = "user://edits" if path.is_empty() else path
+	catalog = Campaign.shared()
+	originals = catalog.originals
+	store = EditorStore.new(folder, _draft_folder)
+	save_repo = PlayerSave.new(_draft_folder)
 	_load_progress()
 	levels = originals.duplicate(false)
 	if path.is_empty() and not OS.has_feature("editor"):
@@ -78,34 +88,9 @@ func _invalidate_win_key(slot: int) -> void:
 	_win_keys.erase([slot, true])
 
 func _load_files(directory: String, drafts: bool) -> void:
-	if not DirAccess.dir_exists_absolute(directory):
-		return
-	var prefix := "draft_" if drafts else "level_"
-	var latest_time := -1.0
-	for name in DirAccess.get_files_at(directory):
-		if not name.begins_with(prefix) or not name.ends_with(".json"):
-			continue
-		var slot := name.trim_prefix(prefix).trim_suffix(".json").to_int()-1
-		if slot < 0 or slot >= MAX_LEVELS or name != prefix + "%03d.json" % (slot+1):
-			continue
-		var path := directory.path_join(name)
-		var raw := FileAccess.get_file_as_string(path)
-		_seen[path] = raw
-		var data := Catalog.decode(JSON.parse_string(raw),drafts)
-		if data.is_empty() or (not drafts and Solver.campaign_answer(slot, data).minimum < 0):
-			push_warning("Ignoring invalid puzzle " + path)
-			continue
-		var stamp := float(data.get("_edited_at",0.0))
-		data.erase("_edited_at")
-		while levels.size() <= slot:
-			levels.append(fresh(levels.size()))
-			if drafts:
-				saved.append({})
-		levels[slot] = data
-		_invalidate_win_key(slot)
-		if drafts and data != saved[slot] and stamp >= latest_time:
-			latest_time = stamp
-			latest_draft = slot
+	var loaded := store.load_directory(directory, drafts, levels, saved, fresh, _invalidate_win_key)
+	if drafts and loaded >= 0:
+		latest_draft = loaded
 
 func active() -> Dictionary:
 	_detach(current)
@@ -117,22 +102,10 @@ func select(index: int) -> void:
 
 ## Navigation is local to the workbench, independent of puzzle checkpoints.
 func last_view() -> Dictionary:
-	var path := _draft_folder.path_join("workbench.json")
-	if not FileAccess.file_exists(path):
-		return {}
-	var json := JSON.new()
-	if json.parse(FileAccess.get_file_as_string(path)) != OK or not json.data is Dictionary:
-		return {}
-	var data: Dictionary = json.data
-	if not Catalog.whole(data.get("level")) or data.level < 1 or data.level > levels.size():
-		return {}
-	if data.get("mode") not in ["play", "editor"]:
-		return {}
-	return {"index": int(data.level) - 1, "editing": data.mode == "editor"}
+	return store.read_last_view(levels.size())
 
 func remember_view(editing: bool) -> void:
-	var path := _draft_folder.path_join("workbench.json")
-	var issue := _write(path, {"level": current + 1, "mode": "editor" if editing else "play"})
+	var issue := store.write_last_view(current, editing)
 	if not issue.is_empty():
 		push_warning("Could not remember the current level and mode. " + issue)
 
@@ -517,45 +490,24 @@ static func remap_cell(id: int, from: int, to: int) -> int:
 	return -1 if id < 0 or x >= to or y >= to else x + y*to
 
 func _path(directory: String, prefix: String) -> String:
-	return directory.path_join("%s_%03d.json" % [prefix,current+1])
+	return store.file_path(directory, prefix, current)
 
 func _unchanged(path: String) -> bool:
-	if FileAccess.file_exists(path):
-		return _seen.get(path) == FileAccess.get_file_as_string(path)
-	return not _seen.has(path)
+	return store.unchanged(path)
 
 func _write(path: String, data: Dictionary) -> String:
-	var status := DirAccess.make_dir_recursive_absolute(path.get_base_dir())
-	if status != OK:
-		return error_string(status)
-	var temp := path + ".%d.tmp" % OS.get_process_id()
-	var file := FileAccess.open(temp, FileAccess.WRITE)
-	if file == null:
-		return error_string(FileAccess.get_open_error())
-	var raw := JSON.stringify(data,"  ") + "\n"
-	file.store_string(raw)
-	file.flush()
-	var write_error := file.get_error()
-	file.close()
-	if write_error != OK:
-		return error_string(write_error)
-	status = DirAccess.rename_absolute(temp,path)
-	if status != OK:
-		return error_string(status)
-	_seen[path] = raw
-	return ""
+	return store.write_json(path, data)
 
 func draft_error() -> String:
 	return _errors.get(current,"")
 
 func has_previous() -> bool:
-	return FileAccess.file_exists(_path(_draft_folder,"previous"))
+	return store.has_previous(current)
 
 func restore_previous() -> String:
 	if not has_previous():
 		return "No previous save for this level."
-	var path := _path(_draft_folder,"previous")
-	var data := Catalog.decode(JSON.parse_string(FileAccess.get_file_as_string(path)))
+	var data := store.read_previous(current)
 	if data.is_empty():
 		return "Couldn’t open the previous save."
 	levels[current] = data
@@ -563,7 +515,7 @@ func restore_previous() -> String:
 	return draft_error()
 
 func _can_update() -> bool:
-	return _unchanged(_path(_draft_folder,"draft")) and _unchanged(_path(folder,"level")) and _unchanged(_path(_draft_folder,"level"))
+	return store.can_update(current)
 
 func _sync_draft() -> void:
 	var draft := _path(_draft_folder,"draft")
@@ -579,12 +531,8 @@ func _sync_draft() -> void:
 		var data := active().duplicate(true)
 		data["_edited_at"] = Time.get_unix_time_from_system()
 		issue = _write(draft,data)
-	elif FileAccess.file_exists(draft):
-		var result := DirAccess.remove_absolute(draft)
-		if result == OK:
-			_seen.erase(draft)
-		else:
-			issue = error_string(result)
+	else:
+		issue = store.remove_draft(current)
 	if not issue.is_empty():
 		_errors[current] = "Draft not saved. " + issue
 

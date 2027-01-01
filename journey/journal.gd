@@ -1,3 +1,4 @@
+class_name TravelJournalView
 extends "res://journey/trail.gd"
 
 const CAPTIONS := {

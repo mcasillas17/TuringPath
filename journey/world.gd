@@ -1,3 +1,4 @@
+class_name WorldAtlasView
 extends "res://journey/stamp_book.gd"
 
 # Coordinates use the source painting's 1024 × 1536 grid. The tour order
@@ -95,7 +96,15 @@ func show_chart(id: int, whole: bool, animate := true) -> void:
 	overview=whole
 	var painting: String=("mexico" if region(id) else "washington") if whole else "area-"+Areas.FILES[area_id()]
 	# Only the displayed chart stays resident while exploring the atlas.
-	chart=load("res://art/worlds/"+painting+".png")
+	chart=Places.load_texture("res://art/worlds/"+painting+".png")
+	if not whole:
+		var idx := area_id()
+		for neighbor_step: int in [-1, 1]:
+			var next_area: int = idx + neighbor_step
+			if next_area >= 0 and next_area < Areas.FILES.size():
+				Places.preload_async("res://art/worlds/area-" + Areas.FILES[next_area] + ".png")
+	else:
+		Places.preload_async("res://art/worlds/" + ("washington" if region(id) else "mexico") + ".png")
 	world_zoom=1
 	world_at=world_pin(id)
 	velocity=Vector2.ZERO

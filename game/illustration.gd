@@ -1,4 +1,5 @@
 @tool
+class_name TuringIllustration
 extends Control
 
 ## Complete, independently illustrated poses. Coordinates register each cel by its paws.

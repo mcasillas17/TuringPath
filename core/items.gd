@@ -1,4 +1,5 @@
 @tool
+class_name BoardItems
 extends RefCounted
 
 ## Row-major cell -> item. A turn gets its own copy so the solver can branch

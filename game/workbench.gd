@@ -1,4 +1,5 @@
 @tool
+class_name PuzzleWorkbench
 extends "res://game/interface.gd"
 
 const Designs := preload("res://core/designs.gd")
@@ -12,6 +13,7 @@ const Wardrobe := preload("res://game/wardrobe.gd")
 const TOOLS := {"Start":"Turing", "Goal":"Finish", "Ball":"Ball", "Block":"Block", "Swap":"Swap", "Erase":"Erase"}
 
 const FieldArt := preload("res://game/field_art.gd")
+const HudPresenter := preload("res://ui/walk_hud_presenter.gd")
 const PALETTES := {
 	"Tiles": TOOLS,
 	"Tower": {"peg":"Peg","large":"Large","medium":"Medium","small":"Small"},
@@ -43,6 +45,9 @@ var reward := ""
 var recorded_win := false
 var confirmation := ""
 var margin := 24.0
+var _title_field: LineEdit = null
+var _bar_portrait: Control = null
+var _bar_badge: Control = null
 
 func _ready() -> void:
 	if book == null:
@@ -289,7 +294,9 @@ func update_status() -> void:
 func update_view() -> void:
 	if not is_inside_tree() or size.x < 10 or size.y < 10 or book.answer.is_empty():
 		return
-	wipe()
+	begin_frame()
+	if _title_field != null:
+		_title_field.hide()
 	mobile = size.x < size.y * 0.99
 	var zoom: float
 	if mobile:
@@ -325,12 +332,13 @@ func update_view() -> void:
 	var outfit := preview if not preview.is_empty() else book.outfit(editing)
 	if board.outfit != outfit:
 		board.outfit = outfit
-		board.queue_redraw()
+		board.redraw_layers(false, false)
 	draw_bar(w,bar)
 	if editing:
 		draw_editor()
 	else:
 		draw_game()
+	end_frame()
 	if wardrobe.visible:
 		wardrobe.display(book,editing,preview)
 	if sheet.visible:
@@ -345,10 +353,16 @@ func draw_bar(w: float, h: float) -> void:
 	collection.tooltip_text = "Turing’s bandanas"
 	collection.disabled = board.busy() or board.replaying
 	collection.add_theme_stylebox_override("disabled",skin(GREEN,9))
-	var portrait := Wardrobe.Portrait.new()
-	portrait.outfit = board.outfit
-	place(portrait,Rect2(x,5,h-10,h-10))
-	place(Wardrobe.Badge.new("open"),Rect2(x+h-25,h-21,17,17))
+	if _bar_portrait == null:
+		_bar_portrait = Wardrobe.Portrait.new()
+		_bar_portrait.set_meta(&"persistent_control", true)
+	_bar_portrait.outfit = board.outfit
+	_bar_portrait.queue_redraw()
+	place(_bar_portrait,Rect2(x,5,h-10,h-10))
+	if _bar_badge == null:
+		_bar_badge = Wardrobe.Badge.new("open")
+		_bar_badge.set_meta(&"persistent_control", true)
+	place(_bar_badge,Rect2(x+h-25,h-21,17,17))
 	if not mobile:
 		caption("Turing Path",Rect2(x+h,6,150,34),23,MILK,true)
 		caption("Bandanas",Rect2(x+h,36,150,25),14,GOLD,true)
@@ -518,20 +532,7 @@ func draw_game() -> void:
 	caption(goal,row(top+(58 if mobile else 84),46 if mobile else 74),16 if mobile else 19,TEAL,false,HORIZONTAL_ALIGNMENT_LEFT,true)
 	var stats := top+(110 if mobile else 182)
 	var stat_height := 52.0 if mobile else 93.0
-	var counters := [[str(remaining),"Moves left"]]
-	if stacking:
-		counters.append(["%d / 3" % run.stacked(),"Stacked"])
-	if fetch:
-		counters.append([str(run.remaining()),"Balls left"])
-	if "dig" in initial:
-		counters.append([str(digs),"Mounds"])
-	if "hoop" in initial:
-		counters.append([str(hoops),"Hoops"])
-	if "pen" in initial:
-		counters.append([str(pens),"Pens left"])
-	if counters.size()==1:
-		var n := Rules.side(level,run.state.x)
-		counters.append(["%d / 2" % (run.state.x+1),"Board"] if lift else ["%d × %d" % [n,n],"Grid"])
+	var counters := HudPresenter.metric_counters(level, run)
 	for i in counters.size():
 		var field := part(stats,stat_height,i,counters.size())
 		surface(field,[MUTED,SAND,MOSS][i%3],12)
@@ -568,13 +569,7 @@ func draw_game() -> void:
 	else:
 		action("Restart",row(y,h),restart,MILK,TEAL).disabled = board.busy()
 	if not mobile:
-		var objectives := PackedStringArray()
-		if stacking: objectives.append("Ring tower")
-		if fetch: objectives.append("Fetch")
-		if "pen" in initial: objectives.append("Herd")
-		if "dig" in initial: objectives.append("Dig")
-		if "hoop" in initial: objectives.append("Agility")
-		if objectives.is_empty(): objectives.append("Find your way")
+		var objectives := HudPresenter.objective_tags(floor_data)
 		caption(" + ".join(objectives),row(side.size.y-49,24),14,SUB,true)
 
 func fit_bold(text: String, preferred: int, minimum: int) -> int:
@@ -609,22 +604,25 @@ func draw_editor() -> void:
 		picker(titles,-1,part(y,33,1,3),example,MUTED,TEAL,"Examples")
 		action("+  New",part(y,33,2,3),choose.bind(book.levels.size()),MUTED,TEAL,14)
 		y += 46
-	var field := LineEdit.new()
-	field.text = level.title
-	field.max_length = 32
-	field.placeholder_text = "Puzzle name"
-	var field_skin := skin(MILK,8,LINE)
-	field_skin.content_margin_left = 11
-	field_skin.content_margin_right = 8
-	field.add_theme_stylebox_override("normal",field_skin)
-	field.add_theme_stylebox_override("focus",skin(Color.TRANSPARENT,8,GREEN))
-	field.add_theme_color_override("font_color",TEAL)
-	field.add_theme_color_override("caret_color",GREEN)
-	field.add_theme_font_size_override("font_size",16)
-	field.add_theme_font_override("font",bold)
-	field.text_changed.connect(rename_puzzle)
-	field.text_submitted.connect(func(_value: String) -> void: field.release_focus())
-	place(field,row(y,tall))
+	if _title_field == null:
+		_title_field = LineEdit.new()
+		_title_field.set_meta(&"persistent_control", true)
+		_title_field.max_length = 32
+		_title_field.placeholder_text = "Puzzle name"
+		var field_skin := skin(MILK,8,LINE).duplicate() as StyleBoxFlat
+		field_skin.content_margin_left = 11
+		field_skin.content_margin_right = 8
+		_title_field.add_theme_stylebox_override("normal",field_skin)
+		_title_field.add_theme_stylebox_override("focus",skin(Color.TRANSPARENT,8,GREEN))
+		_title_field.add_theme_color_override("font_color",TEAL)
+		_title_field.add_theme_color_override("caret_color",GREEN)
+		_title_field.add_theme_font_size_override("font_size",16)
+		_title_field.add_theme_font_override("font",bold)
+		_title_field.text_changed.connect(rename_puzzle)
+		_title_field.text_submitted.connect(func(_value: String) -> void: _title_field.release_focus())
+	if _title_field.text != level.title:
+		_title_field.text = level.title
+	place(_title_field,row(y,tall))
 	y += tall+gap
 	picker(["4 × 4","5 × 5","6 × 6","7 × 7","8 × 8"],Rules.side(level,floor_id)-4,part(y,tall,0,3),change_size)
 	var name_tag: String = {"san_angel":"San Ángel","coyoacan":"Coyoacán"}.get(level.place,str(level.place).capitalize())
@@ -788,27 +786,32 @@ func dismiss_sheet() -> void:
 	ui.focus_behavior_recursive = Control.FOCUS_BEHAVIOR_INHERITED
 	update_view()
 
-func _input(event: InputEvent) -> void:
+func _unhandled_input(event: InputEvent) -> void:
 	if not is_visible_in_tree():
 		return
+	var back_pressed := event.is_action_pressed("ui_back") or event.is_action_pressed("ui_cancel")
 	if sheet.visible:
-		if event.is_action_pressed("ui_cancel"):
+		if back_pressed:
 			get_viewport().set_input_as_handled()
 			dismiss_sheet()
 		return
 	if levels_menu.visible:
-		if event.is_action_pressed("ui_cancel"):
+		if back_pressed:
 			get_viewport().set_input_as_handled()
 			toggle_levels()
 		return
 	if wardrobe.visible:
-		if event.is_action_pressed("ui_cancel"):
+		if back_pressed:
 			get_viewport().set_input_as_handled()
 			toggle_wardrobe()
 		return
-	if editing and event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_S and event.is_command_or_control_pressed():
+	if editing and (event.is_action_pressed("editor_save") or (event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_S and event.is_command_or_control_pressed())):
 		get_viewport().set_input_as_handled()
 		save()
+		return
+
+func _input(event: InputEvent) -> void:
+	if not is_visible_in_tree() or sheet.visible or levels_menu.visible or wardrobe.visible:
 		return
 	if not board.riding:
 		return
@@ -856,7 +859,7 @@ class LevelMenu extends "res://game/interface.gd":
 		build("")
 
 	func build(text: String) -> void:
-		wipe()
+		begin_frame()
 		rows.clear()
 		surface(Rect2(Vector2.ZERO,size),Color(0.025,0.12,0.12,0.66),0)
 		var fixed := 244 if examples else 190
@@ -870,25 +873,28 @@ class LevelMenu extends "res://game/interface.gd":
 		caption("Choose a level",Rect2(x+4,y,w-76,44),22,TEAL,true)
 		action("Close",Rect2(x+w-72,y,72,44),dismissed.emit,MUTED,TEAL,15)
 		y += 52
-		query = LineEdit.new()
-		query.placeholder_text = "Number, title or location"
-		query.accessibility_name = "Search by level number, title or location"
-		query.text = text
-		query.clear_button_enabled = true
-		query.add_theme_color_override("font_color",TEAL)
-		query.add_theme_color_override("font_placeholder_color",SUB)
-		query.add_theme_color_override("caret_color",GREEN)
-		query.add_theme_color_override("clear_button_color",TEAL)
-		query.add_theme_color_override("clear_button_color_pressed",GREEN)
-		query.add_theme_font_override("font",bold)
-		query.add_theme_font_size_override("font_size",16)
-		var field := skin(PAGE,8,LINE)
-		field.content_margin_left = 10
-		field.content_margin_right = 12
-		query.add_theme_stylebox_override("normal",field)
-		query.add_theme_stylebox_override("focus",skin(Color.TRANSPARENT,8,GREEN))
-		query.text_changed.connect(search)
-		query.text_submitted.connect(func(_value: String) -> void: select_row(0))
+		if query == null:
+			query = LineEdit.new()
+			query.set_meta(&"persistent_control", true)
+			query.placeholder_text = "Number, title or location"
+			query.accessibility_name = "Search by level number, title or location"
+			query.clear_button_enabled = true
+			query.add_theme_color_override("font_color",TEAL)
+			query.add_theme_color_override("font_placeholder_color",SUB)
+			query.add_theme_color_override("caret_color",GREEN)
+			query.add_theme_color_override("clear_button_color",TEAL)
+			query.add_theme_color_override("clear_button_color_pressed",GREEN)
+			query.add_theme_font_override("font",bold)
+			query.add_theme_font_size_override("font_size",16)
+			var field := skin(PAGE,8,LINE).duplicate() as StyleBoxFlat
+			field.content_margin_left = 10
+			field.content_margin_right = 12
+			query.add_theme_stylebox_override("normal",field)
+			query.add_theme_stylebox_override("focus",skin(Color.TRANSPARENT,8,GREEN))
+			query.text_changed.connect(search)
+			query.text_submitted.connect(func(_value: String) -> void: select_row(0))
+		if query.text != text:
+			query.text = text
 		place(query,Rect2(x,y,w,46))
 		y += 54
 		empty_title = caption("No matching levels",Rect2(x,y+52,w,34),20,TEAL,true,HORIZONTAL_ALIGNMENT_CENTER)
@@ -911,6 +917,7 @@ class LevelMenu extends "res://game/interface.gd":
 				titles.append(sample.title)
 			picker(titles,-1,Rect2(x,y,w*0.5-4,46),pick_sample,MUTED,TEAL,"Examples")
 			action("+  New puzzle",Rect2(x+w*0.5+4,y,w*0.5-4,46),chosen.emit.bind(book.levels.size()),GOLD)
+		end_frame()
 		search(text)
 
 	func pick_sample(index: int) -> void:
@@ -966,7 +973,9 @@ class LevelMenu extends "res://game/interface.gd":
 			item.tooltip_text = Designs.Catalog.PLACES[book.levels[index].place]
 			dress(item,GOLD if index==book.current else PAGE,TEAL,15)
 			for state: String in ["normal","hover","pressed"]:
-				item.get_theme_stylebox(state).content_margin_left = 13
+				var row_box := item.get_theme_stylebox(state).duplicate() as StyleBoxFlat
+				row_box.content_margin_left = 13
+				item.add_theme_stylebox_override(state, row_box)
 
 	func select_row(i: int) -> void:
 		if offset+i < matches.size():
@@ -1008,7 +1017,7 @@ class EditorSheet extends "res://game/interface.gd":
 		display()
 
 	func display() -> void:
-		wipe()
+		begin_frame()
 		surface(Rect2(Vector2.ZERO,size),Color(0.025,0.12,0.12,0.66),0)
 		var route := kind=="route"
 		var height := clampf(210+description.length()*1.35,290,560) if route else 212.0
@@ -1037,6 +1046,7 @@ class EditorSheet extends "res://game/interface.gd":
 			var cancel := action("Cancel",Rect2(x,inside.end.y-48,half,48),dismissed.emit,MUTED,TEAL,16)
 			action(OPTIONS[kind][1],Rect2(x+half+10,inside.end.y-48,half,48),confirm,RUST,MILK,16)
 			cancel.grab_focus()
+		end_frame()
 
 	func confirm() -> void:
 		var callback := commit

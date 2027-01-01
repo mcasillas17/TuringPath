@@ -1,4 +1,5 @@
 @tool
+class_name FieldArtGenerator
 extends RefCounted
 
 ## Small pixel drawings used by both the board and the brush palette.

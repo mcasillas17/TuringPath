@@ -1,3 +1,4 @@
+class_name PlaceAtmosphere
 extends RefCounted
 ## Each glint is pinned to water or glass on its own painting. All other
 ## details live in world coordinates too, so they stay put during a pan.

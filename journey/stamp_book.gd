@@ -1,3 +1,4 @@
+class_name StampBookView
 extends "res://journey/atlas.gd"
 ## Fixed controls sit above the landscape, independent of its zoom.
 const DOWN := ["##       ##","###     ###"," ###   ### ","  ### ###  ","   #####   ","    ###    ","     #     "]
