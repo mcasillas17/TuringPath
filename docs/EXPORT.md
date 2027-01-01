@@ -17,14 +17,14 @@ List only the targets you need. If the standard templates are already installed,
 To keep progress between builds, use the dedicated **Turing Path Playtest** app. Build it on the same Mac and increase the build number for each update.
 
 ```sh
-python3 tools/package.py android --android-playtest 7 \
+python3 tools/package.py android --android-playtest 8 \
   --templates "$HOME/Downloads/Godot_v4.7.2-stable_export_templates.tpz" \
   --output exports/phone
 ```
 
 Transfer `exports/phone/TuringPath-playtest.apk` to the phone, open it with the phone’s file manager and choose **Install** or **Update**. Leave the existing playtest installed when updating. Its app ID is `org.turingpath.game.playtest`. It can coexist with the debug app and starts with separate saves.
 
-The default APK targets ARM64. Add `--android-universal` to the playtest command to also support 32-bit ARMv7 devices. Build 6 measured 46.7 MB for ARM64 and 72.6 MB for both architectures. Build 5 used 100.0 MB for both. These figures measure the APK file. Installed storage can differ.
+The default APK targets ARM64. Add `--android-universal` to the playtest command to also support 32-bit ARMv7 devices. Build 8 with both regional maps measured 48.9 MB for ARM64. Build 6 measured 46.7 MB for ARM64 and 72.6 MB for both architectures. Build 5 used 100.0 MB for both. These figures measure the APK file. Installed storage can differ.
 
 The first playtest build creates a dedicated test key under `~/Library/Application Support/Turing Path/Android Playtest/`. Keep that folder private and back up both files together. Subsequent builds reuse the key. A different key cannot update the installed app. Neither file belongs in Git, the APK or the transfer folder.
 

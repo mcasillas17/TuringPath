@@ -1,9 +1,10 @@
-extends "res://journey/stamp_book.gd"
+extends "res://journey/world.gd"
 
 ## The preview can move freely. Only starting a puzzle writes the last walk.
+const Footpath := preload("res://journey/footpath.gd")
+var route: Dictionary
 const Landmarks := preload("res://journey/landmarks.gd")
 const Atmosphere := preload("res://journey/atmosphere.gd")
-const CLOUDS := preload("res://art/worlds/clouds.png")
 var map_sheet: Texture2D
 var panel_uv := Rect2()
 var map_key := ""
@@ -22,20 +23,10 @@ var page_open := false
 var page_slide := 0.0
 var slide_from := 0.0
 var slide_time := 1.0
-var return_camera := Vector2.ZERO
 var return_zoom := 1.0
 
 func current_section() -> Dictionary:
 	return sections[section_id]
-
-func map_area() -> Rect2:
-	if spread():
-		return extra_pane
-	# Signs and gestures use the full safe width, even when the navigation
-	# controls stay centered in a narrower column.
-	if safe_page.has_area():
-		return Rect2(safe_page.position.x,0,safe_page.size.x,size.y)
-	return Rect2(Vector2.ZERO,size)
 
 func map_width() -> float:
 	# A portrait tablet can have extra horizontal space outside the
@@ -56,8 +47,11 @@ func field_rect() -> Rect2:
 	return r
 
 func goto(view: String) -> void:
-	var returning := screen=="directory" and not map_key.is_empty()
+	var returning := screen=="directory" and directory_from=="map" and not map_key.is_empty()
 	var after_win := screen=="won" and day.is_empty()
+	if view=="map" and after_win and advanced_route and find_chapter(route_index)!=chapter:
+		travel(route_index)
+		return
 	super.goto(view)
 	if screen!="map":
 		return
@@ -68,9 +62,10 @@ func goto(view: String) -> void:
 		focus_index=route_index
 	else:
 		focus_index=selected
+	chapter=find_chapter(focus_index)
 	load_landscape()
 	section_id=site_for(focus_index)
-	var previous_site := site_for(selected)
+	var origin := walk_point(selected) if find_chapter(selected)==chapter else walk_point(focus_index)
 	previous_visit=clampi(int(profile.get_value("discoveries",map_key,0)),0,2)
 	revealed=maxi(previous_visit,current_section().visit)
 	for site in sections:
@@ -84,12 +79,12 @@ func goto(view: String) -> void:
 	slide_time=1
 	camera_time=1
 	zoom=overview_zoom()
-	camera_at=current_section().at
+	camera_at=framed(walk_point(focus_index),zoom)
 	constrain_camera()
-	if after_win and previous_site!=section_id:
-		camera_at=sections[previous_site].at
+	if after_win and selected!=focus_index:
+		camera_at=origin
 		constrain_camera()
-		ease_camera(current_section().at,zoom,sections[previous_site].at)
+		ease_camera(walk_point(focus_index),zoom,origin)
 
 func arrive(index: int, play: bool) -> void:
 	# A directory selection can replace the current painting, unlike Back.
@@ -100,6 +95,8 @@ func arrive(index: int, play: bool) -> void:
 func load_landscape() -> void:
 	var place: String=chapters[chapter].place
 	map_key=place
+	var c := chapters[chapter]
+	route=Footpath.build(chapter,c.last-c.start+1)
 	sections=Landmarks.sections(chapters,place)
 	var file := "park"
 	var half := 0
@@ -133,12 +130,11 @@ func site_for(index: int) -> int:
 			return i
 	return 0
 
+func walk_point(index: int) -> Vector2:
+	return route.points[index-chapters[chapter].start]
+
 func overview_zoom() -> float:
-	if spread() and map_area().size.y<470:
-		return 1.0
-	if map_key=="park" or revealed>0 or sections.size()>5:
-		return 1.12
-	return 1.33
+	return 1.0
 
 func open_section(id: int) -> void:
 	if id<0 or id>=sections.size() or sections[id].visit>revealed:
@@ -149,17 +145,20 @@ func open_section(id: int) -> void:
 		say("Unlocks after walk %d"%site.start)
 		return
 	if not page_open and not spread():
-		return_camera=camera_at
 		return_zoom=zoom
 		slide_page(true)
-	var origin: Vector2=current_section().at
+	var origin := walk_point(focus_index)
+	if site.chapter!=chapter:
+		chapter=site.chapter
+		load_landscape()
+		origin=walk_point(target)
 	section_id=id
 	if focus_index<site.start or focus_index>site.last or not walk_unlocked(focus_index):
 		focus_index=target
-	var aim: Vector2=site.at
+	var aim := walk_point(focus_index)
 	if not spread():
 		aim.y-=.05
-	ease_camera(aim,1.4 if spread() else 1.72,origin)
+	ease_camera(aim,1.2,origin)
 	queue_redraw()
 
 func slide_page(show: bool) -> void:
@@ -171,55 +170,78 @@ func slide_page(show: bool) -> void:
 
 func close_page() -> void:
 	slide_page(false)
-	ease_camera(return_camera,return_zoom,current_section().at)
+	ease_camera(walk_point(focus_index),return_zoom,walk_point(focus_index))
 	queue_redraw()
 
 func preview_stamp(index: int) -> void:
-	if not walk_unlocked(index):
+	if not walk_unlocked(index) or find_chapter(index)!=chapter:
 		return
+	var origin := walk_point(focus_index)
 	focus_index=index
-	queue_redraw()
+	section_id=site_for(index)
+	ease_camera(walk_point(index),zoom,origin)
 
 func recenter() -> void:
 	if page_open:
 		close_page()
-	ease_camera(current_section().at,overview_zoom(),current_section().at)
+	ease_camera(walk_point(focus_index),overview_zoom(),walk_point(focus_index))
+
+func framed(target: Vector2, scale_to: float) -> Vector2:
+	# When centering on a walk, prefer a break between numbers at the
+	# top and bottom of the view. Never snap a manual pan or pinch.
+	if page_open:
+		return target
+	var height := map_extent().y*scale_to/zoom
+	var radius := (map_area().size.y-(98 if spread() else 178))*.5
+	var edge := minf(.5,radius/height)
+	var aim := clampf(target.y,edge,1.0-edge)
+	var best := aim
+	var least := INF
+	for delta in [0,-12,12,-24,24,-36,36,-48,48,-60,60]:
+		var y := clampf(aim+delta/height,edge,1.0-edge)
+		var cost := absf(delta)*.09
+		for p: Vector2 in route.points:
+			var gap := absf(absf(p.y-y)*height-radius)
+			cost+=maxf(0,30-gap)
+		if cost<least:
+			best=y
+			least=cost
+			if cost==0:
+				break
+	return Vector2(target.x,best)
 
 func ease_camera(target: Vector2, scale_to: float, origin: Vector2) -> void:
 	camera_from=camera_at
 	zoom_from=zoom
 	target_zoom=scale_to
-	target_at=target
+	target_at=framed(target,scale_to)
 	hop_origin=origin
 	camera_time=0.0 if ambient_motion else 1.0
 	velocity=Vector2.ZERO
 	if not ambient_motion:
-		camera_at=target
+		camera_at=target_at
 		zoom=scale_to
 		constrain_camera()
 	queue_redraw()
 
 func map_extent() -> Vector2:
 	var pane := map_area()
-	var base := map_width()
-	var min_width := pane.size.x if spread() else size.x
-	var h := clampf(pane.size.y-(0 if spread() else 105),min_width*.94,base*1.59)
-	return Vector2(base,h)*zoom
+	var width := maxf(pane.size.x,364)
+	var depth: float=route.depth*clampf(width/432,.91,1.35)
+	return Vector2(width,maxf(pane.size.y-(98 if spread() else 178),depth))*zoom
 
 func constrain_camera() -> void:
-	var half := field_rect().size*.5/map_extent()
-	half.x=.5/zoom
-	var lower := Vector2(half.x,half.y+.046)
-	var upper := Vector2(1.0-half.x,.97-half.y)
-	if upper.y<lower.y:
-		lower.y=upper.y
-	camera_at=camera_at.clamp(lower,upper)
+	var half := (field_rect().size*.5/map_extent()).min(HALF)
+	camera_at=camera_at.clamp(half,Vector2.ONE-half)
 
 func painting() -> Rect2:
 	var extent := map_extent()
 	return Rect2((field_rect().get_center()-extent*camera_at).round(),extent.round())
 
 func pan_map(delta: Vector2) -> void:
+	if screen=="world":
+		pan_world(delta)
+		return
 	if page_open:
 		return
 	camera_time=1
@@ -228,6 +250,9 @@ func pan_map(delta: Vector2) -> void:
 	queue_redraw()
 
 func magnify(factor: float, anchor: Vector2) -> void:
+	if screen=="world" and map_area().has_point(anchor):
+		zoom_world(factor,anchor)
+		return
 	if page_open or not map_area().has_point(anchor):
 		return
 	var before := zoom
@@ -254,18 +279,46 @@ func advance_trail(delta: float, captured: bool) -> void:
 	if previous_visit<revealed and age<1.4 and ambient_motion:
 		queue_redraw()
 
-func draw_clouds(scene: Rect2) -> float:
+func scenery_rect() -> Rect2:
+	# Move the scenery more slowly than the trail. Long visits can run
+	# across three screens without stretching the landscape to that height.
+	var width := map_width()
+	var bounds := map_area()
+	var height := maxf(width*1.30,bounds.size.y+100)
+	var extent := Vector2(width,height)*(1.04+.34*(zoom-1))
+	var center := bounds.get_center()+(HALF-camera_at)*(extent-bounds.size)
+	return Rect2((center-extent*.5).round(),extent.round())
+
+func draw_clouds(scene: Rect2) -> void:
 	var t := clock if ambient_motion else 0.0
-	var stages := [.575,.323,.106]
 	var phase := smoothstep(.1,1.34,age) if ambient_motion else 1.0
-	var cover := lerpf(stages[previous_visit],stages[revealed],phase)
-	var base := scene.position.y+cover*scene.size.y
-	var drift := sin(t*.21)*scene.size.x*.014
-	var height := maxf(.25*scene.size.y,base-view_rect().position.y+22)
-	var width := maxf(scene.size.x*1.16,height*1.65)
-	var cloud := Rect2(scene.get_center().x-width*.5+drift,base-height+sin(t*.33)*2,width,height)
-	draw_texture_rect(CLOUDS,cloud,false)
-	return base-height*.1
+	var lift := lerpf(float(previous_visit),float(revealed),phase)
+	var width := scene.size.x*1.18
+	var h := width*.48
+	var bottom := field_rect().position.y+48-lift*32+sin(t*.3)*4
+	draw_texture_rect(CLOUDS,Rect2(scene.get_center().x-width/2+sin(t*.21)*9,bottom-h,width,h),false)
+
+func walk_node(index: int, p: Vector2, area: Rect2) -> void:
+	var active := index==focus_index
+	var won := index in complete
+	var open := walk_unlocked(index)
+	var id := "dot%d"%index
+	var diameter := 60 if active else (52 if open else 48)
+	var face := centered(p.round(),Vector2.ONE*diameter)
+	if held_id==id:
+		face.position.y+=2
+	var pos := face.get_center()
+	var state := "here" if active or (open and not won) else ("done" if won else "later")
+	mounted(Marker.button(state),pos,diameter)
+	var ink := PLUM if open else Color("604637")
+	lettering(str(index+1),pos-Vector2(0,2),36 if active else 29,diameter*.72,WHITE if won and not active else ink)
+	if won or index==route_index+1:
+		var mark := face.end-Vector2(5,6)
+		cut(centered(mark,Vector2.ONE*22),NIGHT,6)
+		cut(centered(mark,Vector2.ONE*18),EMERALD if won else Color("694c48"),5)
+		glyph("check" if won else "lock",mark,1.1,WHITE)
+	if open and not page_open and page_slide<=.01 and area.grow(-22).has_point(pos):
+		touch(face.intersection(area),id,preview_stamp.bind(index),area)
 
 func trail_view() -> void:
 	constrain_camera()
@@ -274,73 +327,65 @@ func trail_view() -> void:
 	var site := current_section()
 	var area := field_rect()
 	var header := pane.position+Vector2(pane.size.x*.5,44)
-	# The backdrop continues behind cutouts. Artwork and touch targets
-	# use the same transform inside the safe area.
+	var art := scenery_rect()
 	scenery(map_key)
-	box(view_rect(),Color("12293470"))
-	draw_texture_rect_region(map_sheet,scene,panel_uv)
+	draw_texture_rect_region(map_sheet,art,panel_uv)
 	if ambient_motion:
-		Atmosphere.draw(self,map_key,scene,clock)
-	var cloud_line := draw_clouds(scene)
+		Atmosphere.draw(self,map_key,art,clock)
+	box(view_rect(),Color("13283320"))
+	draw_clouds(art)
 	var saved := outfit
 	outfit=book.outfit_for(map_key)
-	var visible_sites := []
-	if not page_open and page_slide<=0.01:
-		for i in sections.size():
-			var s := sections[i]
-			if s.visit>revealed:
-				continue
-			var pos: Vector2=scene.position+scene.size*s.at
-			if s.visit>previous_visit and pos.y<cloud_line and age<1.34 and ambient_motion:
-				continue
-			var width := minf(pane.size.x*.4,clampf(TITLE.get_string_size(s.name,HORIZONTAL_ALIGNMENT_LEFT,-1,27).x+32,98,166))
-			var rect := centered(pos.round(),Vector2(width,49))
-			if pos.y<area.position.y+19 or pos.y>area.end.y-19 or pos.x<pane.position.x+30 or pos.x>pane.end.x-30:
-				continue
-			rect.position.x=clampf(rect.position.x,pane.position.x+6,pane.end.x-width-6)
-			visible_sites.append([i,rect])
-	if page_open or page_slide>0 or visible_sites.any(func(row: Array) -> bool: return row[0]==section_id):
-		draw_companion(scene,site,area)
-	for row: Array in visible_sites:
-		var i: int=row[0]
-		var s := sections[i]
-		var done := true
-		for j in range(s.start,s.last+1):
-			if j not in complete:
-				done=false
-				break
-		wooden_sign(row[1],s.name,i==section_id,done,playable_in(s)<0,"site%d"%s.start,open_section.bind(i))
-	map_header(header,pane.size.x,map_key,directory)
+	var start: int=chapters[chapter].start
+	Footpath.road(self,route,scene,area,start,route_index)
+	for i in route.points.size():
+		var p: Vector2=scene.position+scene.size*route.points[i]
+		if area.grow(12).has_point(p):
+			walk_node(i+start,p,area)
+	draw_companion(scene,area)
+	map_header(header,pane.size.x,map_key,site.name,directory)
 	if spread():
 		var paper := view_rect()
 		if pane.end.x<0:
 			paper.position.x=pane.end.x+2
-			paper.end=view_rect().end
 		else:
 			paper.position.y=pane.end.y+2
-			paper.end=view_rect().end
+		paper.end=view_rect().end
 		box(paper,SPRUCE)
 	if spread() or page_slide>0:
 		stamp_page(site,1.0 if spread() else page_slide,preview_stamp,close_page)
-	map_footer(play_preview,recenter)
+	map_footer(play_preview,recenter,open_section.bind(section_id),page_open)
 	outfit=saved
 
 func play_preview() -> void:
 	level_chosen.emit(focus_index)
 
-func draw_companion(scene: Rect2, site: Dictionary, area: Rect2) -> void:
-	var d := lerpf(clampf(scene.size.x*.171,69,105),clampf(area.size.y*.42,85,156),page_slide)
-	var offset := Vector2(0,-29-d*.44)
-	if map_key=="park" and section_id==1:
-		offset.x=-scene.size.x*.06
-	offset.y=lerpf(offset.y,-area.size.y*.1,page_slide)
-	var end: Vector2=scene.position+scene.size*site.at+offset
-	if end.y-d*.44<area.position.y and page_slide==0:
-		end.y+=d*.89+55
-	if page_slide>0:
-		end.y=clampf(end.y,area.position.y+d*.45,area.end.y-d*.45)
-		end.x=clampf(end.x,area.position.x+d*.4,area.end.x-d*.4)
-	if camera_time<1 and hop_origin!=site.at:
+func companion_offset(scene: Rect2, area: Rect2, pos: Vector2) -> Vector2:
+	# At a tight bend Turing can sit beside his dot instead of covering
+	# the number directly above it. Keep his paws clear of the footer.
+	var side := 62 if pos.x<area.get_center().x else -62
+	for offset: Vector2 in [Vector2(0,-64),Vector2(side,0),Vector2(-side,0),Vector2(0,64)]:
+		var target := pos+offset
+		if not area.grow(-33).has_point(target):
+			continue
+		var clear := true
+		for point: Vector2 in route.points:
+			if (scene.position+point*scene.size).distance_squared_to(target)<58*58:
+				clear=false
+				break
+		if clear:
+			return offset
+	return Vector2(side*.85,-32)
+
+func draw_companion(scene: Rect2, area: Rect2) -> void:
+	var point := walk_point(focus_index)
+	var pos := scene.position+scene.size*point
+	if not area.grow(-23).has_point(pos):
+		return
+	var offset := companion_offset(scene,area,pos)
+	var d := 77.0 if offset.y==-64 else 63.0
+	var end := pos+offset
+	if camera_time<1 and hop_origin!=point and (hop_origin-point).length()<.6:
 		board_hop(scene.position+scene.size*hop_origin+offset,end,d,camera_time,false)
 	else:
 		sitting(end.round(),d,idle_pose())

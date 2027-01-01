@@ -3,20 +3,21 @@
 Take Turing, a blue merle Miniature American Shepherd, from his Redmond apartment to Marymoor Park, across Washington and on to Mexico City. This offline Godot 4.7.2 playtest has 840 walks with 1,480 boards, 16 illustrated locations and a Daily Walk.
 
 <p align="center">
-  <img src="docs/screens/marymoor.png" alt="Ring Meadow at Marymoor Park on the first visit" width="30%">
-  <img src="docs/screens/ferry.png" alt="Turing on the bow of the ferry to Bainbridge Island" width="30%">
-  <img src="docs/screens/xochimilco.png" alt="All six Xochimilco landmarks along the canals" width="30%">
+  <img src="docs/screens/washington.png" alt="Ten stops on the Washington map" width="30%">
+  <img src="docs/screens/mexico.png" alt="Six stops on the México map" width="30%">
+  <img src="docs/screens/marymoor.png" alt="Walk 22 on the winding trail at Marymoor Park" width="30%">
 </p>
 
 ## Play
 
 On Mac, open **Turing Path.app** from the playtest folder. To run from source, double-click **Play.command** or open **project.godot** and press **F5**. Use **Editor.command** for the level designer. See [mobile and desktop builds](docs/EXPORT.md) for packaging, Android installation considerations and iOS signing.
 
-- **Start walking** opens walk 1. Each win unlocks the next unfinished walk. **Continue** returns to the first unfinished walk, even after a replay. Wins from earlier playtests remain replayable, including any you finished out of order.
-- **Map** opens a landscape you can drag in any direction. Pinch to zoom out and see more of it. Tap Turing’s portrait to recenter. On desktop, drag or scroll to pan and hold Command or Ctrl while scrolling to zoom.
-- **Wooden signs** open stamp pages. A padlock means the walk or landmark is still ahead. Tap a locked sign to see when it opens. Choose an available number and press **Play** or **Replay**. A green paw marks each win and a check marks a completed section. Swipe sideways to browse nearby landmarks or down to close the page. On wide and folding screens the map and stamps appear together.
-- **Destinations** opens from the folded map in the upper right. Browse 48 visits across three tours. You can travel to any visit with a playable walk. Clouds lift as you reach later visits, revealing 87 landmarks in all. Tap **Back to walk** above the map to return to your current walk.
-- **Travel** with Turing by ferry around the islands, by trajinera on the canals, by bus into town and by plane between Washington and Mexico. Tap anywhere to skip a trip.
+- **Start walking** opens walk 1. After a win, **Continue** and **Map** both follow the next unfinished walk, even if you closed the game on the win screen. Replays and map browsing keep your place in the campaign. If you stopped during a replay in an earlier location, opening that place offers the replay again. The game remembers the walk number. A new attempt starts on the first board.
+- **Map** opens Washington or México on the current tour. Tap either tab or swipe sideways at normal zoom to browse the other region. Tap a landmark or its marker to zoom into the trail. A lock shows which walk opens that place. Tap Turing’s portrait to find him again. Pinch to zoom, then drag to explore. On desktop, drag or scroll to pan and hold Command or Ctrl while scrolling to zoom.
+- **Walks** follow a winding path through each place, with one numbered dot per puzzle. Choose an available dot, then **Play** or **Replay**. Green checks mark wins. Your earlier playtest wins are still available, including ones finished out of order. See [the canal path in Xochimilco](docs/screens/xochimilco.png).
+- **Stamps** sit behind the book button on a trail. Swipe sideways to browse nearby landmarks or down to close the page. On wide and folding screens the trail and stamps appear together.
+- **Destinations** opens from the folded map in the upper right. Browse 48 visits across three tours. You can travel to any visit with a playable walk. Tap **Back to walk** above a trail to return to your current walk.
+- **Travel** with Turing by trajinera on the canals, by bus into town, [by ferry](docs/screens/ferry.png) between islands and by plane between Washington and México. Tap anywhere to skip a trip.
 - **Playtesting** is available in the level editor. Use the level selector there to try any puzzle, including walks ahead of your campaign progress.
 - **Daily Walk** gives everyone on this version the same puzzle for the UTC date. Your best move count for that day stays on the device.
 - **Journal** collects memories and eight keepsakes. New first visits record the walk and bandana worn in the photo. Earlier visits keep their existing progress without an inferred date or outfit. The journal counts all visits to a place, while a stamp page counts its own landmark. Tap **Profile** to set a local name and avatar. After a win choose **Postcard** to save a spoiler-free PNG to Pictures. If the phone blocks direct saving, take a screenshot of the card.

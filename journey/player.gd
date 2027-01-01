@@ -151,6 +151,8 @@ func _process(delta: float) -> void:
 	notice_time=maxf(0,notice_time-delta)
 	if screen in ["flight","ride"] and age>=Transit.length(vehicle):
 		finish_trip()
+	if screen=="world":
+		advance_world(delta)
 	if screen=="map":
 		advance_trail(delta,held or multitouch)
 	# Give brief entrances a frame per tick, including their last resting
@@ -175,6 +177,7 @@ func _draw() -> void:
 		"title","quit": title_view()
 		"settings": settings_view()
 		"confirm": confirm_view()
+		"world": world_view()
 		"map": trail_view()
 		"directory": directory_view()
 		"closet": closet_view()
@@ -185,7 +188,7 @@ func _draw() -> void:
 		"walk": walk_view()
 		"lost","won": result_view()
 		"flight","ride": travel_view()
-	if spread() and not compact() and screen not in ["confirm","walk","lost","won","title","quit","flight","ride","profile","closet","map","card"]:
+	if spread() and not compact() and screen not in ["confirm","walk","lost","won","title","quit","flight","ride","profile","closet","map","world","card"]:
 		companion()
 	if not focus_id.is_empty():
 		for hit: Dictionary in hits:
@@ -249,7 +252,7 @@ func drag_to(pos: Vector2) -> void:
 	if pressed_at.distance_to(pos)>10:
 		dragging=true
 		held_id=""
-	if dragging and screen=="map" and not page_open and map_area().has_point(pressed_at):
+	if dragging and (screen=="world" or (screen=="map" and not page_open)) and map_area().has_point(pressed_at):
 		var change := pos-last_pointer
 		pan_map(change)
 		velocity=(change*1000/maxi(16,now-ticks)).limit_length(2100) if ambient_motion else Vector2.ZERO
@@ -258,6 +261,7 @@ func drag_to(pos: Vector2) -> void:
 
 func swipe(direction: int) -> void:
 	match screen:
+		"world": switch_region(direction>0)
 		"map": open_section(section_id+direction)
 		"directory": turn_page(direction)
 		"album":
@@ -278,6 +282,9 @@ func release_at(pos: Vector2) -> void:
 	held_id=""
 	if screen=="quit" and not dragging and key.is_empty() and not exit_panel.has_point(pressed_at) and not exit_panel.has_point(pos):
 		goto("title")
+	elif screen=="world" and dragging:
+		if world_zoom==1.0 and absf(displacement.x)>65 and absf(displacement.x)>1.5*absf(displacement.y) and map_area().has_point(pressed_at):
+			switch_region(displacement.x>0)
 	elif screen=="map" and dragging:
 		if page_open and -displacement.y>46 and absf(displacement.x)<absf(displacement.y):
 			close_page()
@@ -312,7 +319,7 @@ func _gui_input(event: InputEvent) -> void:
 			accept_event()
 		elif event.pressed and event.button_index in [MOUSE_BUTTON_WHEEL_UP,MOUSE_BUTTON_WHEEL_DOWN]:
 			var direction := 1 if event.button_index==MOUSE_BUTTON_WHEEL_DOWN else -1
-			if screen=="map":
+			if screen in ["map","world"]:
 				if event.ctrl_pressed or event.meta_pressed:
 					magnify(1.15 if direction<0 else 0.87,event.position)
 				else:
@@ -323,10 +330,10 @@ func _gui_input(event: InputEvent) -> void:
 	elif event is InputEventMouseMotion:
 		drag_to(event.position)
 		mouse_default_cursor_shape=Control.CURSOR_POINTING_HAND if not pick(event.position).is_empty() else Control.CURSOR_ARROW
-	elif event is InputEventMagnifyGesture and screen=="map":
+	elif event is InputEventMagnifyGesture and screen in ["map","world"]:
 		magnify(event.factor,event.position)
 		accept_event()
-	elif event is InputEventPanGesture and screen=="map":
+	elif event is InputEventPanGesture and screen in ["map","world"]:
 		pan_map(-event.delta*13)
 		accept_event()
 
@@ -341,12 +348,17 @@ func system_back() -> void:
 func back() -> void:
 	match screen:
 		"title": return
+		"world":
+			if dive_to>=0:
+				finish_dive()
+			else:
+				goto("title")
 		"map":
 			if page_open:
 				close_page()
 			else:
-				goto("title")
-		"directory": goto("map")
+				goto("world")
+		"directory": goto(directory_from)
 		"flight","ride": finish_trip()
 		"confirm": goto("walk")
 		"walk":
@@ -389,7 +401,7 @@ func _input(event: InputEvent) -> void:
 			fingers[event.index]=event.position
 		else:
 			fingers.erase(event.index)
-		if fingers.size()>=2 and screen=="map":
+		if fingers.size()>=2 and screen in ["map","world"]:
 			multitouch=true
 			velocity=Vector2.ZERO
 			held=false
@@ -399,7 +411,7 @@ func _input(event: InputEvent) -> void:
 	elif event is InputEventScreenDrag:
 		var points := fingers.values()
 		fingers[event.index]=event.position
-		if multitouch and points.size()==2 and fingers.size()==2 and screen=="map":
+		if multitouch and points.size()==2 and fingers.size()==2 and screen in ["map","world"]:
 			var new_points := fingers.values()
 			var distance: float = points[0].distance_to(points[1])
 			var center: Vector2 = (new_points[0]+new_points[1])*0.5

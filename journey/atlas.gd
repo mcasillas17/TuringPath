@@ -16,6 +16,7 @@ var selected := 0
 var route_index := 0
 var advanced_route := false
 var directory_page := 0
+var directory_from := "map"
 var zoom := 1.0
 var focus_index := 0
 var velocity := Vector2.ZERO
@@ -96,6 +97,12 @@ func walk_unlocked(index: int) -> bool:
 func playable_in(area: Dictionary) -> int:
 	if route_index>=area.start and route_index<=area.last:
 		return route_index
+	# On a detour back to an earlier place, offer the replay left in
+	# progress there. The active campaign always takes precedence.
+	if profile.get_value("walk","playing",false)==true:
+		var last := saved_pin("last",-1)
+		if last>=area.start and last<=area.last and last in complete:
+			return last
 	for index in range(area.start,area.last+1):
 		if index in complete:
 			return index
@@ -106,9 +113,15 @@ func load_route() -> void:
 	# that match the current puzzle layouts, including pre-lock profiles.
 	route_index=0
 	skip_completed()
-	selected=saved_pin("last",saved_pin("next",route_index))
-	if not walk_unlocked(selected):
-		selected=route_index
+	# A win screen is a valid place to stop. Old builds kept the walk
+	# just won as "last", one behind Continue at the next launch.
+	selected=route_index
+	var last := saved_pin("last",route_index)
+	if profile.get_value("walk","playing",false)==true and walk_unlocked(last):
+		selected=last
+	if complete.size()==book.levels.size():
+		route_index=last
+		selected=last
 	chapter=find_chapter(selected)
 	last_chapter=chapter
 	focus_index=selected
@@ -122,6 +135,7 @@ func remember_walk(index: int, won: bool = false) -> void:
 		skip_completed()
 	profile.set_value("walk","last",index)
 	profile.set_value("walk","next",route_index)
+	profile.set_value("walk","playing",not won)
 
 func find_chapter(index: int) -> int:
 	for i in chapters.size():
@@ -167,6 +181,7 @@ func neighbor(step: int) -> void:
 		travel(playable_in(chapters[id]))
 
 func directory() -> void:
+	directory_from="world" if screen=="world" else "map"
 	directory_page=floori(chapter/4.0)
 	goto("directory")
 
@@ -191,14 +206,14 @@ func directory_view() -> void:
 		var center := extra_pane.get_center()
 		var width := minf(391,extra_pane.size.x-16)
 		var header := center.y-155
-		square(center.x-width/2+29,header,"back",goto.bind("map"))
+		square(center.x-width/2+29,header,"back",goto.bind(directory_from))
 		title_sign("Destinations",Vector2(center.x+33,header),width-78,40)
 		for i in 3:
 			var label: String = TOURS[i]+"   "+TOUR_RANGES[i]
 			button(centered(Vector2(center.x,center.y-76+70*i),Vector2(width-22,54)),label,"tour%d"%i,tour_page.bind(i),GOLD if i==page else JADE,"",29)
 		page_nav(Vector2(center.x,center.y+151),width-15,pages)
 	else:
-		square(42,46,"back",goto.bind("map"))
+		square(42,46,"back",goto.bind(directory_from))
 		title_sign("Destinations",Vector2(216,46),274,44)
 		for i in 3:
 			var tab := Rect2(14+i*137,94,129,66)

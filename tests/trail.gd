@@ -49,9 +49,8 @@ func frame(name: String) -> void:
 		check(has("playpin") and has("locate") and not has("jump") and has("show"),"Missing map controls")
 		if app.spread() or app.page_slide==1:
 			check(has("level%d"%app.focus_index),"Missing stamp")
-		elif app.zoom<=1.0 and app.page_slide==0:
-			for stop: Dictionary in app.sections:
-				check(has("site%d"%stop.start)==(stop.visit<=app.revealed),"Visibility of "+stop.name)
+		elif app.page_slide==0:
+			check(has("stamps"),"Stamp book shortcut")
 
 func has(key: String) -> bool:
 	return app.hits.any(func(h: Dictionary) -> bool: return h.id==key)
@@ -94,6 +93,8 @@ func examine() -> void:
 			app.age=1.5
 			await frame("%03d-%s"%[index+1,c.place] if form=="phone" and index==c.start else "")
 			check(app.map_sheet!=null,"Missing map")
+			check(has("dot%d"%index),"The current walk is visible on arrival")
+			check(not has("dot%d"%(index+1)),"Future walks are locked")
 			check(app.revealed==floori(i/16.0),"Discoveries stay in the visited place")
 			if index==c.start and form=="phone" and i<16:
 				var old_image := surface.get_texture().get_image().get_data()
@@ -108,7 +109,7 @@ func examine() -> void:
 			app.magnify(0.1,app.map_area().get_center())
 			await frame("full-"+c.place if i>=32 and index==c.start and form=="phone" else "")
 			if not app.spread():
-				press("site%d"%app.current_section().start)
+				press("stamps")
 				app._process(1.0)
 				await frame("stamps" if index==24 else "")
 	for row: Array in RIDES:
@@ -127,6 +128,89 @@ func examine() -> void:
 		for offset in [Vector2(-500,-400),Vector2(900,750),Vector2(-500,0)]:
 			app.pan_map(offset)
 			await frame("")
+
+func world_coverage() -> void:
+	var resume := app.route_index
+	for shape: String in PHONES:
+		fit(shape)
+		for first in [0,16,32]:
+			app.arrive(app.chapters[first].start,false)
+			app.goto("world")
+			await frame("world%d"%first)
+			check(has("place%d"%first),"At the current place")
+			for id in range(first,first+16):
+				check(has("place%d"%id)==(id<first+10),"Only Washington %d"%id)
+			press("mexico")
+			app._process(.5)
+			await frame("mexico%d"%first)
+			for id in range(first,first+16):
+				check(has("place%d"%id)==(id>=first+10),"Only México %d"%id)
+			check(app.selected==app.chapters[first].start and app.route_index==resume,"Browsing regions never travels")
+			var center := app.world_field().get_center()
+			app.magnify(2.5,center)
+			var before := app.world_at
+			app.pan_map(Vector2(-98,-112))
+			await frame("")
+			check(app.world_zoom>1 and app.world_at!=before,"Zoom and pan the world")
+			press("locate")
+			await frame("")
+			check(app.world_zoom==1 and app.world_stop==app.find_chapter(resume),"Find Turing")
+			press("show")
+			await frame("")
+			app.back()
+			await frame("")
+			check(app.screen=="world","Directory returns to the world")
+	fit("phone")
+	for id in app.chapters.size():
+		app.arrive(app.chapters[id].start,false)
+		app.goto("world")
+		await frame("")
+		press("place%d"%id)
+		app._process(.2)
+		await frame("")
+		check(has("land") and app.world_zoom>1,"Zoom to place")
+		if id%2==0:
+			press("land")
+		else:
+			app._process(.5)
+		check(app.screen=="map" and app.chapter==id,"Enter place %d"%id)
+		app.back()
+		check(app.screen=="world" and app.world_stop==id,"Return to the same place")
+	app.arrive(119,false)
+	app.goto("world")
+	await frame("")
+	var middle := app.world_field().get_center()
+	app.begin(middle)
+	app.drag_to(middle-Vector2(110,0))
+	app.release_at(middle-Vector2(110,0))
+	app._process(.55)
+	await frame("")
+	check(app.region(app.world_stop) and app.screen=="world","Swipe to México")
+	press("place10")
+	app._process(.55)
+	check(app.screen=="flight" and app.destination==120,"Fly to an unlocked place")
+	app.back()
+	check(app.screen=="map" and app.selected==120,"Skipping a flight arrives in Xochimilco")
+	app.back()
+	await frame("")
+	press("washington")
+	app._process(.55)
+	await frame("")
+	press("place9")
+	app._process(.55)
+	check(app.screen=="flight" and app.destination==100,"Return by plane to the start of the completed chapter")
+	app._process(4)
+	check(app.screen=="map" and app.selected==100 and app.route_index==resume,"Fly back without changing Continue")
+	app.ambient_motion=false
+	for c in app.chapters:
+		app.arrive(c.start,false)
+		check(app.route.points.size()==c.last-c.start+1,"One dot per walk")
+		for index in range(c.start,c.last+1):
+			app.preview_stamp(index)
+			await frame("")
+			press("dot%d"%index)
+			check(app.focus_index==index and app.route_index==resume,"Reach walk %d"%(index+1))
+	app.ambient_motion=true
 
 func stamp_coverage() -> void:
 	fit("phone")
@@ -196,7 +280,7 @@ func interactions() -> void:
 	check(app.selected==21 and app.route_index==resume,"Browsing leaves both saved positions intact")
 	app.magnify(0.1,here)
 	await frame("park")
-	press("site20")
+	press("stamps")
 	app._process(1)
 	await frame("page")
 	press("level23")
@@ -214,8 +298,8 @@ func interactions() -> void:
 	app.arrive(21,false)
 	app.magnify(0.1,app.map_area().get_center())
 	await frame("")
-	check(app.revealed==2 and has("site540"),"Old walks keep discoveries")
-	press("site540")
+	check(app.revealed==2 and app.sections[app.site_for(540)].start==540,"Old walks keep discoveries")
+	app.open_section(app.site_for(540))
 	app._process(1)
 	await frame("")
 	check(app.focus_index==540 and app.route_index==resume,"Browse visits without changing Continue")
@@ -255,7 +339,7 @@ func park_return() -> void:
 	app.route_index=10
 	app.arrive(10,false)
 	await frame("fetch-field")
-	check(has("site10"),"Fetch Field and Turing visible at entry")
+	check(has("dot10"),"Fetch Field and Turing visible at entry")
 	app.magnify(.1,app.map_area().get_center())
 	await frame("overview")
 	var edge := Vector2(-81,348)
@@ -299,6 +383,7 @@ func tour() -> void:
 	for label: String in PHONES:
 		fit(label)
 		await examine()
+	await world_coverage()
 	await stamp_coverage()
 	await interactions()
 	await park_return()

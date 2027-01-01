@@ -3,59 +3,20 @@ extends "res://journey/atlas.gd"
 const DOWN := ["##       ##","###     ###"," ###   ### ","  ### ###  ","   #####   ","    ###    ","     #     "]
 const LEATHER := [Color("87402d"),Color("d5884d"),Color("49262c")]
 
-func map_header(p: Vector2, width: float, place: String, choose: Callable) -> void:
+func map_header(p: Vector2, width: float, place: String, landmark: String, choose: Callable) -> void:
 	var span := minf(420,width-12)
 	var r := centered(p,Vector2(span-124,66))
 	trail_sign(r,false)
 	var detour := route_index!=focus_index
-	lettering(Places.name_of(place),p-Vector2(0,10 if detour else 0),33 if detour else 39,r.size.x-24)
+	lettering(Places.name_of(place),p-Vector2(0,11),33,r.size.x-24)
+	lettering("Back to walk %d"%(route_index+1) if detour else landmark,p+Vector2(0,14),23,r.size.x-28,YELLOW)
 	if detour:
-		lettering("Back to walk %d"%(route_index+1),p+Vector2(0,14),22,r.size.x-28,YELLOW)
 		touch(r,"route",travel.bind(route_index))
 	var dx := span*.5-28
-	button(centered(p-Vector2(dx,0),Vector2(50,50)),"","home",goto.bind("title"),CREAM,"back")
+	button(centered(p-Vector2(dx,0),Vector2(50,50)),"","home",goto.bind("world"),CREAM,"back")
 	button(centered(p+Vector2(dx,0),Vector2(50,50)),"","show",choose,CREAM,"map")
 
-func wooden_sign(r: Rect2, label: String, current: bool, done: bool, locked: bool, id: String, action: Callable) -> void:
-	var face := r
-	if held_id==id:
-		face.position.y+=3
-	var p := face.get_center()
-	for side in [-1,1]:
-		var leg := centered(p+Vector2(side*(r.size.x*.5-16),25),Vector2(10,20))
-		box(leg,NIGHT)
-		box(leg.grow(-2),Color("90482e"))
-		box(Rect2(leg.position+Vector2(2,2),Vector2(3,15)),Color("dda868"))
-	cut(face.grow(2),Color("341e27"),8)
-	cut(face,Color("ffc443") if current else Color("bf743b"),8)
-	cut(face.grow(-2),Color("ffe68e") if current else Color("f8b260"),6)
-	cut(face.grow(-4),Color("683430"),5)
-	cut(face.grow(-6),Color("723e2a"),4)
-	for n in 4:
-		var a := face.position+Vector2(9,10+n*9)
-		box(Rect2(a,Vector2((r.size.x-18)*(.28+n*.11),2)),Color("914d2e"))
-		box(Rect2(face.end-Vector2(30,10+n*7),Vector2(20,2)),Color("593328"))
-	lettering(label,p,27,r.size.x-17,PARCHMENT if locked else WHITE,2,TITLE,PLUM)
-	if locked:
-		var badge := face.position+Vector2(r.size.x-7,2)
-		cut(centered(badge,Vector2(30,30)),NIGHT,7)
-		cut(centered(badge,Vector2(26,26)),PARCHMENT,6)
-		glyph("lock",badge,1.5,PLUM)
-	if current:
-		var tail := face.position+Vector2(7,-9)
-		cut(Rect2(tail,Vector2(17,9)),NIGHT,3)
-		box(Rect2(tail+Vector2(2,2),Vector2(13,14)),CORAL)
-		for i in 5:
-			for side in [-1,1]:
-				box(Rect2(tail+Vector2(8+side*(3+i*.5),14+i),Vector2(3,1)),CORAL)
-	if done:
-		var check := face.position+Vector2(r.size.x-5,3)
-		cut(centered(check,Vector2(26,26)),NIGHT,7)
-		cut(centered(check,Vector2(22,22)),EMERALD,5)
-		glyph("check",check,1.3,WHITE)
-	touch(r,id,action,extra_pane if spread() else safe_page)
-
-func map_footer(play: Callable, locate: Callable) -> void:
+func map_footer(play: Callable, locate: Callable, stamps: Callable, opened: bool) -> void:
 	var base := size.y-93
 	var sheet := Rect2(Vector2.ZERO,size) if spread() else view_rect()
 	plaque(Rect2(sheet.position.x-7,base,sheet.size.x+14,sheet.end.y-base+12),LEATHER)
@@ -63,10 +24,18 @@ func map_footer(play: Callable, locate: Callable) -> void:
 		box(Rect2(i,base+7,6,2),Color("ffc06d"))
 	var p := Vector2(216,base+47)
 	var label := ("Replay " if focus_index in complete else "Play walk ")+str(focus_index+1)
-	button(centered(p+Vector2(39,0),Vector2(320,60)),label,"playpin",play,GOLD,"play",37)
+	var show_book := not spread() and not opened
+	var r := centered(p if show_book else p+Vector2(39,0),Vector2(245 if show_book else 320,62))
+	plaque(r,GOLD,1 if held_id=="playpin" else 4)
+	var center := r.get_center()
+	lettering(label,center-Vector2(0,12),33,r.size.x-24,PLUM)
+	small(book.levels[focus_index].title,center.x,center.y+14,17,r.size.x-18,PLUM)
+	touch(r,"playpin",play)
 	var icon := p-Vector2(169,0)
 	button(centered(icon,Vector2(60,60)),"","locate",locate,CREAM)
 	sitting(icon+Vector2(0,1 if held_id=="locate" else -2),55,0)
+	if show_book:
+		button(centered(p+Vector2(169,0),Vector2(60,60)),"","stamps",stamps,CREAM,"book")
 
 func book_height() -> float:
 	return clampf(size.y*.46,306,409)

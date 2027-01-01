@@ -152,7 +152,7 @@ func title_tabs(top: float) -> void:
 	var dock := Rect2(22,top,388,75)
 	plaque(dock,CREAM,2)
 	var tabs := [
-		["Map","map",goto.bind("map")],
+		["Map","map",goto.bind("world")],
 		["Bandanas","scarf",closet],
 		["Journal","book",album]
 	]
