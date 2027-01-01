@@ -1,0 +1,5 @@
+[functions.bind-pgs]
+verify_jwt = false
+
+[functions.delete-account]
+verify_jwt = false
