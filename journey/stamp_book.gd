@@ -126,7 +126,11 @@ func walk_stamp(r: Rect2, index: int, preview: Callable, ready_to_tap: bool) -> 
 		return
 	lettering(str(index+1),mid-Vector2(3 if won else 0,2 if won else 0),mini(45,int(r.size.y*.76)),r.size.x-22,DEEP if won and not current else PLUM)
 	if won:
-		paw(face.end-Vector2(16,14),18,EMERALD)
+		if book.is_optimal(index):
+			paw(face.end-Vector2(15,13),20,PLUM)
+			paw(face.end-Vector2(16,14),18,GOLD[0])
+		else:
+			paw(face.end-Vector2(16,14),18,EMERALD)
 	if ready_to_tap:
 		touch(r,id,preview.bind(index))
 

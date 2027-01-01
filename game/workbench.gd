@@ -319,7 +319,7 @@ func update_view() -> void:
 		margin = 26
 	if not editing and board.run != null and board.run.won() and not board.replaying and not recorded_win:
 		recorded_win = true
-		book.record_completion()
+		book.record_completion(board.run.turns)
 		done[book.current] = true
 		reward = book.award_bandana()
 	var outfit := preview if not preview.is_empty() else book.outfit(editing)

@@ -11,6 +11,7 @@ var last_redraw := 0.0
 var _last_idle_pose := -1
 var _last_finish_tick := -1
 var focus_id := ""
+var snappy_pace := false
 
 func _ready() -> void:
 	texture_filter=CanvasItem.TEXTURE_FILTER_NEAREST
@@ -21,8 +22,10 @@ func _ready() -> void:
 	travel_motion=bool(profile.get_value("motion","travel",true))
 	music_enabled=bool(profile.get_value("audio","music",true))
 	haptics_enabled=bool(profile.get_value("audio","haptics",true))
+	snappy_pace=bool(profile.get_value("motion","snappy",false))
 	board.ambient_motion=ambient_motion
 	board.travel_motion=travel_motion
+	board.snappy=snappy_pace
 	add_child(board)
 	board.immersive=true
 	board.hide()
@@ -82,6 +85,11 @@ func toggle_setting(key: String) -> void:
 			board.travel_motion=travel_motion
 			profile.set_value("motion","travel",travel_motion)
 			save_profile()
+		"snappy":
+			snappy_pace=not snappy_pace
+			board.snappy=snappy_pace
+			profile.set_value("motion","snappy",snappy_pace)
+			save_profile()
 		"fold":
 			toggle_tabletop()
 	queue_redraw()
@@ -117,13 +125,14 @@ func settings_view() -> void:
 		["haptics","Haptics","Gentle mobile tap and landing feedback",haptics_enabled,"toggle"],
 		["ambient","Ambient motion","Wags, scenery and menu animations",ambient_motion,"toggle"],
 		["travel","Travel animations","Map walks, flights and crossings",travel_motion,"toggle"],
+		["snappy","Snappy pace","Faster hops and stay selected",snappy_pace,"toggle"],
 		["fold","Tabletop layout","Portrait board on top (this session)",tabletop,"toggle"],
 		["account","Account & sync",_account_subtitle(),_account_signed_in(),"nav"]
 	]
 	var head := Vector2(216,46)
-	var row_h := clampf((size.y - (20.0 if compact() else 188.0) - 16.0) / rows.size(), 54.0, 74.0)
-	var card_h := rows.size() * row_h + 16.0
-	var area := Rect2(16, 90 + maxf(0.0, (size.y - 184.0 - card_h) * 0.35), 400, card_h)
+	var row_h := clampf((size.y - (20.0 if compact() else 184.0) - 12.0) / rows.size(), 46.0, 68.0)
+	var card_h := rows.size() * row_h + 12.0
+	var area := Rect2(16, 86 + maxf(0.0, (size.y - 176.0 - card_h) * 0.35), 400, card_h)
 	if compact():
 		head=extra_pane.get_center()-Vector2(0,126)
 		area=Rect2(16, maxf(4.0, (size.y - card_h) * 0.5), 400, card_h)
@@ -135,25 +144,25 @@ func settings_view() -> void:
 	for i in rows.size():
 		var row: Array=rows[i]
 		var on: bool=row[3]
-		var r := Rect2(24,area.position.y+8+i*row_h,384,row_h)
+		var r := Rect2(24,area.position.y+6+i*row_h,384,row_h)
 		if held_id==row[0]:
 			cut(r.grow(-3),Color("eddbac"),5)
 		if i>0:
 			box(Rect2(40,r.position.y,352,1),SEAM)
-		var y := r.get_center().y-clampf(row_h*0.18,10,15)
-		left_text(row[1],40,y,26 if row_h<64 else 30,232,DEEP,TITLE)
-		left_text(row[2],40,r.get_center().y+clampf(row_h*0.21,13,18),14 if row_h<64 else 15,352,PLUM,SANS)
+		var y := r.get_center().y-clampf(row_h*0.18,9,14)
+		left_text(row[1],40,y,24 if row_h<56 else (26 if row_h<64 else 30),232,DEEP,TITLE)
+		left_text(row[2],40,r.get_center().y+clampf(row_h*0.21,11,17),13 if row_h<56 else (14 if row_h<64 else 15),352,PLUM,SANS)
 		if row[4]=="nav":
-			var badge := centered(Vector2(342,y+2),Vector2(96,35))
+			var badge := centered(Vector2(342,y+2),Vector2(96,minf(35,row_h-10)))
 			cut(badge,EMERALD if on else DEEP,9)
 			small("Synced" if on else "Open",334,y+2,15,72,WHITE)
 			glyph("next",Vector2(376,y+2),1.3,YELLOW)
 			touch(r,row[0],goto.bind("account"))
 		else:
-			var control := centered(Vector2(342,y+2),Vector2(96,35))
+			var control := centered(Vector2(342,y+2),Vector2(96,minf(35,row_h-10)))
 			cut(control,EMERALD if on else Color("655052"),9)
 			small("On" if on else "Off",325 if on else 358,y+2,15,46,WHITE)
-			cut(centered(Vector2(369 if on else 315,y+2),Vector2(28,25)),PARCHMENT,6)
+			cut(centered(Vector2(369 if on else 315,y+2),Vector2(28,minf(25,control.size.y-8))),PARCHMENT,6)
 			touch(r,row[0],toggle_setting.bind(row[0]))
 	if not compact():
 		var foot_y := size.y - 54.0
@@ -531,6 +540,10 @@ func release_at(pos: Vector2) -> void:
 		if screen!="walk" or not board.busy() or board.riding:
 			audio.play("tap")
 			hit.call.call()
+	elif screen=="map" and not dragging and key.is_empty() and not page_open:
+		var locked_idx := locked_dot_at(pos)
+		if locked_idx>=0:
+			say("Finish earlier walks to unlock Walk %d"%(locked_idx+1))
 	queue_redraw()
 
 func _gui_input(event: InputEvent) -> void:
@@ -599,6 +612,16 @@ func back() -> void:
 		"walk":
 			if board.riding:
 				board.skip_ride()
+			elif board.peeking:
+				toggle_peek()
+			elif board.powered:
+				board.active_power=""
+				board.key_focus=-1
+				board.queue_redraw()
+			elif board.selected:
+				board.selected=false
+				board.key_focus=-1
+				board.queue_redraw()
 			elif not board.busy():
 				leave_attempt()
 		"lost","won": exit_walk()
@@ -663,10 +686,14 @@ func _input(event: InputEvent) -> void:
 			get_viewport().set_input_as_handled()
 		elif screen!="profile":
 			# Desktop keyboard board play: Arrows/WASD/Space/Enter control Turing,
-			# 1-3 trigger collected powers, R restarts, H/? opens Field Guide.
+			# 1-3 trigger collected powers, P toggles Board 2 peek, R restarts, H/? opens Field Guide.
 			if screen=="walk" and focus_id.is_empty():
 				if event.keycode==KEY_R and not board.busy():
 					leave_attempt(true)
+					get_viewport().set_input_as_handled()
+					return
+				if event.keycode==KEY_P and not board.busy() and course.boards.size()>1 and board.floor_id==0:
+					toggle_peek()
 					get_viewport().set_input_as_handled()
 					return
 				if event.keycode in [KEY_H, KEY_QUESTION] and not board.busy():
@@ -680,6 +707,10 @@ func _input(event: InputEvent) -> void:
 						power_pressed(types[idx])
 						get_viewport().set_input_as_handled()
 						return
+				if board.peeking and event.keycode in [KEY_SPACE, KEY_ENTER, KEY_KP_ENTER]:
+					toggle_peek()
+					get_viewport().set_input_as_handled()
+					return
 				if board.handle_key(event):
 					get_viewport().set_input_as_handled()
 					return

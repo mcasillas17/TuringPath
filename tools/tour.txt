@@ -180,8 +180,8 @@
 7HW1@177 High meadow
 7WL1 The picnic whistle
 7PT The ranger station
-7KP A job for two
 7WK@173 The wandering key
+7KP@176 A job for two
 8PP1 Back to the barn
 8KT On the lookout
 8PW2 Pine forest
@@ -216,18 +216,18 @@
 52/52 A toy on each floor
 5H1/5H1 Indoor practice
 5AH/5HH Sorting the laundry
-5F2/5H1@213 Hallway dash
+5T/5UHH@209 Jump the suitcase
 6XHH/6FHH@214 Elevator music
 52/5T@208 A coat of many colors
 5f1/52 Save it for later
 5x2/52 Across the lobby
-5T/5UHH@209 Jump the suitcase
+6AAHH/6UT@217 Meet the neighbors
+5F2/5H1@213 Hallway dash
 6T1/6F2@218 Catch the lift
-6A2/6AH1 Secret passage
+6A2/6AH1@215 Secret passage
 5T/51@210 The missing sock
-6AAHH/6UT Meet the neighbors
+6TH/6HHH@219 Two bright ideas
 6H2/6HH2@216 Rainy day games
-6TH/6HHH Two bright ideas
 6H3/6T2 Ready for the park
 
 [park]
@@ -390,11 +390,11 @@
 6P/7W The garden latch
 7K1/6K@367 Leave it open
 6KH/7PD@366 Looking for shade
-5P1/6P1@361 Pasture to paddock
 7PH1/6W@364 The little lamb
-6PL1/7P2 Call across the grass
+6PL1/7P2@368 Call across the grass
 7K/7PW@376 Friends at the fence
 8KT/7PT1@380 Orchard sunset
+5P1/6P1@361 Pasture to paddock
 8P/6T2@377 Ladder to the loft
 6P1/5W1@371 Cider break
 7MP/6MW@372 Splash in the furrow
@@ -527,15 +527,15 @@
 8P3/7T1 A cabin in the pines
 7W/8D3@484 Dig at the summit
 7KT/6PW@499 The shepherd’s hut
-6WL1/7P2@485 An echo in the hills
+8KT1/7PP1@500 All tucked in
 7D3/6PD Under the roots
 7PH/8K A wandering cloud
-7PP1/7W@495 A break in the trees
+6WL1/7P2@485 An echo in the hills
 7MP/6KH@486 A pair at the gate
 7K/8W2@497 Wool on the wire
 8WD/6PP@496 A green hillside
 8PR/7R3 The rock garden
-8KT1/7PP1@500 All tucked in
+7PP1/7W@495 A break in the trees
 7PX/8W2@487 The high road
 
 [marquesa]
@@ -619,12 +619,12 @@
 7SGH/8XHH@562 The sweeping crew
 6V3/7G3@571 On the hour
 8V3/7VX2@576 At the stop sign
-8VST/7FX3@580 The last train
-7SXHH/8FTH@575 A flash of silver
-7GT/8G3@579 Evening collection
-8S3/7VS2@567 Zigzag commute
-8VT1/7ST1@570 Downtown dash
 6S3/8SU2@577 The crossing guard
+7SXHH/8FTH@575 A flash of silver
+8VST/7FX3@580 The last train
+7GT/8G3@579 Evening collection
+8VT1/7ST1@570 Downtown dash
+8S3/7VS2@567 Zigzag commute
 
 [kirkland]
 6SHH/7UDDD@585 The splash pad
@@ -656,7 +656,7 @@
 7V3/8VF2@604 The paper route
 8ST/8V3@610 Clouds below
 8UTH/7SVHH@609 A steel staircase
-8VGT/7G3@619 The evening shift
+8T3/7FT2@614 The lookout deck
 7F3/8XA3@606 A station transfer
 8SHHH/6GT@605 Underground tour
 6UH2/7UV2 Parklet pups
@@ -666,9 +666,9 @@
 6U3/8UT@617 A roof for dogs
 7VF2/8XF3 A late delivery
 7FHT/8XHH@612 Across the avenue
-8T3/7FT2@614 The lookout deck
-8ST/8T4@620 Moon over Seattle
+8VGT/7G3@619 The evening shift
 8VSHH/7GTH@615 Head for the hill
+8ST/8T4@620 Moon over Seattle
 
 [alki]
 7M3/6DHH@623 The receding tide
@@ -752,8 +752,8 @@
 8K/7KP A barnyard riddle
 7WP1/6P2 Keep them together
 8PT1/7K2@690 The tallest tree
-8KT/7PHH@695 A bushel of toys
 7PP1/8P3@688 Apple blossoms
+8KT/7PHH@695 A bushel of toys
 8PHD/7WT Spring lambs
 7T3/8RT@697 The cider mill
 8PT1/8KT1 Last of the harvest
@@ -875,10 +875,10 @@
 6W2/7K2@801 A woolly welcome
 8D4/7MP1@804 Mud underfoot
 7WPH/8KH@812 The creek bed
-7WP/8W2@808 Afternoon ramble
+8P/7PX2@817 Slalom through the trees
 7PH2/6PL2@803 Practice in the paddock
 8KT/7WDH The mountain lodge
-8P/7PX2@817 Slalom through the trees
+7WP/8W2@808 Afternoon ramble
 7PPH/8WL@802 A pocket of grass
 6P/7W2@811 Down from the peak
 8MPD/7PRD@815 Jumping fences

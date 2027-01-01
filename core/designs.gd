@@ -15,19 +15,21 @@ const BANDANAS := {
 	"bainbridge":"Island Ferry", "orcas":"Orca Tail"
 }
 const MILESTONES := {
-	10:"park", 20:"snow", 30:"redmond", 70:"kirkland", 115:"seattle", 155:"alki",
-	200:"orchard", 275:"xochimilco", 355:"san_angel", 455:"museo", 575:"ajusco",
-	615:"coyoacan", 720:"marquesa", 765:"bainbridge", 840:"orcas"
+	10:"park", 40:"redmond", 50:"kirkland", 55:"bainbridge", 60:"seattle",
+	70:"alki", 76:"orcas", 80:"orchard", 100:"snow", 120:"xochimilco",
+	135:"coyoacan", 145:"san_angel", 150:"museo", 160:"ajusco", 180:"marquesa"
 }
 # Bound sparse file names while leaving room for custom designs.
 const MAX_LEVELS := 9999
 var unlocked: Array[String] = ["home"]
+var recent_bandanas: Array[String] = []
 var bandana_progress := 0
 var favorite := "auto"
 var favorite_updated_at := 0
 var wardrobe_error := ""
 var progress_error := ""
 var _wins := {}
+var _optimal := {}
 var _won_slots := {}
 
 var current := 0
@@ -157,6 +159,9 @@ func completed(index: int) -> bool:
 	# Skip layout copies and hashing for puzzles the player has never solved.
 	return _won_slots.has(index) and _wins.has(_win_key(index))
 
+func is_optimal(index: int) -> bool:
+	return _won_slots.has(index) and _optimal.has(_win_key(index))
+
 func _load_progress() -> void:
 	var path := _draft_folder.path_join("progress.json")
 	if not FileAccess.file_exists(path):
@@ -169,37 +174,46 @@ func _load_progress() -> void:
 		if key is String:
 			_wins[key] = true
 			_won_slots[key.get_slice(":",0).to_int()-1] = true
+	if json.data.get("optimal") is Array:
+		for key: Variant in json.data.optimal:
+			if key is String:
+				_optimal[key] = true
 
-func record_completion() -> void:
+func record_completion(turns := -1) -> void:
 	var key := _win_key(current)
-	if _wins.has(key) and progress_error.is_empty():
+	var minimum: int = int(answer.get("minimum", -1))
+	var optimal := turns > 0 and minimum > 0 and turns <= minimum
+	if _wins.has(key) and (not optimal or _optimal.has(key)) and progress_error.is_empty():
 		return
 	# Merge wins from another playtest before replacing the local file.
 	progress_error = ""
 	_load_progress()
 	_wins[key] = true
 	_won_slots[current] = true
+	if optimal:
+		_optimal[key] = true
 	var path := _draft_folder.path_join("progress.json")
 	if not progress_error.is_empty():
 		var backup := path + ".%d.bak" % Time.get_unix_time_from_system()
 		if DirAccess.copy_absolute(path,backup) != OK:
 			return
-	progress_error = _write(path,{"completed":_wins.keys()})
+	progress_error = _write(path,{"completed":_wins.keys(),"optimal":_optimal.keys()})
 	if not progress_error.is_empty():
 		push_warning("Couldn’t save level progress. " + progress_error)
 
 # Only consecutive wins on saved campaign layouts count. An old playtest
 # may have several later wins waiting behind the same unfinished walk.
-func _advance_bandanas() -> String:
-	var newest := ""
+func _advance_bandanas() -> Array[String]:
+	var earned: Array[String] = []
 	while bandana_progress < originals.size() and _won_slots.has(bandana_progress):
 		if not _wins.has(_win_key(bandana_progress,true)):
 			break
 		bandana_progress+=1
 		if MILESTONES.has(bandana_progress):
-			newest=MILESTONES[bandana_progress]
-			unlocked.append(newest)
-	return newest
+			var style: String = MILESTONES[bandana_progress]
+			unlocked.append(style)
+			earned.append(style)
+	return earned
 
 # Old wardrobe files may list rewards from jumping ahead. The progress
 # file owns the unlocks. Only restore a preference the player can wear.
@@ -228,10 +242,11 @@ func _save_wardrobe() -> void:
 		push_warning("Couldn’t save Turing’s bandanas. " + wardrobe_error)
 
 func award_bandana() -> String:
-	var style := _advance_bandanas()
-	if not style.is_empty():
+	recent_bandanas = _advance_bandanas()
+	if not recent_bandanas.is_empty():
 		_save_wardrobe()
-	return style
+		return recent_bandanas.back()
+	return ""
 
 func choose_bandana(style: String) -> void:
 	if style != "auto" and style not in unlocked:

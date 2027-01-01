@@ -3,7 +3,8 @@ extends RefCounted
 
 const Rules := preload("res://core/rules.gd")
 # Keep interactive edits bounded when independent moving pieces multiply states.
-const MAX_STATES := 24000
+const MAX_STATES := 120000
+const PRUNED := -2
 
 # Only reuse the build-time solution on the exact version we certified.
 # Custom levels, edits, and older saves continue through live search.
@@ -25,12 +26,70 @@ static func campaign_answer(index: int, level: Dictionary) -> Dictionary:
 			return {"minimum":int(entry.minimum),"limit":int(entry.limit),"route":route,"lengths":lengths,"reason":""}
 	return solve(level)
 
+static func _floor_min(board: Dictionary) -> int:
+	var count: int = board.balls.size() + (Rules.RINGS.size() if board.has("tower") else 0)
+	for kind: String in board.get("items",{}).values():
+		if kind == "hoop" or kind == "dig":
+			count += 1
+	return count + 1
+
+static func _lower_bound(level: Dictionary, st: Vector3i, field: Dictionary, floor1_min: int) -> int:
+	var balls := st.z & Rules.BALL_MASK
+	var count := 0
+	while balls:
+		balls &= balls - 1
+		count += 1
+	count += st.z >> Rules.MAX_BALLS
+	var has_pen := false
+	for kind: String in field.values():
+		if kind == "hoop" or kind == "dig":
+			count += 1
+		elif kind == "pen":
+			has_pen = true
+	var rem := count + 1 if count > 0 else (1 if has_pen or st.y != level.boards[st.x].goal else 0)
+	if st.x == 0 and level.boards.size() > 1:
+		rem += floor1_min
+	return rem
+
+static func _has_power_pickup(board: Dictionary) -> bool:
+	for kind: String in board.get("items",{}).values():
+		if kind in Rules.Items.POWERS:
+			return true
+	return false
+
 ## Explore each position once. Keep a frontier per depth for the exact winning
 ## lengths, including repeat visits, but never continue from a finished puzzle.
 static func solve(level: Dictionary, inspect := Callable()) -> Dictionary:
 	var reason := Rules.problem(level)
 	if not reason.is_empty():
 		return failure(reason)
+	# When Board 1 has no powers to carry, both boards are strictly independent
+	# and share only the total move budget. Decomposing them is 100% exact.
+	if not inspect.is_valid() and level.boards.size() == 2 and not _has_power_pickup(level.boards[0]):
+		var d0 := {"size":Rules.side(level,0),"extra":level.extra,"boards":[level.boards[0]]}
+		var a0 := solve(d0)
+		if a0.minimum < 0:
+			return a0
+		var d1 := {"size":Rules.side(level,1),"extra":level.extra,"boards":[level.boards[1]]}
+		var a1 := solve(d1)
+		if a1.minimum < 0:
+			return a1
+		var minimum: int = a0.minimum + a1.minimum
+		var limit: int = minimum + level.extra
+		var seen_lengths := {}
+		for l0: int in a0.lengths:
+			for l1: int in a1.lengths:
+				if l0 + l1 <= limit:
+					seen_lengths[l0 + l1] = true
+		var combined_lengths: Array[int] = []
+		for total: int in seen_lengths.keys():
+			combined_lengths.append(total)
+		combined_lengths.sort()
+		var combined_route: Array[int] = []
+		combined_route.append_array(a0.route)
+		combined_route.append_array(a1.route)
+		return {"minimum":minimum,"limit":limit,"route":combined_route,"lengths":combined_lengths,"reason":""}
+	var floor1_min := _floor_min(level.boards[1]) if level.boards.size() > 1 else 0
 	var start := [Rules.enter(level,0),Rules.starting_items(level,0)]
 	var nodes := [start]
 	var ids := {start:0}
@@ -63,6 +122,9 @@ static func solve(level: Dictionary, inspect := Callable()) -> Dictionary:
 								back = prev[back].x
 							budget = depth + level.extra
 					else:
+						if budget > 0 and (depth >= budget or depth + _lower_bound(level,dest[0],dest[1],floor1_min) > budget):
+							neighbors.append(PRUNED)
+							continue
 						var dest_id: int = ids.get(dest,-1)
 						if dest_id < 0:
 							if nodes.size() >= MAX_STATES:
@@ -75,9 +137,9 @@ static func solve(level: Dictionary, inspect := Callable()) -> Dictionary:
 						neighbors.append(dest_id)
 				edges[id] = neighbors
 			for dest_id: int in edges[id]:
-				if dest_id < 0:
+				if dest_id == -1:
 					hit = true
-				else:
+				elif dest_id >= 0:
 					next[dest_id] = true
 		if hit:
 			lengths.append(depth)
@@ -91,6 +153,38 @@ static func solve(level: Dictionary, inspect := Callable()) -> Dictionary:
 	if inspect.is_valid():
 		inspect.call(level,nodes,edges,path,budget)
 	return {"minimum":path.size(),"limit":budget,"route":path,"lengths":lengths,"reason":""}
+
+## Bounded shortest-distance check from a live mid-walk state (used for dead-budget warnings).
+static func min_moves_from(level: Dictionary, st: Vector3i, field: Dictionary, max_depth: int, state_cap := 12000) -> int:
+	if Rules.complete(level,st,field):
+		return 0
+	if max_depth <= 0:
+		return -1
+	var floor1_min := _floor_min(level.boards[1]) if level.boards.size() > 1 else 0
+	if _lower_bound(level,st,field,floor1_min) > max_depth:
+		return -1
+	var start := [st,field.duplicate()]
+	var seen := {start:true}
+	var layer: Array = [start]
+	for depth in range(1, max_depth + 1):
+		var next: Array = []
+		for here: Array in layer:
+			var turns := Rules.options(level,here[0],here[1],Rules._EMPTY_MOTION,false)
+			for action: int in turns:
+				var dest: Array = turns[action]
+				if Rules.complete(level,dest[0],dest[1]):
+					return depth
+				if depth == max_depth or depth + _lower_bound(level,dest[0],dest[1],floor1_min) > max_depth:
+					continue
+				if not seen.has(dest):
+					if seen.size() >= state_cap:
+						return -2
+					seen[dest] = true
+					next.append(dest)
+		if next.is_empty():
+			return -1
+		layer = next
+	return -1
 
 static func failure(reason: String) -> Dictionary:
 	return {"minimum":-1,"limit":0,"route":[],"lengths":[],"reason":reason}

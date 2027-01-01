@@ -143,13 +143,24 @@ func switch_region(mexico: bool) -> void:
 	var last := region_end(mexico)
 	show_chart(clampi(find_chapter(route_index),first,last-1),true)
 
+func switch_tour(tour: int) -> void:
+	if journey or dive_to>=0 or tour<0 or tour>2:
+		return
+	if tour == floori(world_stop/float(TOUR_SIZE)):
+		return
+	var mexico := region(world_stop)
+	var first: int = tour*TOUR_SIZE + (WA_COUNT if mexico else 0)
+	var last: int = tour*TOUR_SIZE + (TOUR_SIZE if mexico else WA_COUNT) - 1
+	show_chart(clampi(find_chapter(route_index),first,last),true)
+
 func world_pin(id: int) -> Vector2:
 	return (PINS if overview else Areas.PINS)[chapters[id].place]/CHART_SIZE
 
 func world_field() -> Rect2:
 	var pane := map_area()
-	pane.position.y+=78
-	pane.size.y-=84 if spread() else 170
+	var top := 124.0 if overview and not journey and not spread() else 78.0
+	pane.position.y+=top
+	pane.size.y-=(top+(6.0 if spread() else 92.0))
 	return pane
 
 func world_size() -> Vector2:
@@ -489,13 +500,17 @@ func world_footer() -> void:
 		var panel_h := size.y - 122.0
 		var photo_h := minf(panel_h * 0.62, 430.0)
 		var card_top := 17.0
+		var pill_top := 26.0
 		if panel_h > photo_h + 90.0:
 			var sheet := Rect2(16, card_top, 400, panel_h)
 			paper_card(sheet)
 			var photo := Rect2(28, card_top + 12, 376, photo_h - 12)
 			box(photo.grow(3), PLUM)
 			Places.backdrop(self, photo, c.place, .26)
-			note_sign(TOURS[world_stop/TOUR_SIZE], Vector2(216, card_top + 46), 280, 30)
+			if overview:
+				pill_top = card_top + 18.0
+			else:
+				note_sign(TOURS[world_stop/TOUR_SIZE], Vector2(216, card_top + 46), 280, 30)
 			var d := minf(photo.size.y * .52, 184)
 			sitting(Vector2(216, photo.end.y - d * .48 - 6), d, idle_pose())
 			var info_y := photo.end.y + (sheet.end.y - photo.end.y) * 0.5
@@ -512,9 +527,20 @@ func world_footer() -> void:
 			var photo := Rect2(16,17,400,size.y-139)
 			plaque(photo)
 			Places.backdrop(self,photo.grow(-6),c.place,.24)
-			note_sign(TOURS[world_stop/TOUR_SIZE],Vector2(216,64),304,34)
+			if not overview:
+				note_sign(TOURS[world_stop/TOUR_SIZE],Vector2(216,64),304,34)
 			var d := minf(photo.size.y*.51,188)
 			sitting(Vector2(216,photo.end.y-d*.55-8),d,idle_pose())
+		if overview:
+			var current_tour := floori(world_stop/float(TOUR_SIZE))
+			var pill_w := 118.0
+			var start_x := 216.0-(pill_w*3+12)*.5
+			for t in 3:
+				var tid := "world_tour%d"%t
+				var pill := Rect2(start_x+t*(pill_w+6),pill_top,pill_w,42)
+				plaque(pill,GOLD if t==current_tour else JADE,1 if held_id==tid else 3)
+				lettering(TOURS[t],pill.get_center(),22,pill_w-10,PLUM if t==current_tour else WHITE)
+				touch(pill,tid,switch_tour.bind(t))
 	var icon := centered(p-Vector2(168,0),Vector2(60,60))
 	button(icon,"","locate",find_turing,CREAM)
 	sitting(icon.get_center()-Vector2(0,5),42,0)
@@ -600,10 +626,11 @@ func world_view() -> void:
 		journey.draw(self,foot,clampf(scene.size.x*.102,56,86),outfit)
 		outfit=saved
 	else:
+		var active_stop := find_chapter(route_index)
 		for id in range(first,end_id):
 			var p := scene.position+world_pin(id)*scene.size
 			if field.grow(-22).has_point(p):
-				world_marker(p,id,field,scene.size,last_chapter)
+				world_marker(p,id,field,scene.size,active_stop)
 	if cloud_time<1:
 		var lift := smoothstep(0,1,cloud_time)
 		var clouds := Transit.Flight.part("cloud")
@@ -634,6 +661,17 @@ func world_view() -> void:
 			var offset := Vector2(tab_width*.5+5,0)
 			region_tab(center-offset,tab_width,false)
 			region_tab(center+offset,tab_width,true)
+			if not spread():
+				var tour_span := minf(pane.size.x-16,416)
+				var pill_w := floorf((tour_span-12)/3.0)
+				var start_x := center.x-(pill_w*3+12)*.5
+				var current_tour := floori(world_stop/float(TOUR_SIZE))
+				for t in 3:
+					var tid := "world_tour%d"%t
+					var pill := Rect2(start_x+t*(pill_w+6),bar.end.y+2,pill_w,40)
+					plaque(pill,GOLD if t==current_tour else JADE,1 if held_id==tid else 3)
+					lettering(TOURS[t],pill.get_center(),23,pill_w-10,PLUM if t==current_tour else WHITE)
+					touch(pill,tid,switch_tour.bind(t))
 		else:
 			labeled_button(right,"Region","atlas",open_overview,"region",CREAM,pane)
 			area_header(center,2*dx-78)

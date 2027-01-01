@@ -89,7 +89,7 @@ func check_shapes() -> void:
 	player._process(1)
 	await resize_game(Vector2i(850,800),Rect2(0,27,850,735),[Rect2(414,0,22,800)])
 	check(player.spread() and player.focus_index==21,"Opening a fold preserves the current stamp")
-	check(not player.hits.any(func(hit: Dictionary) -> bool: return hit.id=="level22"),"Next stamp stays locked")
+	check(not player.hits.any(func(hit: Dictionary) -> bool: return hit.id=="level%d"%(21+player.FRONTIER)),"Stamps beyond the rolling frontier stay locked")
 	await resize_game(Vector2i(390,837),Rect2(0,40,390,770))
 	check(not player.spread() and player.focus_index==21,"Folding back keeps the preview")
 	shell.queue_free()

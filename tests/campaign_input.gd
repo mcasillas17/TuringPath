@@ -138,7 +138,7 @@ func start() -> void:
 	var book := app.book
 	var earned: Array[String]=["home"]
 	for i in book.originals.size():
-		if app.route_index!=i or not app.walk_unlocked(i) or app.walk_unlocked(i+1):
+		if app.route_index!=i or not app.walk_unlocked(i) or (i+app.FRONTIER<book.originals.size() and app.walk_unlocked(i+app.FRONTIER)):
 			printerr("FAIL unexpected access before walk ",i+1)
 			failed+=1
 			break

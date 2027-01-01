@@ -54,20 +54,21 @@ func exercise() -> void:
 	check(app.board.outfit == "snow" and not app.book.dirty(),"Preview a locked style without editing a puzzle")
 	app.restart()
 	check(app.board.outfit == "home","Preview stays in the editor")
-	for milestone in [10,20]:
+	for milestone in [10,40]:
 		app.choose(milestone-1)
 		app.replay()
 		for tick in 100:
 			app.board.advance_time(0.5)
 		check(app.board.run.won() and app.book.unlocked == ["home"],"Solver cannot earn a reward")
-	win(app,20)
-	check(app.book.unlocked==["home"] and app.reward.is_empty(),"An out-of-order win cannot release Snowman")
+	win(app,40)
+	check(app.book.unlocked==["home"] and app.reward.is_empty(),"An out-of-order win cannot release Evergreen")
 	for number in range(1,10):
 		win(app,number)
 	check(app.book.unlocked == ["home"],"No early unlock")
 	win(app,10)
 	app.update_view()
 	check(app.reward == "park" and app.book.unlocked == ["home","park"],"Reward survives a redraw")
+	check(app.book.is_optimal(9),"Optimal solve earns a Gold Paw")
 	win(app,10)
 	check(app.reward.is_empty(),"Repeat wins do not re-award the same style")
 	app.choose(10)
@@ -81,17 +82,19 @@ func exercise() -> void:
 	check(app.board.outfit == "home" and app.board.selected and app.board.run.turns == 1 and app.board.run.state == before,"Changing outfits preserves the puzzle and selection")
 	app.queue_free()
 	app = open_game()
-	check(app.board.outfit == "home" and app.book.favorite == "home" and app.book.unlocked.has("park"),"Favorite and unlocks survive a new launch")
-	for number in range(11,20):
-		win(app,number)
-	check(app.reward == "snow" and app.board.outfit == "home","Unlocking the snowman keeps the chosen outfit")
-	win(app,20)
+	check(app.board.outfit == "home" and app.book.favorite == "home" and app.book.unlocked.has("park") and app.book.is_optimal(9),"Favorite, unlocks, and Gold Paw survive a new launch")
+	for number in range(11,39):
+		app.book.current = number - 1
+		app.book.record_completion()
+	win(app,39)
+	check(app.reward == "redmond" and app.board.outfit == "home","Unlocking Evergreen keeps the chosen outfit")
+	win(app,40)
 	check(app.reward.is_empty(),"The old milestone win cannot grant the reward twice")
-	app.wear("snow")
+	app.wear("redmond")
 	app.choose(0)
-	check(app.board.outfit == "snow" and not app.book.dirty(),"Snowman can be worn at home")
+	check(app.board.outfit == "redmond" and not app.book.dirty(),"Evergreen can be worn at home")
 	var other := Designs.new(folder)
-	check(other.favorite == "snow" and other.unlocked.size() == 3,"Both unlocks and snowman persist")
+	check(other.favorite == "redmond" and other.unlocked.size() == 3,"Both unlocks and Evergreen persist")
 	app.wear("auto")
 	check(app.board.outfit == "home","Return to matching each location")
 	check(Designs.BANDANAS.size()==Designs.Catalog.PLACES.size(),"Every place has a bandana")
@@ -113,9 +116,9 @@ func exercise() -> void:
 	app.wear("orcas")
 	check(app.wardrobe.page==3 and app.board.outfit=="orcas" and "orcas" not in app.book.unlocked,"Preview the final locked print")
 	app.toggle_wardrobe()
-	var through := 20
+	var through := 40
 	for number: int in Designs.MILESTONES:
-		if number<=20 or number>app.book.originals.size():
+		if number<=40 or number>app.book.originals.size():
 			continue
 		# Seed earlier wins, then play the real milestone through the board.
 		for index in range(through,number-1):

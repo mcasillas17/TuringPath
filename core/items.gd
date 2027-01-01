@@ -12,6 +12,8 @@ const STEPS := [Vector2i.RIGHT,Vector2i.DOWN,Vector2i.LEFT,Vector2i.UP]
 
 const TRAFFIC := ["blue","green","scooter","bike","dog"]
 const DIAGONALS := [Vector2i(1,1),Vector2i(-1,1),Vector2i(-1,-1),Vector2i(1,-1)]
+const MAX_BALLS := 6
+const RINGS := ["large","medium","small"]
 
 static func valid(kind: String) -> bool:
 	if kind in POWERS or kind in TERRAIN or kind in TUNNELS:
@@ -35,12 +37,26 @@ static func heading(kind: String) -> Vector2i:
 static func sheep(kind: String) -> bool:
 	return kind == "sheep" or kind.begins_with("roam_")
 
-static func fixed(board: Dictionary, tile: int) -> bool:
-	return tile < 0 or tile in board.blocked or (board.has("tower") and tile in board.tower.values()) or tile in board.balls or tile == board.goal
+static func fixed(board: Dictionary, tile: int, objectives := -1) -> bool:
+	if tile < 0 or tile in board.blocked or tile == board.goal:
+		return true
+	if objectives < 0:
+		return (board.has("tower") and tile in board.tower.values()) or tile in board.balls
+	var ball_idx: int = board.balls.find(tile)
+	if ball_idx >= 0 and (objectives & (1 << ball_idx)) != 0:
+		return true
+	if board.has("tower"):
+		if tile == board.tower.peg:
+			return true
+		var left := objectives >> MAX_BALLS
+		for i in range(RINGS.size() - left, RINGS.size()):
+			if tile == board.tower[RINGS[i]]:
+				return true
+	return false
 
 ## Reserve destinations before Turing chooses. A green truck passes through
 ## its intermediate square. Only the destination is reserved.
-static func traffic(board: Dictionary, items: Dictionary, side: int, reserved_out: Dictionary = {}) -> Dictionary:
+static func traffic(board: Dictionary, items: Dictionary, side: int, reserved_out: Dictionary = {}, objectives := -1) -> Dictionary:
 	var plans := {}
 	if items.is_empty():
 		return plans
@@ -70,7 +86,7 @@ static func traffic(board: Dictionary, items: Dictionary, side: int, reserved_ou
 					pos = -1
 					break
 				pos = point.x + point.y*side
-				if fixed(board,pos) or items.has(pos) or reserved_out.has(pos):
+				if fixed(board,pos,objectives) or items.has(pos) or reserved_out.has(pos):
 					pos = -1
 					break
 			if pos >= 0:
@@ -79,6 +95,39 @@ static func traffic(board: Dictionary, items: Dictionary, side: int, reserved_ou
 				reserved_out[pos] = true
 				break
 	return plans
+
+## Block a stationary Bark when any actor lands on or drives straight through Turing.
+static func bark_blocked(plans: Dictionary, items: Dictionary, tile: int) -> bool:
+	for src: int in plans:
+		var dst: int = plans[src][0]
+		if dst == tile:
+			return true
+		var family: String = items.get(src,"").get_slice("_",0)
+		if family in ["green","scooter"] and src + dst == tile * 2:
+			return true
+	return false
+
+## Live visual heading for a roaming sheep, accounting for rebounds and fleeing.
+static func roam_heading(board: Dictionary, items: Dictionary, tile: int, dog: int, side: int, objectives := -1) -> Vector2i:
+	var kind: String = items.get(tile,"")
+	if not kind.begins_with("roam_"):
+		return Vector2i.ZERO
+	var fleeing := dog >= 0 and distance(tile,dog,side) <= 1
+	var best := -1
+	var score := distance_squared(tile,dog,side) if fleeing else 0
+	var forward := DIRECTIONS.find(kind.right(1))
+	var directions := [0,1,2,3] if fleeing else [forward,(forward+2)%4]
+	for direction: int in directions:
+		var dest := step(tile,direction,side)
+		if fixed(board,dest,objectives) or dest == dog or items.get(dest,"") not in ["","pen","plate"]:
+			continue
+		if not fleeing:
+			return STEPS[direction]
+		var value := distance_squared(dest,dog,side)
+		if value > score:
+			best = direction
+			score = value
+	return STEPS[best] if best >= 0 else heading(kind)
 
 ## Plates are fixed floor markings beneath the moving sheep. Never latch an
 ## open bit in the search state. Occupancy alone determines the gate.
@@ -139,7 +188,7 @@ static func distance_squared(a: int, b: int, side: int) -> int:
 
 ## Sheep move one tile away from an adjacent landing. Landing on a sheep
 ## pushes it along the incoming direction. Ties favor east, south, west, north.
-static func herd(board: Dictionary, items: Dictionary, dog: int, origin: int, side: int, bark: bool, motion: Dictionary, track_motion := true) -> bool:
+static func herd(board: Dictionary, items: Dictionary, dog: int, origin: int, side: int, bark: bool, motion: Dictionary, track_motion := true, objectives := -1) -> bool:
 	var flock: Array[int] = []
 	for tile: int in items:
 		if tile >= 0 and sheep(items[tile]):
@@ -160,7 +209,7 @@ static func herd(board: Dictionary, items: Dictionary, dog: int, origin: int, si
 			directions = [forward,(forward+2)%4]
 		for direction: int in directions:
 			var dest := step(tile,direction,side)
-			if fixed(board,dest) or dest == dog or items.get(dest,"") not in ["","pen","plate"]:
+			if fixed(board,dest,objectives) or dest == dog or items.get(dest,"") not in ["","pen","plate"]:
 				continue
 			if wandering:
 				best = dest
@@ -200,12 +249,12 @@ static func _has_sheep(field: Dictionary) -> bool:
 			return true
 	return false
 
-static func after(board: Dictionary, before: Dictionary, plans: Dictionary, side: int, origin: int, dest: int, spent: String, bark_target: int, motion: Dictionary, track_motion := true) -> Dictionary:
+static func after(board: Dictionary, before: Dictionary, plans: Dictionary, side: int, origin: int, dest: int, spent: String, bark_target: int, motion: Dictionary, track_motion := true, objectives := -1) -> Dictionary:
 	var bark := bark_target >= 0
 	var pickup: String = "" if bark else before.get(dest,"")
 	var inv_change: bool = not spent.is_empty() or pickup in POWERS
 	var tile_change: bool = (bark and before.get(bark_target,"") == "rock") or (not bark and (pickup == "dig" or pickup == "hoop" or pickup.begins_with("ice")))
-	if not inv_change and not tile_change and plans.is_empty() and not _has_sheep(before):
+	if not inv_change and not tile_change and (bark or plans.is_empty()) and not _has_sheep(before):
 		return before
 	var items := before.duplicate()
 	if inv_change:
@@ -221,20 +270,21 @@ static func after(board: Dictionary, before: Dictionary, plans: Dictionary, side
 	if bark:
 		if items.get(bark_target) == "rock":
 			items.erase(bark_target)
-	elif tile_change:
-		if pickup=="dig":
-			items[dest] = "pit"
-		elif pickup=="hoop":
-			items.erase(dest)
-		elif pickup.begins_with("ice"):
-			var uses := pickup.right(1).to_int()
-			items[dest] = "hole" if uses == 1 else "ice%d" % (uses-1)
-	for tile: int in plans:
-		if track_motion:
-			motion[plans[tile][0]] = tile
-		items.erase(tile)
-		items[plans[tile][0]] = plans[tile][1]
-	if not herd(board,items,dest,origin,side,bark,motion,track_motion):
+	else:
+		if tile_change:
+			if pickup=="dig":
+				items[dest] = "pit"
+			elif pickup=="hoop":
+				items.erase(dest)
+			elif pickup.begins_with("ice"):
+				var uses := pickup.right(1).to_int()
+				items[dest] = "hole" if uses == 1 else "ice%d" % (uses-1)
+		for tile: int in plans:
+			if track_motion:
+				motion[plans[tile][0]] = tile
+			items.erase(tile)
+			items[plans[tile][0]] = plans[tile][1]
+	if not herd(board,items,dest,origin,side,bark,motion,track_motion,objectives):
 		return {"invalid":true}
 	items.sort()
 	return items
