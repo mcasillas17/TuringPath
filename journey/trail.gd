@@ -18,7 +18,7 @@ var zoom_from := 1.0
 var target_zoom := 1.0
 var target_at := Vector2.ZERO
 var camera_time := 1.0
-var hop_origin := Vector2.ZERO
+var steps: Stroll
 var page_open := false
 var page_slide := 0.0
 var slide_from := 0.0
@@ -78,6 +78,7 @@ func goto(view: String) -> void:
 	page_slide=0
 	slide_time=1
 	camera_time=1
+	steps=null
 	zoom=overview_zoom()
 	camera_at=framed(walk_point(focus_index),zoom)
 	constrain_camera()
@@ -179,7 +180,7 @@ func preview_stamp(index: int) -> void:
 	var origin := walk_point(focus_index)
 	focus_index=index
 	section_id=site_for(index)
-	ease_camera(walk_point(index),zoom,origin)
+	ease_camera(walk_point(index),target_zoom if steps else zoom,origin)
 
 func recenter() -> void:
 	if page_open:
@@ -215,7 +216,15 @@ func ease_camera(target: Vector2, scale_to: float, origin: Vector2) -> void:
 	zoom_from=zoom
 	target_zoom=scale_to
 	target_at=framed(target,scale_to)
-	hop_origin=origin
+	steps=null
+	var first: int=route.points.find(origin)
+	var last: int=focus_index-chapters[chapter].start
+	if travel_motion and ambient_motion and first>=0 and first!=last:
+		steps=Stroll.new(Vector2(432,route.depth))
+		for i in range(mini(first,last),maxi(first,last)):
+			for point: Vector2 in route.segments[i]:
+				steps.append(point*steps.size)
+		steps.start(first>last,true)
 	camera_time=0.0 if ambient_motion else 1.0
 	velocity=Vector2.ZERO
 	if not ambient_motion:
@@ -245,6 +254,7 @@ func pan_map(delta: Vector2) -> void:
 	if page_open:
 		return
 	camera_time=1
+	steps=null
 	camera_at-=delta/map_extent()
 	constrain_camera()
 	queue_redraw()
@@ -267,10 +277,20 @@ func advance_trail(delta: float, captured: bool) -> void:
 		page_slide=lerpf(slide_from,float(page_open),smoothstep(0,1,slide_time))
 		queue_redraw()
 	if camera_time<1.0:
-		camera_time=minf(1.0,camera_time+delta/.39)
-		var progress := smoothstep(0,1,camera_time)
-		camera_at=camera_from.lerp(target_at,progress)
-		zoom=lerpf(zoom_from,target_zoom,progress)
+		if steps:
+			steps.advance(delta)
+			camera_time=steps.progress()
+			var follow := smoothstep(0,.35,steps.time)
+			var arrive_at := smoothstep(steps.duration+steps.lead-.13,steps.duration+steps.lead+steps.settle,steps.time)
+			camera_at=camera_from.lerp(steps.focus,follow).lerp(target_at,arrive_at)
+			zoom=lerpf(lerpf(zoom_from,maxf(target_zoom,1.22),follow),target_zoom,arrive_at)
+			if camera_time>=1:
+				steps=null
+		else:
+			camera_time=minf(1.0,camera_time+delta/.39)
+			var progress := smoothstep(0,1,camera_time)
+			camera_at=camera_from.lerp(target_at,progress)
+			zoom=lerpf(zoom_from,target_zoom,progress)
 		constrain_camera()
 		queue_redraw()
 	if not captured and velocity.length()>4:
@@ -378,17 +398,26 @@ func companion_offset(scene: Rect2, area: Rect2, pos: Vector2) -> Vector2:
 	return Vector2(side*.85,-32)
 
 func draw_companion(scene: Rect2, area: Rect2) -> void:
+	if steps:
+		var foot := scene.position+scene.size*steps.position
+		if area.grow(12).has_point(foot):
+			# Move between the trail and the seated position beside the
+			# number only while the camera is settling at either end.
+			var rest := 1.0-steps.departure()+steps.arrival()
+			var height := 59.0
+			if rest>0:
+				var offset := companion_offset(scene,area,foot)
+				height=lerpf(height,(77.0 if offset.y==-64 else 63.0)*.89,rest)
+				foot+=(offset+Vector2(0,height*.5))*rest
+			steps.draw(self,foot,height,outfit)
+		return
 	var point := walk_point(focus_index)
 	var pos := scene.position+scene.size*point
 	if not area.grow(-23).has_point(pos):
 		return
 	var offset := companion_offset(scene,area,pos)
 	var d := 77.0 if offset.y==-64 else 63.0
-	var end := pos+offset
-	if camera_time<1 and hop_origin!=point and (hop_origin-point).length()<.6:
-		board_hop(scene.position+scene.size*hop_origin+offset,end,d,camera_time,false)
-	else:
-		sitting(end.round(),d,idle_pose())
+	sitting((pos+offset).round(),d,idle_pose())
 
 func region_label(place: String) -> String:
 	if place=="marquesa":

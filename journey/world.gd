@@ -2,6 +2,7 @@ extends "res://journey/stamp_book.gd"
 
 # Coordinates use the source painting's 1024 × 1536 grid. The tour order
 # comes from the campaign, including the different first ferry crossing.
+const Stroll := preload("res://journey/stroll.gd")
 const Marker := preload("res://journey/waymark.gd")
 const Areas := preload("res://journey/subworlds.gd")
 const CHART_SIZE := Vector2(1024,1536)
@@ -39,6 +40,11 @@ const CHANNELS := {
 	"alki":[Vector2(310,924),Vector2(474,891),Vector2(511,805),Vector2(475,741),Vector2(543,654)],
 	"bainbridge":[Vector2(608,563),Vector2(664,556),Vector2(710,595),Vector2(708,677),Vector2(633,709),Vector2(581,763),Vector2(612,863),Vector2(656,914)]
 }
+# Most regional roads cross bridges. Only these legs board a ferry.
+const PIERS := {
+	"orcas_orchard":Vector2i(1,4), "kirkland_seattle":Vector2i(0,4),
+	"alki_bainbridge":Vector2i(0,4), "bainbridge_orcas":Vector2i(2,7)
+}
 const WA_GLINTS := [Vector2(47,314),Vector2(382,374),Vector2(548,328),Vector2(932,361),Vector2(363,608),Vector2(486,689),Vector2(63,686),Vector2(780,865),Vector2(912,814),Vector2(379,860),Vector2(969,968),Vector2(354,1016),Vector2(431,1310),Vector2(784,1434)]
 const MX_GLINTS := [Vector2(211,311),Vector2(340,249),Vector2(483,175),Vector2(292,150),Vector2(473,338),Vector2(793,306),Vector2(199,768),Vector2(284,781),Vector2(466,940),Vector2(575,1022),Vector2(496,1298),Vector2(479,1386)]
 const SEA := Color("09576d")
@@ -50,6 +56,7 @@ var chart: Texture2D
 var cloud_time := 1.0
 var world_zoom := 1.0
 var world_at := HALF
+var journey: Stroll
 var dive_to := -1
 var dive_time := 0.0
 var dive_from := HALF
@@ -63,6 +70,7 @@ func map_area() -> Rect2:
 	return Rect2(Vector2.ZERO,size)
 
 func goto(view: String) -> void:
+	journey=null
 	if view=="world":
 		if screen!="directory":
 			show_chart(find_chapter(route_index) if screen=="title" else chapter,false)
@@ -93,7 +101,9 @@ func open_overview() -> void:
 	show_chart(world_stop,true)
 
 func world_back() -> void:
-	if dive_to>=0:
+	if journey:
+		finish_stroll()
+	elif dive_to>=0:
 		finish_dive()
 	elif overview:
 		show_chart(overview_from,false)
@@ -101,7 +111,7 @@ func world_back() -> void:
 		goto("title")
 
 func turn_chart(step: int) -> void:
-	if dive_to>=0:
+	if journey or dive_to>=0:
 		return
 	if overview:
 		switch_region(step>0)
@@ -120,7 +130,7 @@ func region_end(mexico: bool) -> int:
 	return region_start(false)+(TOUR_SIZE if mexico else WA_COUNT)
 
 func switch_region(mexico: bool) -> void:
-	if dive_to>=0 or mexico==region(world_stop):
+	if journey or dive_to>=0 or mexico==region(world_stop):
 		return
 	var first: int=region_start(mexico)
 	var last := region_end(mexico)
@@ -141,17 +151,23 @@ func world_size() -> Vector2:
 	return Vector2(width,clampf(field.size.y,width*1.24,width*1.85))*world_zoom
 
 func keep_world_in_view() -> void:
-	var half := (world_field().size*.5/world_size()).min(HALF)
+	var extent := world_size()
+	var half := (world_field().size*.5/extent).min(HALF)
+	if journey:
+		# On coastal bends allow a little sea past the paper edge so the
+		# ferry, tail and muzzle stay in frame even on narrow displays.
+		var room := Vector2(64,94)/extent
+		half=half-(room-journey.position.min(Vector2.ONE-journey.position)).max(Vector2.ZERO)
 	world_at=world_at.clamp(half,Vector2.ONE-half)
 
 func pan_world(delta: Vector2) -> void:
-	if dive_to<0:
+	if not journey and dive_to<0:
 		world_at-=delta/world_size()
 		keep_world_in_view()
 		queue_redraw()
 
 func zoom_world(factor: float, anchor: Vector2) -> void:
-	if dive_to>=0:
+	if journey or dive_to>=0:
 		return
 	var before := world_zoom
 	world_zoom=clampf(before*factor,1.0,2.8)
@@ -165,12 +181,15 @@ func browse_world() -> void:
 	directory_page=floori(world_stop/4.0)
 
 func enter_place(id: int) -> void:
-	if dive_to>=0:
+	if journey or dive_to>=0:
 		return
 	world_stop=id
 	var target := playable_in(chapters[id])
 	queue_redraw()
 	if not overview and target<0:
+		return
+	if not overview and can_stroll(id):
+		start_stroll(target,false)
 		return
 	# In the overview even locked places can be inspected up close.
 	dive_to=id
@@ -193,7 +212,101 @@ func finish_dive() -> void:
 	else:
 		travel(playable_in(chapters[id]))
 
+func can_stroll(id: int) -> bool:
+	return travel_motion and chapters[id].place!=chapters[last_chapter].place and region(id)==region(last_chapter)
+
+func departure_pin(id: int) -> int:
+	# The directory can jump between tours. Stand on the same physical
+	# landmark in the destination tour, whose ferry order may differ.
+	var first := id-id%TOUR_SIZE
+	for stop in range(first,first+TOUR_SIZE):
+		if chapters[stop].place==chapters[last_chapter].place:
+			return stop
+	return -1
+
+func travel(index: int, play := false) -> void:
+	if not walk_unlocked(index) or journey:
+		return
+	var id := find_chapter(index)
+	if can_stroll(id):
+		var origin: String=chapters[last_chapter].place
+		var dest: String=chapters[id].place
+		var transport := Transit.mode(origin,dest,false)
+		# Keep dedicated departure scenes for story crossings. Map trips
+		# stay on the chart, including the ferry lanes in Puget Sound.
+		var nearby := Areas.index_for(id%TOUR_SIZE)==Areas.index_for(last_chapter%TOUR_SIZE)
+		if screen=="directory" or transport.is_empty() or (nearby and transport=="bus"):
+			start_stroll(index,play)
+			return
+	super.travel(index,play)
+
+func road_bends(id: int, whole: bool) -> Array:
+	var place: String=chapters[id].place
+	if whole:
+		return (CHANNELS if id>=TOUR_SIZE and CHANNELS.has(place) else BENDS)[place]
+	return Areas.road(place,chapters[id+1].place)
+
+func path_between(a: int, b: int, whole: bool) -> Stroll:
+	var path := Stroll.new(CHART_SIZE)
+	var pins := PINS if whole else Areas.PINS
+	var first := mini(a,b)
+	path.append(pins[chapters[first].place])
+	for id in range(first,maxi(a,b)):
+		var origin: String=chapters[id].place
+		var dest: String=chapters[id+1].place
+		var piers: Vector2i=(PIERS if whole else Areas.PIERS).get(origin+"_"+dest,Vector2i(-1,-1))
+		var bends := road_bends(id,whole)
+		var boarding := 0.0
+		for i in bends.size():
+			path.append(bends[i])
+			if i==piers.x:
+				boarding=path.length
+			if i==piers.y:
+				path.crossings.append(Vector2(boarding,path.length))
+		path.append(pins[dest])
+	path.start(a>b,false)
+	return path
+
+func start_stroll(index: int, play: bool) -> void:
+	var id := find_chapter(index)
+	var origin := departure_pin(id)
+	if origin<0:
+		super.travel(index,play)
+		return
+	var whole := Areas.index_for(id%TOUR_SIZE)!=Areas.index_for(origin%TOUR_SIZE)
+	var same_chart := screen=="world" and not whole and area_id()==Areas.index_for(id%TOUR_SIZE)
+	if screen!="world":
+		goto("world")
+	if not same_chart:
+		show_chart(id,whole,false)
+	world_stop=id
+	destination=index
+	play_on_arrival=play
+	vehicle=""
+	journey=path_between(origin,id,whole)
+	dive_scale=world_zoom
+	dive_from=world_at
+	cloud_time=1
+	velocity=Vector2.ZERO
+	hits.clear()
+	queue_redraw()
+
+func finish_stroll() -> void:
+	if journey:
+		journey=null
+		arrive(destination,play_on_arrival)
+
 func advance_world(delta: float) -> void:
+	if journey:
+		journey.advance(delta)
+		var follow := 1.9 if not overview else 1.65
+		world_zoom=lerpf(dive_scale,maxf(dive_scale,follow),journey.departure())+.38*journey.arrival()
+		world_at=dive_from.lerp(journey.focus,journey.departure()).lerp(journey.position,journey.arrival())
+		keep_world_in_view()
+		if journey.progress()>=1:
+			finish_stroll()
+		queue_redraw()
+		return
 	if cloud_time<1:
 		cloud_time=minf(1,cloud_time+delta/.44)
 		queue_redraw()
@@ -211,12 +324,7 @@ func world_route(scene: Rect2, first: int, end_id: int) -> void:
 	var pins := PINS if overview else Areas.PINS
 	for id in range(first,end_id-1):
 		var place: String=chapters[id].place
-		var path: Array
-		if overview:
-			var across := first>=TOUR_SIZE and CHANNELS.has(place)
-			path=(CHANNELS if across else BENDS)[place]
-		else:
-			path=Areas.road(place,chapters[id+1].place)
+		var path := road_bends(id,overview)
 		var start: Vector2=pins[place]
 		var distance := 0.0
 		var active: bool=playable_in(chapters[id+1])>=0 and chapters[id].count==chapters[id].last-chapters[id].start+1
@@ -383,11 +491,21 @@ func world_view() -> void:
 				var point: Vector2=sparkles[i]/CHART_SIZE
 				glint(scene.position+scene.size*point,5*sin(PI*t/.21),WHITE)
 	world_route(scene,first,end_id)
-	var companion := world_stop if playable_in(chapters[world_stop])>=0 else find_chapter(route_index)
-	for id in range(first,end_id):
-		var p := scene.position+world_pin(id)*scene.size
-		if field.grow(-22).has_point(p):
-			world_marker(p,id,field,scene.size,companion)
+	if journey:
+		var goal := scene.position+world_pin(world_stop)*scene.size
+		mounted(Marker.button("here"),goal,40)
+		paw(goal,19,PLUM)
+		var saved := outfit
+		outfit=book.outfit_for(chapters[last_chapter].place)
+		var foot := scene.position+scene.size*journey.position
+		foot.y-=23*(1-journey.departure())+18*journey.arrival()
+		journey.draw(self,foot,clampf(scene.size.x*.102,56,86),outfit)
+		outfit=saved
+	else:
+		for id in range(first,end_id):
+			var p := scene.position+world_pin(id)*scene.size
+			if field.grow(-22).has_point(p):
+				world_marker(p,id,field,scene.size,last_chapter)
 	if cloud_time<1:
 		var lift := smoothstep(0,1,cloud_time)
 		var clouds := Transit.Flight.part("cloud")
@@ -405,17 +523,21 @@ func world_view() -> void:
 	draw_texture_rect(CLOUDS,Rect2(Vector2(sky.get_center().x+drift-bank.x*.5,bar.end.y+18-bank.y).round(),bank),false)
 	var center := bar.get_center()
 	var dx := minf(pane.size.x*.5-35,184)
-	button(centered(center-Vector2(dx,0),Vector2.ONE*50),"","home",world_back,CREAM,"back")
-	var right := centered(center+Vector2(dx,0),Vector2.ONE*50)
-	if overview:
-		button(right,"","show",browse_world,CREAM,"map")
-		var tab_width := dx-41
-		var offset := Vector2(tab_width*.5+5,0)
-		region_tab(center-offset,tab_width,false)
-		region_tab(center+offset,tab_width,true)
+	if journey:
+		trail_sign(centered(center,Vector2(dx*2,56)),false)
+		lettering(Places.name_of(chapters[world_stop].place),center,35,dx*2-28)
 	else:
-		button(right,"","atlas",open_overview,CREAM,"map")
-		area_header(center,2*dx-74)
+		button(centered(center-Vector2(dx,0),Vector2.ONE*50),"","home",world_back,CREAM,"back")
+		var right := centered(center+Vector2(dx,0),Vector2.ONE*50)
+		if overview:
+			button(right,"","show",browse_world,CREAM,"map")
+			var tab_width := dx-41
+			var offset := Vector2(tab_width*.5+5,0)
+			region_tab(center-offset,tab_width,false)
+			region_tab(center+offset,tab_width,true)
+		else:
+			button(right,"","atlas",open_overview,CREAM,"map")
+			area_header(center,2*dx-74)
 	if spread():
 		var side := view_rect()
 		if pane.end.x<0:
@@ -426,6 +548,21 @@ func world_view() -> void:
 		box(side,SPRUCE)
 	else:
 		box(Rect2(view_rect().position.x,size.y-92,view_rect().size.x,view_rect().end.y-size.y+92),SPRUCE)
+	if journey:
+		if spread():
+			var photo := Rect2(16,17,400,size.y-139)
+			plaque(photo)
+			Places.backdrop(self,photo.grow(-6),chapters[world_stop].place,.24)
+		var footer := Vector2(216,size.y-48)
+		var track := Rect2(60,footer.y-16,312,5)
+		box(track,Color("49716a"))
+		track.size.x*=journey.distance/journey.length
+		box(track,GOLD[0])
+		paw(Vector2(track.end.x,footer.y-14),20,GOLD[0])
+		small("Tap to skip",216,footer.y+16,21,300,WHITE)
+		touch(view_rect(),"land",finish_stroll)
+		box(view_rect(),Color(1,.99,.91,journey.arrival()*.85))
+		return
 	world_footer()
 	if dive_to>=0:
 		hits.clear()

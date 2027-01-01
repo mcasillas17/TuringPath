@@ -4,6 +4,20 @@ extends RefCounted
 ## Wardrobe layer. These small windows locate the cloth on each complete
 ## drawing. The winter print and all underlying sprite sheets stay intact.
 const NECK := {
+	# Map walk, side, front and rear
+	Vector2i(40,25):Rect2i(250,164,56,49),
+	Vector2i(403,25):Rect2i(597,165,45,48),
+	Vector2i(748,25):Rect2i(955,167,55,47),
+	Vector2i(1111,25):Rect2i(1304,165,56,50),
+	Vector2i(87,358):Rect2i(166,522,75,51),
+	Vector2i(439,358):Rect2i(518,521,73,48),
+	Vector2i(791,358):Rect2i(870,521,72,51),
+	Vector2i(1143,358):Rect2i(1222,523,71,52),
+	Vector2i(93,711):Rect2i(161,830,85,19),
+	Vector2i(439,711):Rect2i(504,830,86,21),
+	Vector2i(790,711):Rect2i(855,830,86,19),
+	Vector2i(1139,711):Rect2i(1207,830,84,19),
+	# Seated and board moves
 	Vector2i.ZERO:Rect2i(132,213,100,70),
 	Vector2i(33,66):Rect2i(204,195,29,45),
 	Vector2i(344,28):Rect2i(517,154,34,39),

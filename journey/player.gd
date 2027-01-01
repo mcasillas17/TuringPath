@@ -42,7 +42,9 @@ func refresh_layout() -> void:
 		page_slide=0.0
 		slide_time=1
 		camera_time=1
+		steps=null
 		zoom=overview_zoom()
+		camera_at=framed(walk_point(focus_index),zoom)
 	layout_board()
 	queue_redraw()
 
@@ -85,7 +87,7 @@ func settings_view() -> void:
 	var rows := [
 		["sound","Sound effects","Paws, barks and passing traffic",audio.enabled],
 		["ambient","Ambient motion","Wags, scenery and menu animations",ambient_motion],
-		["travel","Travel animations","Flights, road trips and crossings",travel_motion],
+		["travel","Travel animations","Map walks, flights and crossings",travel_motion],
 		["fold","Tabletop layout","In portrait, keep the board on top",tabletop]
 	]
 	plaque(area,CREAM)

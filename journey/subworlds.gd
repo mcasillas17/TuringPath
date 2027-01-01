@@ -37,10 +37,10 @@ const ROADS := {
 		Vector2(478,786),Vector2(433,914),Vector2(569,980),Vector2(584,1017),Vector2(476,1110),
 	],
 	"bainbridge_seattle":[
-		Vector2(347,466),Vector2(450,506),Vector2(518,516),Vector2(601,468),
+		Vector2(287,518),Vector2(316,588),Vector2(455,617),Vector2(587,615),Vector2(713,588),Vector2(734,524),
 	],
 	"seattle_alki":[
-		Vector2(825,499),Vector2(843,594),Vector2(787,696),Vector2(688,770),
+		Vector2(735,512),Vector2(713,588),Vector2(735,667),Vector2(688,770),
 		Vector2(652,896),Vector2(596,997),Vector2(619,1118),
 	],
 	"alki_orcas":[
@@ -78,6 +78,12 @@ const ROADS := {
 		Vector2(443,592),Vector2(538,650),Vector2(375,697),Vector2(380,760),Vector2(516,836),
 		Vector2(408,924),Vector2(478,1012),Vector2(443,1042),Vector2(516,1098),Vector2(470,1146),
 	],
+}
+# Inclusive bend indices at the water's edge on the Sound painting.
+const PIERS := {
+	"bainbridge_seattle":Vector2i(1,4), "seattle_alki":Vector2i(1,4),
+	"alki_orcas":Vector2i(1,5), "alki_bainbridge":Vector2i(0,7),
+	"bainbridge_orcas":Vector2i(1,4)
 }
 const GLINTS := [
 	[Vector2(782,415),Vector2(865,312),Vector2(239,730),Vector2(541,856),Vector2(377,924),Vector2(151,1050),Vector2(103,1105),Vector2(901,778)],
