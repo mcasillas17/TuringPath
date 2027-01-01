@@ -2,6 +2,7 @@ extends "res://journey/guide.gd"
 
 const Board := preload("res://game/board.gd")
 const Daily := preload("res://core/daily.gd")
+const Achievements := preload("res://core/achievements.gd")
 const Foley := preload("res://journey/foley.gd")
 const Rings := preload("res://game/ring_art.gd")
 # A brief cue in the sign introduces new mechanics on first selection.
@@ -163,6 +164,7 @@ func finish_walk() -> void:
 			chapters[chapter].count+=1
 		if first_memory and book.progress_error.is_empty():
 			record_memory(course.place,selected+1,board.outfit)
+		Achievements.record_perfect_walk(profile,course,board.run.turns,book.answer.minimum)
 		remember_walk(selected,true)
 		if not book.progress_error.is_empty() or not book.wardrobe_error.is_empty():
 			say("Couldn’t save this walk. Try again.")
@@ -171,6 +173,8 @@ func finish_walk() -> void:
 		for key in stats:
 			profile.set_value("stats",key,int(profile.get_value("stats",key,0))+stats[key])
 	save_profile()
+	if connected != null and connected.has_method("notify_walk_completed"):
+		connected.call("notify_walk_completed",book,profile,complete)
 	audio.play("win")
 	goto("won")
 

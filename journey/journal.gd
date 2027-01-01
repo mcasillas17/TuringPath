@@ -464,6 +464,7 @@ func record_memory(place: String, walk_number: int, style: String) -> void:
 	# shouldn't rewrite it, and older saves have no visit order to infer.
 	if not profile.has_section_key("memories",place):
 		profile.set_value("memories",place,{"walk":walk_number,"style":style})
+		profile.set_value("memory_times",place,int(Time.get_unix_time_from_system()))
 
 func memory_caption(place: String, center: Vector2, width: float, collected := true) -> void:
 	var caption: String = CAPTIONS[place] if collected else "Finish a walk here to add a memory."
@@ -554,7 +555,11 @@ func album_view() -> void:
 			glyph("lock",Vector2(129,nav),1.6,PLUM)
 			lettering("Opens at walk %d"%(chapters[album_page].start+1),Vector2(230,nav),26,169,PLUM)
 		square(363,nav,"next",album_turn.bind(1))
-	button(Rect2(61,h-82,310,57),"Scrapbook" if medals else "Keepsakes","switch",switch_album,JADE,"book" if medals else "heart",32)
+	if medals and connected != null and connected.has_method("has_platform_games") and bool(connected.call("has_platform_games")):
+		button(Rect2(20,h-82,188,57),"Scrapbook","switch",switch_album,JADE,"book",28)
+		button(Rect2(224,h-82,188,57),"Play Games","play_games",func() -> void: connected.call("show_platform_achievements"),GOLD,"heart",28)
+	else:
+		button(Rect2(61,h-82,310,57),"Scrapbook" if medals else "Keepsakes","switch",switch_album,JADE,"book" if medals else "heart",32)
 
 func author() -> String:
 	return str(profile.get_value("player","name",""))
@@ -599,7 +604,10 @@ func save_name() -> void:
 	profile.set_value("player","name",name_box.text.strip_edges())
 	profile.set_value("player","avatar",selected_avatar)
 	profile.set_value("player","portrait",book.unlocked[selected_avatar])
+	profile.set_value("player","updated_at",int(Time.get_unix_time_from_system()))
 	save_profile()
+	if connected != null and connected.has_method("mark_dirty"):
+		connected.call("mark_dirty")
 	close_profile()
 
 func change_avatar(step: int) -> void:
@@ -646,5 +654,7 @@ func profile_view() -> void:
 		square(76,mid,"prev",change_avatar.bind(-1))
 		square(356,mid,"next",change_avatar.bind(1))
 	var hint := "Finish walks 1–10 for a new portrait." if book.unlocked.size()==1 else "Portrait %d of %d"%[selected_avatar+1,book.unlocked.size()]
+	if connected != null and connected.has_method("status_summary"):
+		hint = "%s  ·  %s" % [hint, str(connected.call("status_summary"))]
 	small(hint,216,top+h-123,17,337)
 	button(Rect2(57,top+h-91,318,60),"Save","save",save_name,GOLD,"check")

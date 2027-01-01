@@ -24,6 +24,7 @@ const MAX_LEVELS := 9999
 var unlocked: Array[String] = ["home"]
 var bandana_progress := 0
 var favorite := "auto"
+var favorite_updated_at := 0
 var wardrobe_error := ""
 var progress_error := ""
 var _wins := {}
@@ -190,10 +191,16 @@ func _load_wardrobe() -> void:
 	var choice: Variant = data.get("favorite")
 	if choice is String and (choice == "auto" or choice in unlocked):
 		favorite = choice
+	var stamp: Variant = data.get("favorite_updated_at")
+	if Catalog.whole(stamp) and int(stamp) >= 0:
+		favorite_updated_at = int(stamp)
 
 func _save_wardrobe() -> void:
 	var path := _draft_folder.path_join("wardrobe.json")
-	wardrobe_error = _write(path,{"unlocked":unlocked,"favorite":favorite})
+	var payload := {"unlocked": unlocked, "favorite": favorite}
+	if favorite_updated_at > 0:
+		payload["favorite_updated_at"] = favorite_updated_at
+	wardrobe_error = _write(path, payload)
 	if not wardrobe_error.is_empty():
 		push_warning("Couldn’t save Turing’s bandanas. " + wardrobe_error)
 
@@ -207,7 +214,80 @@ func choose_bandana(style: String) -> void:
 	if style != "auto" and style not in unlocked:
 		return
 	favorite = style
+	favorite_updated_at = int(Time.get_unix_time_from_system())
 	_save_wardrobe()
+
+func campaign_wins() -> Array[String]:
+	var result: Array[String] = []
+	for raw_key: Variant in _wins.keys():
+		if not (raw_key is String):
+			continue
+		var key: String = raw_key
+		var slot_str: String = key.get_slice(":", 0)
+		if not slot_str.is_valid_int():
+			continue
+		var slot: int = slot_str.to_int()
+		if slot >= 1 and slot <= originals.size():
+			result.append(key)
+	result.sort()
+	return result
+
+func recompute_bandanas() -> Array[String]:
+	var before := unlocked.duplicate()
+	bandana_progress = 0
+	unlocked.assign(["home"])
+	_advance_bandanas()
+	if favorite != "auto" and favorite not in unlocked:
+		favorite = "auto"
+	var added: Array[String] = []
+	for style: String in unlocked:
+		if style not in before:
+			added.append(style)
+	if unlocked != before:
+		_save_wardrobe()
+	return added
+
+func merge_completed(remote_keys: Array) -> Dictionary:
+	progress_error = ""
+	_load_progress()
+	var added := 0
+	for raw_item: Variant in remote_keys:
+		if not (raw_item is String):
+			continue
+		var item: String = raw_item
+		if item.get_slice_count(":") != 2:
+			continue
+		var slot_str: String = item.get_slice(":", 0)
+		var digest: String = item.get_slice(":", 1)
+		if not slot_str.is_valid_int() or str(slot_str.to_int()) != slot_str:
+			continue
+		var slot: int = slot_str.to_int()
+		if slot < 1 or slot > originals.size() or digest.length() != 64 or not digest.is_valid_hex_number(false):
+			continue
+		if not _wins.has(item):
+			_wins[item] = true
+			_won_slots[slot - 1] = true
+			added += 1
+	if added > 0:
+		var path := _draft_folder.path_join("progress.json")
+		progress_error = _write(path, {"completed": _wins.keys()})
+		if not progress_error.is_empty():
+			push_warning("Couldn’t save merged progress. " + progress_error)
+	var newly_unlocked := recompute_bandanas()
+	return {
+		"added": added,
+		"newly_unlocked": newly_unlocked,
+		"unlocked": unlocked.duplicate(),
+		"bandana_progress": bandana_progress,
+	}
+
+func apply_merged_favorite(new_favorite: String, new_updated_at: int) -> void:
+	var clean := new_favorite if (new_favorite == "auto" or new_favorite in unlocked) else "auto"
+	var clean_time := maxi(0, new_updated_at)
+	if clean != favorite or clean_time != favorite_updated_at:
+		favorite = clean
+		favorite_updated_at = clean_time
+		_save_wardrobe()
 
 func outfit_for(theme: String) -> String:
 	if favorite in unlocked:

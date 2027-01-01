@@ -71,6 +71,21 @@ func toggle_tabletop() -> void:
 	layout_requested.emit()
 	queue_redraw()
 
+func _account_signed_in() -> bool:
+	return connected != null and connected.has_method("is_signed_in") and bool(connected.call("is_signed_in"))
+
+func _account_subtitle() -> String:
+	if connected != null and connected.has_method("status_summary"):
+		return str(connected.call("status_summary"))
+	return "Offline on this device"
+
+func _open_privacy() -> void:
+	var url := "https://turingpath.org/privacy"
+	if connected != null and connected.get("privacy_url") is String:
+		url = str(connected.get("privacy_url"))
+	if OS.shell_open(url) != OK:
+		say("Visit " + url)
+
 func settings_view() -> void:
 	# Treat settings as a page of the journal, with one hit area per row.
 	scenery("home")
@@ -85,10 +100,11 @@ func settings_view() -> void:
 	square(head.x-span/2+32,head.y,"back",goto.bind("title"))
 	title_sign("Settings",head+Vector2(15,0),minf(span-114,264))
 	var rows := [
-		["sound","Sound effects","Paws, barks and passing traffic",audio.enabled],
-		["ambient","Ambient motion","Wags, scenery and menu animations",ambient_motion],
-		["travel","Travel animations","Map walks, flights and crossings",travel_motion],
-		["fold","Tabletop layout","In portrait, keep the board on top",tabletop]
+		["sound","Sound effects","Paws, barks and passing traffic",audio.enabled,"toggle"],
+		["ambient","Ambient motion","Wags, scenery and menu animations",ambient_motion,"toggle"],
+		["travel","Travel animations","Map walks, flights and crossings",travel_motion,"toggle"],
+		["fold","Tabletop layout","In portrait, keep the board on top",tabletop,"toggle"],
+		["account","Account & sync",_account_subtitle(),_account_signed_in(),"nav"]
 	]
 	plaque(area,CREAM)
 	var height := (area.size.y-16)/rows.size()
@@ -100,16 +116,108 @@ func settings_view() -> void:
 			cut(r.grow(-3),Color("eddbac"),5)
 		if i>0:
 			box(Rect2(41,r.position.y,350,2),SEAM)
-		var y := r.get_center().y-clampf(height*0.16,14,22)
-		left_text(row[1],43,y,34,230,DEEP,TITLE)
-		left_text(row[2],43,r.get_center().y+clampf(height*0.21,21,31),19,351,PLUM)
-		var control := centered(Vector2(341,y),Vector2(101,41))
-		cut(control,EMERALD if on else Color("655052"),10)
-		small("On" if on else "Off",324 if on else 358,y,18,49,WHITE)
-		cut(centered(Vector2(370 if on else 312,y),Vector2(30,29)),PARCHMENT,6)
-		touch(r,row[0],toggle_setting.bind(row[0]))
+		var y := r.get_center().y-clampf(height*0.16,13,20)
+		left_text(row[1],43,y,32,230,DEEP,TITLE)
+		left_text(row[2],43,r.get_center().y+clampf(height*0.21,19,29),18,351,PLUM)
+		if row[4]=="nav":
+			var badge := centered(Vector2(341,y),Vector2(101,39))
+			cut(badge,EMERALD if on else DEEP,10)
+			small("Synced" if on else "Open",333,y,17,74,WHITE)
+			glyph("next",Vector2(377,y),1.4,YELLOW)
+			touch(r,row[0],goto.bind("account"))
+		else:
+			var control := centered(Vector2(341,y),Vector2(101,41))
+			cut(control,EMERALD if on else Color("655052"),10)
+			small("On" if on else "Off",324 if on else 358,y,18,49,WHITE)
+			cut(centered(Vector2(370 if on else 312,y),Vector2(30,29)),PARCHMENT,6)
+			touch(r,row[0],toggle_setting.bind(row[0]))
 	if not compact():
 		button(Rect2(76,size.y-78,280,54),"Done","done",goto.bind("title"),GOLD,"check",32)
+
+func account_view() -> void:
+	scenery("kirkland")
+	box(view_rect(),Color("102a3085"))
+	var head := Vector2(216,51)
+	var area := Rect2(16,105,400,size.y-196)
+	if compact():
+		head=extra_pane.get_center()-Vector2(0,126)
+		area=Rect2(16,9,400,size.y-18)
+		note_sign("Offline play always works",head+Vector2(0,249),extra_pane.size.x-28,28)
+	var span := minf(extra_pane.size.x,410) if compact() else 410.0
+	square(head.x-span/2+32,head.y,"back",goto.bind("settings"))
+	title_sign("Account",head+Vector2(15,0),minf(span-114,264))
+	plaque(area,CREAM)
+	var signed_in := _account_signed_in()
+	var busy := connected != null and (bool(connected.get("auth_in_flight")) or bool(connected.get("sync_in_flight")) or bool(connected.get("delete_in_flight")))
+	var has_pgs := connected != null and connected.has_method("has_platform_games") and bool(connected.call("has_platform_games"))
+	var err_msg := str(connected.get("last_error")) if connected != null else ""
+	var email := str(connected.get("user_email")) if connected != null else ""
+	var header_y := area.position.y+28
+	lettering(_account_subtitle(),Vector2(216,header_y),33,360,DEEP)
+	var sub := email if (signed_in and not email.is_empty()) else "Optional cloud sync across devices."
+	if not err_msg.is_empty():
+		sub=err_msg
+	small(sub,216,header_y+30,17,360,ROSE[0] if not err_msg.is_empty() else PLUM)
+	var actions: Array[Array] = []
+	if signed_in:
+		actions.append(["Sync now","sync_now",func() -> void:
+			if not busy and connected != null:
+				connected.call("sync_now")
+		,GOLD,"again"])
+		if has_pgs:
+			actions.append(["Play Games","account_pgs",func() -> void:
+				if connected != null:
+					connected.call("show_platform_achievements")
+			,JADE,"heart"])
+		actions.append(["Sign out","sign_out",func() -> void:
+			if not busy and connected != null:
+				connected.call("sign_out")
+		,CREAM,"back"])
+		actions.append(["Delete account","delete_account",goto.bind("delete_confirm"),ROSE,"close"])
+	else:
+		actions.append(["Sign in with Google","signin_google",func() -> void:
+			if not busy and connected != null:
+				connected.call("sign_in_with_google")
+			elif connected == null:
+				say("Cloud sync unavailable.")
+		,GOLD,"play"])
+		if has_pgs:
+			var pgs_in := bool(connected.call("is_platform_games_signed_in"))
+			actions.append(["Play Games" if pgs_in else "Sign in · Play Games","account_pgs",func() -> void:
+				if connected != null:
+					if pgs_in:
+						connected.call("show_platform_achievements")
+					else:
+						connected.call("sign_in_platform_games")
+			,JADE,"heart"])
+		actions.append(["Privacy policy","privacy_policy",_open_privacy,CREAM,"book"])
+	var btn_h := 54.0
+	var gap := 14.0
+	var total_h := actions.size()*btn_h + maxi(0,actions.size()-1)*gap
+	var start_y := area.position.y+96+maxf(0.0,(area.size.y-112-total_h)*0.5)
+	for i in actions.size():
+		var item: Array=actions[i]
+		button(Rect2(36,start_y+i*(btn_h+gap),360,btn_h),item[0],item[1],item[2],item[3],item[4],30)
+	if not compact():
+		button(Rect2(76,size.y-74,280,54),"Done","done",goto.bind("settings"),GOLD,"check",32)
+
+func delete_confirm_view() -> void:
+	scenery("kirkland")
+	box(view_rect(),Color("1d172c94"))
+	var center := Vector2(216,size.y*0.5)
+	if spread():
+		perched(extra_pane.get_center(),minf(203,extra_pane.size.x*0.6))
+	var r := centered(center,Vector2(396,356)*(0.96+0.04*settle(0.18)))
+	plaque(r)
+	lettering("Delete cloud account?",center-Vector2(0,122),37,361,DEEP)
+	small("Deletes your cloud account and synced data.",216,center.y-72,18,350,PLUM)
+	small("Progress saved on this device stays intact.",216,center.y-46,17,350,MUTED)
+	button(centered(center+Vector2(0,22),Vector2(328,58)),"Keep account","keep_account",goto.bind("account"),GOLD,"play",31)
+	button(centered(center+Vector2(0,104),Vector2(328,56)),"Delete cloud account","confirm_delete",func() -> void:
+		if connected != null and connected.has_method("delete_account"):
+			connected.call("delete_account",false)
+			goto("account")
+	,ROSE,"close",29)
 
 func goto(view: String) -> void:
 	var exit_overlay := view=="quit" or screen=="quit"
@@ -178,6 +286,8 @@ func _draw() -> void:
 	match screen:
 		"title","quit": title_view()
 		"settings": settings_view()
+		"account": account_view()
+		"delete_confirm": delete_confirm_view()
 		"confirm": confirm_view()
 		"world": world_view()
 		"map": trail_view()
@@ -190,7 +300,7 @@ func _draw() -> void:
 		"walk": walk_view()
 		"lost","won": result_view()
 		"flight","ride": travel_view()
-	if spread() and not compact() and screen not in ["confirm","walk","lost","won","title","quit","flight","ride","profile","closet","map","world","card"]:
+	if spread() and not compact() and screen not in ["confirm","delete_confirm","walk","lost","won","title","quit","flight","ride","profile","closet","map","world","card"]:
 		companion()
 	if not focus_id.is_empty():
 		for hit: Dictionary in hits:
@@ -219,6 +329,7 @@ func companion() -> void:
 			else:
 				label=Places.name_of(guide_place)
 		"settings": label="Changes apply right away"
+		"account": label="Offline play always works"
 	if not label.is_empty():
 		note_sign(label,center+Vector2(0,extra_pane.size.y*0.34),minf(398,extra_pane.size.x-28),32)
 
@@ -366,6 +477,8 @@ func back() -> void:
 				leave_attempt()
 		"lost","won": exit_walk()
 		"profile": goto("album")
+		"account": goto("settings")
+		"delete_confirm": goto("account")
 		"card": goto("won")
 		"guide": goto(guide_from)
 		_: goto("title")

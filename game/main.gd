@@ -3,7 +3,9 @@ extends Control
 const Player := preload("res://journey/player.gd")
 const Workbench := preload("res://game/workbench.gd")
 const Layout := preload("res://journey/layout.gd")
+const AccountService := preload("res://services/account_service.gd")
 var player: Player
+var account: AccountService
 
 func _ready() -> void:
 	if "--workbench" in OS.get_cmdline_user_args():
@@ -14,7 +16,18 @@ func _ready() -> void:
 	get_tree().quit_on_go_back=false
 	if not player:
 		player=Player.new()
+	if not account:
+		account=AccountService.new()
+	add_child(account)
+	player.connected=account
 	add_child(player)
+	account.cloud_merged.connect(func(_res: Dictionary) -> void: player.apply_cloud_refresh())
+	account.state_changed.connect(player.queue_redraw)
+	account.account_deleted.connect(func(_ok: bool, msg: String) -> void:
+		player.say(msg)
+		player.queue_redraw()
+	)
+	account.initialize_on_launch(player.book,player.profile,player.complete)
 	player.exit_requested.connect(get_tree().quit)
 	player.layout_requested.connect(fit_screen)
 	resized.connect(fit_screen)
@@ -62,3 +75,5 @@ func _notification(what: int) -> void:
 		player.goto("title")
 	elif what==NOTIFICATION_APPLICATION_RESUMED and player:
 		fit_screen.call_deferred()
+		if account:
+			account.on_app_resumed(player.book,player.profile,player.complete)

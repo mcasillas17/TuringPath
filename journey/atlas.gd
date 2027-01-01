@@ -28,6 +28,7 @@ var last_chapter := 0
 var day := ""
 var profile := ConfigFile.new()
 var profile_path := "user://trail.cfg"
+var connected: Node = null
 var notice := ""
 var notice_time := 0.0
 
@@ -136,6 +137,22 @@ func remember_walk(index: int, won: bool = false) -> void:
 	profile.set_value("walk","last",index)
 	profile.set_value("walk","next",route_index)
 	profile.set_value("walk","playing",not won)
+	profile.set_value("walk","updated_at",int(Time.get_unix_time_from_system()))
+
+func apply_cloud_refresh() -> void:
+	save_profile()
+	complete.clear()
+	for c: Dictionary in chapters:
+		c.count = 0
+	for i in book.levels.size():
+		if book.completed(i):
+			complete[i] = true
+			chapters[find_chapter(i)].count += 1
+	outfit = book.outfit(false)
+	var mid_trip: bool = get("journey") != null or int(get("dive_to")) >= 0
+	if screen not in ["walk", "flight", "ride"] and not mid_trip:
+		load_route()
+	queue_redraw()
 
 func find_chapter(index: int) -> int:
 	for i in chapters.size():

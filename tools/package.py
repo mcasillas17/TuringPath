@@ -127,17 +127,41 @@ def compress_scenery(art):
         path.write_text(config)
 
 
+def _replace_section_options(presets, section_header, options):
+    pattern = re.compile(rf"(?ms)^({re.escape(section_header)}\r?\n.*?)(?=^\[|\Z)")
+    match = pattern.search(presets)
+    if not match:
+        raise SystemExit(f"Missing export preset section {section_header}")
+    block = match.group(1)
+    for key, value in options.items():
+        block, count = re.subn(rf"(?m)^{re.escape(key)}=.*$", lambda _, k=key, v=value: f"{k}={v}", block)
+        if count != 1:
+            raise SystemExit(f"Expected exactly one setting for {key} in {section_header}")
+    return presets[:match.start(1)] + block + presets[match.end(1):]
+
+
 def stage(src, dest, playtest_build=None, android_universal=False,
-          release_build=None, version_name=None, android_signed=True):
+          release_build=None, version_name=None, android_signed=True,
+          android_aab=None, play_games_app_id=None):
     # Allow-list only runtime files. Do not copy the editor's .godot data,
     # export credentials, user saves, conflict copies, tests or editor plugins.
-    for folder in ("core", "game", "journey", "art"):
+    for folder in ("core", "services", "game", "journey", "art"):
         for path in (src / folder).rglob("*"):
             if path.suffix not in {".gd", ".uid", ".tscn", ".import", ".svg", ".png", ".ttf", ".wav"}:
                 continue
             target = dest / path.relative_to(src)
             target.parent.mkdir(parents=True, exist_ok=True)
             shutil.copyfile(path, target)
+    if (src / "connected_play.json").exists():
+        shutil.copyfile(src / "connected_play.json", dest / "connected_play.json")
+    if android_aab:
+        plugin_src = src / "addons/turing_android"
+        for rel in ("plugin.cfg", "export_plugin.gd", "bin/debug/TuringAndroid-debug.aar", "bin/release/TuringAndroid-release.aar"):
+            item = plugin_src / rel
+            if item.exists():
+                target = dest / "addons/turing_android" / rel
+                target.parent.mkdir(parents=True, exist_ok=True)
+                shutil.copyfile(item, target)
     compress_scenery(dest / "art")
     data = [src / "levels" / name for name in ("opening.json", "journey.json", "routes.json", "examples.json")]
     data += [p for p in (src / "levels/edits").glob("level_*.json") if re.fullmatch(r"level_\d{3,4}\.json", p.name)]
@@ -149,7 +173,10 @@ def stage(src, dest, playtest_build=None, android_universal=False,
     config = (src / "project.godot").read_text()
     if "textures/vram_compression/import_etc2_astc" not in config:
         config = config.replace("[rendering]", "[rendering]\ntextures/vram_compression/import_etc2_astc=true")
-    (dest / "project.godot").write_text(re.sub(r"(?ms)^\[editor_plugins\].*?(?=^\[|\Z)", "", config))
+    config = re.sub(r"(?ms)^\[editor_plugins\].*?(?=^\[|\Z)", "", config)
+    if android_aab:
+        config = config.rstrip() + '\n\n[editor_plugins]\n\nenabled=PackedStringArray("res://addons/turing_android/plugin.cfg")\n'
+    (dest / "project.godot").write_text(config)
     presets = (src / "export_presets.cfg").read_text()
     # The exporter requires a value even in project-only mode. Strip this
     # staging token from the generated Xcode files before delivery.
@@ -160,34 +187,44 @@ def stage(src, dest, playtest_build=None, android_universal=False,
         "architectures/armeabi-v7a": str(android_universal).lower(),
         "package/signed": str(android_signed).lower(),
     }
-    if playtest_build:
-        # Give phone playtests their own save directory and update stream.
-        android_options.update({
-            "package/unique_name": json.dumps(PLAYTEST_ID),
-            "package/name": '"Turing Path Playtest"',
-            "version/code": str(playtest_build),
-            "version/name": json.dumps(version_name or f"1.0.0-playtest.{playtest_build}"),
-        })
-    elif release_build:
-        android_options.update({
-            "version/code": str(release_build),
-            "version/name": json.dumps(version_name or "1.0.0"),
-        })
-    elif version_name:
-        android_options["version/name"] = json.dumps(version_name)
-    for key, value in android_options.items():
-        presets, count = re.subn(rf"(?m)^{re.escape(key)}=.*$", lambda _, k=key, v=value: f"{k}={v}", presets)
-        if count != 1:
-            raise SystemExit(f"Expected exactly one Android setting for {key}")
+    if android_aab:
+        aab_options = {
+            "version/code": str(android_aab),
+        }
+        if version_name:
+            aab_options["version/name"] = json.dumps(version_name)
+        app_id = (play_games_app_id or os.environ.get("TURING_PLAY_GAMES_APP_ID", "")).strip()
+        if app_id:
+            aab_options["turing_android/play_games_app_id"] = json.dumps(app_id)
+        presets = _replace_section_options(presets, "[preset.3.options]", aab_options)
+    else:
+        if playtest_build:
+            # Give phone playtests their own save directory and update stream.
+            android_options.update({
+                "package/unique_name": json.dumps(PLAYTEST_ID),
+                "package/name": '"Turing Path Playtest"',
+                "version/code": str(playtest_build),
+                "version/name": json.dumps(version_name or f"1.0.0-playtest.{playtest_build}"),
+            })
+        elif release_build:
+            android_options.update({
+                "version/code": str(release_build),
+                "version/name": json.dumps(version_name or "1.0.0"),
+            })
+        elif version_name:
+            android_options["version/name"] = json.dumps(version_name)
+        presets = _replace_section_options(presets, "[preset.1.options]", android_options)
     (dest / "export_presets.cfg").write_text(presets)
     audio = [p.relative_to(src).as_posix() for p in (src / "art/foley").glob("*.wav")]
     return [p.relative_to(src).as_posix() for p in data] + audio + ["art/type/Godot-notices.txt"]
 
 
-def prepare_templates(source, destination, platforms, android_release=False):
+def prepare_templates(source, destination, platforms, android_release=False, android_aab=False, project_dir=None):
     destination.mkdir(parents=True, exist_ok=True)
     templates = dict(TEMPLATES)
-    if android_release:
+    if android_aab:
+        templates["android"] = "android_source.zip"
+    elif android_release:
         templates["android"] = "android_release.apk"
     if source.is_dir():
         for target in platforms:
@@ -196,6 +233,11 @@ def prepare_templates(source, destination, platforms, android_release=False):
             if not src_template.is_file():
                 raise SystemExit(f"Missing export template {name} in {source}")
             shutil.copyfile(src_template, destination / name)
+        if android_aab and project_dir is not None:
+            build_dir = project_dir / "android/build"
+            build_dir.mkdir(parents=True, exist_ok=True)
+            with zipfile.ZipFile(destination / "android_source.zip") as src_zip:
+                src_zip.extractall(build_dir)
         return
     with source.open("rb") as stream:
         checksum = hashlib.sha256()
@@ -208,6 +250,11 @@ def prepare_templates(source, destination, platforms, android_release=False):
             name = templates[target]
             with archive.open("templates/" + name) as entry, (destination / name).open("wb") as output:
                 shutil.copyfileobj(entry, output)
+    if android_aab and project_dir is not None:
+        build_dir = project_dir / "android/build"
+        build_dir.mkdir(parents=True, exist_ok=True)
+        with zipfile.ZipFile(destination / "android_source.zip") as src_zip:
+            src_zip.extractall(build_dir)
 
 
 def check_assets(filenames, expected):
@@ -301,13 +348,13 @@ def build(args, temp):
     is_android_release_template = bool(args.android_playtest or args.android_release)
     external_signing = None
     distinct_key_password = None
-    if "android" in platforms and is_android_release_template and not args.android_unsigned:
+    if "android" in platforms and (is_android_release_template or args.android_aab) and not args.android_unsigned:
         env_signing = release_signing_from_env()
         if env_signing is not None:
             external_signing, distinct_key_password = env_signing
-        elif args.android_release:
+        elif args.android_release or args.android_aab:
             raise SystemExit(
-                "Signed Android release builds require GODOT_ANDROID_KEYSTORE_RELEASE_PATH, "
+                "Signed Android release/AAB builds require GODOT_ANDROID_KEYSTORE_RELEASE_PATH, "
                 "GODOT_ANDROID_KEYSTORE_RELEASE_USER, and GODOT_ANDROID_KEYSTORE_RELEASE_PASSWORD "
                 "(or pass --android-unsigned for an unsigned dry-run APK)."
             )
@@ -316,7 +363,14 @@ def build(args, temp):
     # private key password is supplied, export unsigned and sign with apksigner.
     godot_signed = not args.android_unsigned and distinct_key_password is None
 
-    prepare_templates(args.templates, data_dir / "export_templates" / VERSION, platforms, is_android_release_template)
+    prepare_templates(
+        args.templates,
+        data_dir / "export_templates" / VERSION,
+        platforms,
+        android_release=is_android_release_template,
+        android_aab=bool(args.android_aab),
+        project_dir=project,
+    )
     assets = stage(
         ROOT,
         project,
@@ -325,6 +379,8 @@ def build(args, temp):
         release_build=args.android_release,
         version_name=args.version_name,
         android_signed=godot_signed,
+        android_aab=args.android_aab,
+        play_games_app_id=args.play_games_app_id,
     )
 
     def run(*command, extra_env=None, redact=()):
@@ -378,54 +434,70 @@ def build(args, temp):
         shutil.copytree(app, output / app.name, symlinks=True)
 
     if "android" in platforms:
-        apk_name = default_apk_name(args)
-        apk = temp / apk_name
-        if is_android_release_template:
-            label = f"playtest {args.android_playtest}" if args.android_playtest else f"release {args.android_release}"
-            if args.android_unsigned:
-                print(f"Exporting unsigned Android {label}…", flush=True)
-                godot("--export-release", "Android", apk)
-            else:
-                signing = external_signing if external_signing is not None else playtest_signing(java)
-                print(f"Exporting signed Android {label}…", flush=True)
-                if distinct_key_password is not None:
+        if args.android_aab:
+            if distinct_key_password is not None:
+                raise SystemExit("--android-aab requires the keystore password and key password to match (PKCS12 recommended).")
+            aab = temp / "TuringPath-release.aab"
+            print(f"Exporting Android Play Store AAB build {args.android_aab}…", flush=True)
+            godot("--export-release", "Android Play Store (AAB)", aab, extra_env=external_signing)
+            run(java / "bin/jarsigner", "-verify", aab)
+            with zipfile.ZipFile(aab) as bundle:
+                check_assets("\n".join(bundle.namelist()).encode(), assets)
+                abis = {name.split("/")[2] for name in bundle.namelist()
+                        if name.startswith("base/lib/") and name.endswith("/libgodot_android.so")}
+                expected = {"arm64-v8a", "armeabi-v7a"}
+                if abis != expected:
+                    raise SystemExit(f"Unexpected Android runtimes in AAB: {sorted(abis)}")
+                print(f"AAB size {aab.stat().st_size / 1_000_000:.1f} MB ({', '.join(sorted(abis))})")
+            shutil.copyfile(aab, output / aab.name)
+        else:
+            apk_name = default_apk_name(args)
+            apk = temp / apk_name
+            if is_android_release_template:
+                label = f"playtest {args.android_playtest}" if args.android_playtest else f"release {args.android_release}"
+                if args.android_unsigned:
+                    print(f"Exporting unsigned Android {label}…", flush=True)
                     godot("--export-release", "Android", apk)
-                    run(
-                        signer,
-                        "sign",
-                        "--ks", signing["GODOT_ANDROID_KEYSTORE_RELEASE_PATH"],
-                        "--ks-key-alias", signing["GODOT_ANDROID_KEYSTORE_RELEASE_USER"],
-                        "--ks-pass", "env:TP_KEYSTORE_PASS",
-                        "--key-pass", "env:TP_KEY_PASS",
-                        apk,
-                        extra_env={
-                            "TP_KEYSTORE_PASS": signing["GODOT_ANDROID_KEYSTORE_RELEASE_PASSWORD"],
-                            "TP_KEY_PASS": distinct_key_password,
-                        },
-                        redact=(signing["GODOT_ANDROID_KEYSTORE_RELEASE_PASSWORD"], distinct_key_password),
-                    )
                 else:
-                    godot("--export-release", "Android", apk, extra_env=signing)
-        else:
-            arch_label = "universal" if args.android_universal else "ARM64"
-            print(f"Exporting {arch_label} Android debug APK…", flush=True)
-            godot("--export-debug", "Android", apk)
+                    signing = external_signing if external_signing is not None else playtest_signing(java)
+                    print(f"Exporting signed Android {label}…", flush=True)
+                    if distinct_key_password is not None:
+                        godot("--export-release", "Android", apk)
+                        run(
+                            signer,
+                            "sign",
+                            "--ks", signing["GODOT_ANDROID_KEYSTORE_RELEASE_PATH"],
+                            "--ks-key-alias", signing["GODOT_ANDROID_KEYSTORE_RELEASE_USER"],
+                            "--ks-pass", "env:TP_KEYSTORE_PASS",
+                            "--key-pass", "env:TP_KEY_PASS",
+                            apk,
+                            extra_env={
+                                "TP_KEYSTORE_PASS": signing["GODOT_ANDROID_KEYSTORE_RELEASE_PASSWORD"],
+                                "TP_KEY_PASS": distinct_key_password,
+                            },
+                            redact=(signing["GODOT_ANDROID_KEYSTORE_RELEASE_PASSWORD"], distinct_key_password),
+                        )
+                    else:
+                        godot("--export-release", "Android", apk, extra_env=signing)
+            else:
+                arch_label = "universal" if args.android_universal else "ARM64"
+                print(f"Exporting {arch_label} Android debug APK…", flush=True)
+                godot("--export-debug", "Android", apk)
 
-        if args.android_unsigned:
-            print("Skipping apksigner verification (--android-unsigned); APK is unsigned and cannot be installed directly.", flush=True)
-        else:
-            run(signer, "verify", apk)
+            if args.android_unsigned:
+                print("Skipping apksigner verification (--android-unsigned); APK is unsigned and cannot be installed directly.", flush=True)
+            else:
+                run(signer, "verify", apk)
 
-        with zipfile.ZipFile(apk) as package:
-            check_assets("\n".join(package.namelist()).encode(), assets)
-            abis = {name.split("/")[1] for name in package.namelist()
-                    if name.startswith("lib/") and name.endswith("/libgodot_android.so")}
-            expected = {"arm64-v8a", "armeabi-v7a"} if args.android_universal else {"arm64-v8a"}
-            if abis != expected:
-                raise SystemExit(f"Unexpected Android runtimes in APK: {sorted(abis)}")
-            print(f"APK size {apk.stat().st_size / 1_000_000:.1f} MB ({', '.join(sorted(abis))})")
-        shutil.copyfile(apk, output / apk.name)
-
+            with zipfile.ZipFile(apk) as package:
+                check_assets("\n".join(package.namelist()).encode(), assets)
+                abis = {name.split("/")[1] for name in package.namelist()
+                        if name.startswith("lib/") and name.endswith("/libgodot_android.so")}
+                expected = {"arm64-v8a", "armeabi-v7a"} if args.android_universal else {"arm64-v8a"}
+                if abis != expected:
+                    raise SystemExit(f"Unexpected Android runtimes in APK: {sorted(abis)}")
+                print(f"APK size {apk.stat().st_size / 1_000_000:.1f} MB ({', '.join(sorted(abis))})")
+            shutil.copyfile(apk, output / apk.name)
     if "ios" in platforms:
         ios = temp / "TuringPath-iOS"
         ios.mkdir()
@@ -455,8 +527,12 @@ if __name__ == "__main__":
                               help="Build an optimized playtest APK (org.turingpath.game.playtest) with this Android version code")
     android_mode.add_argument("--android-release", type=int, metavar="BUILD",
                               help="Build an optimized release APK (org.turingpath.game) with this Android version code")
+    android_mode.add_argument("--android-aab", type=int, metavar="BUILD",
+                              help="Build a signed Play Store Gradle AAB (arm64-v8a + armeabi-v7a) with this version code")
     parser.add_argument("--version-name",
-                        help="Override Android version/name (e.g. 1.0.0) for release or playtest APKs")
+                        help="Override Android version/name (e.g. 1.0.0) for release, playtest, or AAB builds")
+    parser.add_argument("--play-games-app-id", type=str, default=None,
+                        help="Optional Google Play Games Services numeric APP_ID override for --android-aab")
     parser.add_argument("--android-universal", action="store_true",
                         help="Include 32-bit ARMv7 in addition to ARM64 in the Android APK")
     parser.add_argument("--android-unsigned", action="store_true",
@@ -473,14 +549,20 @@ if __name__ == "__main__":
         parser.error("--android-unsigned requires --android-release or --android-playtest.")
     if args.version_name and "android" not in args.platforms:
         parser.error("--version-name requires android.")
+    if args.play_games_app_id and not args.android_aab:
+        parser.error("--play-games-app-id requires --android-aab.")
     if args.android_apk_name:
-        if "android" not in args.platforms:
-            parser.error("--android-apk-name requires android.")
+        if "android" not in args.platforms or args.android_aab:
+            parser.error("--android-apk-name requires an Android APK export (not --android-aab).")
         if (Path(args.android_apk_name).name != args.android_apk_name
                 or not args.android_apk_name.endswith(".apk")
                 or args.android_apk_name in {".apk", ".."}):
             parser.error("--android-apk-name must be a plain filename ending in .apk.")
-    for flag, value in (("--android-playtest", args.android_playtest), ("--android-release", args.android_release)):
+    for flag, value in (
+        ("--android-playtest", args.android_playtest),
+        ("--android-release", args.android_release),
+        ("--android-aab", args.android_aab),
+    ):
         if value is not None and ("android" not in args.platforms or not 1 <= value <= 2_100_000_000):
             parser.error(f"{flag} requires android and a build number between 1 and 2100000000.")
     if not args.templates.exists():

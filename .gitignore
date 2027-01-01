@@ -19,5 +19,14 @@ playtest.pass
 .env.*
 __pycache__/
 *.pyc
+# Connected play secrets, Gradle templates, compiled Android plugin AARs, and generated console assets.
+connected_play.json
+android/build/
+addons/turing_android/.gradle/
+addons/turing_android/plugin/build/
+addons/turing_android/bin/debug/*.aar
+addons/turing_android/bin/release/*.aar
+tools/play_console/
+
 levels/edits/*
 !levels/edits/level_*.json
