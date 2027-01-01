@@ -25,7 +25,7 @@ static func icon(kind: String, phase := 0) -> Texture2D:
 			"scooter": art.scooter(phase)
 			"bike": art.bike(phase)
 			"sign": art.signpost(phase)
-		_frames[key] = ImageTexture.create_from_image(art.image)
+		_frames[key] = pack(art.image)
 	return _frames[key]
 
 func bone() -> void:
@@ -215,16 +215,17 @@ func signpost(phase: int) -> void:
 ## Static blockers share the same gently swaying crowns and fixed roots
 ## as the original garden. The shoreline gets a pennant in the breeze.
 static func landmark(place: String, style: int, wind: int) -> Texture2D:
-	var key := [place,style,wind]
+	var species := "sandcastle" if place=="alki" else ("apple_tree" if place=="orchard" else "pine")
+	var key := [species,style,wind]
 	if not _frames.has(key):
 		var art := new()
-		if place=="alki":
+		if species=="sandcastle":
 			art.sandcastle(style,wind)
-		elif place=="orchard":
+		elif species=="apple_tree":
 			art.apple_tree(style,wind)
 		else:
 			art.pine(style,wind)
-		_frames[key] = ImageTexture.create_from_image(art.image)
+		_frames[key] = pack(art.image)
 	return _frames[key]
 
 func trunk() -> void:

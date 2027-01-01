@@ -163,7 +163,7 @@ func lesson_icon(key: String, center: Vector2, d: float) -> void:
 	match key:
 		"jump": jump_diagram(center,d*1.15)
 		"flag","exit","lift": item(key,center,d,0,int(clock*12) if ambient_motion else 0)
-		"basket": mounted(FetchArt.basket(1,1,0),center,d)
+		"basket": FetchArt.draw_basket(self,centered(center.round(),Vector2.ONE*d),1,1,0)
 		"again": glyph("again",center,d/19,EMERALD)
 		"ball": item("ball",center,d*1.3)
 		"ring": mounted(preload("res://game/ring_art.gd").tower(3),center,d)

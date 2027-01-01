@@ -2,10 +2,30 @@
 extends RefCounted
 
 ## Fixed resolution for board props. Draw once, then scale with nearest filtering.
+const SpriteAtlas := preload("res://game/sprite_atlas.gd")
 const INK := "2b2237"
 const CREAM := "fff9dc"
 const PAW := ["  xx  xx  ","  xx  xx  ","xx      xx","xx  xx  xx","   xxxx   ","  xxxxxx  ","  xxxxxx  ","  xx  xx  "]
+static var _atlas: SpriteAtlas
+static var _shadow_tex: AtlasTexture
 var image := Image.create_empty(41,41,false,Image.FORMAT_RGBA8)
+
+static func pack(img: Image) -> AtlasTexture:
+	if _atlas == null:
+		_atlas = SpriteAtlas.new(512)
+	return _atlas.pack(img)
+
+static func shadow_sprite() -> AtlasTexture:
+	if _shadow_tex == null:
+		var img := Image.create_empty(64,16,false,Image.FORMAT_RGBA8)
+		for y in 16:
+			for x in 64:
+				var dx := (x+0.5-32.0)/31.5
+				var dy := (y+0.5-8.0)/7.5
+				if dx*dx+dy*dy <= 1.0:
+					img.set_pixel(x,y,Color.WHITE)
+		_shadow_tex = pack(img)
+	return _shadow_tex
 
 func box(x: int, y: int, w: int, h: int, color: String) -> void:
 	image.fill_rect(Rect2i(x,y,w,h),Color(color))

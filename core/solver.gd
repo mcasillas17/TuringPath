@@ -49,8 +49,8 @@ static func solve(level: Dictionary, inspect := Callable()) -> Dictionary:
 		for id: int in layer:
 			if not edges.has(id):
 				var here: Array = nodes[id]
-				var turns := Rules.options(level,here[0],here[1])
-				var neighbors: Array[int] = []
+				var turns := Rules.options(level,here[0],here[1],Rules._EMPTY_MOTION,false)
+				var neighbors := PackedInt32Array()
 				for action: int in turns:
 					var dest: Array = turns[action]
 					if Rules.complete(level,dest[0],dest[1]):
@@ -63,14 +63,16 @@ static func solve(level: Dictionary, inspect := Callable()) -> Dictionary:
 								back = prev[back].x
 							budget = depth + level.extra
 					else:
-						if not ids.has(dest):
+						var dest_id: int = ids.get(dest,-1)
+						if dest_id < 0:
 							if nodes.size() >= MAX_STATES:
 								return failure("Too many states to check. Try fewer moving pieces or pickups.")
-							ids[dest] = nodes.size()
+							dest_id = nodes.size()
+							ids[dest] = dest_id
 							nodes.append(dest)
 							prev.append(Vector2i(id,action))
 							discovered = true
-						neighbors.append(ids[dest])
+						neighbors.append(dest_id)
 				edges[id] = neighbors
 			for dest_id: int in edges[id]:
 				if dest_id < 0:

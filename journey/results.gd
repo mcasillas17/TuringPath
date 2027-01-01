@@ -6,6 +6,12 @@ var print_image: Image
 var print_texture: Texture2D
 var print_name := ""
 
+func goto(view: String) -> void:
+	if screen=="card" and view!="card" and print_image!=null:
+		print_image=null
+		print_texture=null
+	super.goto(view)
+
 func next_walk() -> int:
 	if not day.is_empty():
 		return -1
@@ -40,6 +46,7 @@ func print_postcard() -> void:
 	print_name = "Turing-Path-%s-%d.png"%[str(selected+1) if day.is_empty() else day,Time.get_unix_time_from_system()]
 	add_child(surface)
 	surface.add_child(card)
+	card.queue_redraw()
 	await RenderingServer.frame_post_draw
 	print_image=surface.get_texture().get_image()
 	print_texture=ImageTexture.create_from_image(print_image)
@@ -261,7 +268,7 @@ func finish_pose(pic: Rect2, photo: bool) -> void:
 		var total: int=course.boards.back().balls.size()
 		var incoming := t_pose<0.50
 		var mask := (1<<total)-1-int(incoming)
-		mounted(FetchArt.basket(mask,total,frame),target,d*0.57)
+		FetchArt.draw_basket(self,centered(target.round(),Vector2.ONE*(d*0.57)),mask,total,frame)
 		if incoming:
 			var t := clampf(t_pose/0.50,0,1)
 			var p := (foot+Vector2(0.22,-0.18)*d).lerp(target-Vector2(0,d*0.09),t)

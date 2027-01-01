@@ -100,8 +100,55 @@ const FABRIC := {
 	"bainbridge":[Color("355696"),Color("1d336e"),Color("5779b3")],
 	"orcas":[Color("28bcca"),Color("187b9e"),Color("61e1dd")]
 }
+const SpriteAtlas := preload("res://game/sprite_atlas.gd")
+const SHEET_ORIGINS := {
+	"turing-map-walk.png": [
+		Vector2i(40,25), Vector2i(403,25), Vector2i(748,25), Vector2i(1111,25),
+		Vector2i(87,358), Vector2i(439,358), Vector2i(791,358), Vector2i(1143,358),
+		Vector2i(93,711), Vector2i(439,711), Vector2i(790,711), Vector2i(1139,711),
+	],
+	"turing-hop-right.png": [
+		Vector2i(33,66), Vector2i(344,28), Vector2i(667,7), Vector2i(949,29),
+		Vector2i(31,379), Vector2i(330,339), Vector2i(647,323), Vector2i(947,342),
+		Vector2i(32,686), Vector2i(330,649), Vector2i(647,636), Vector2i(949,658),
+		Vector2i(35,993),
+	],
+	"turing-hop-left.png": [
+		Vector2i(43,31), Vector2i(362,5), Vector2i(660,4), Vector2i(969,45),
+		Vector2i(44,351), Vector2i(366,325), Vector2i(667,325), Vector2i(973,352),
+		Vector2i(43,975),
+	],
+	"turing-hop-down.png": [
+		Vector2i(13,68), Vector2i(328,18), Vector2i(634,8), Vector2i(937,31),
+		Vector2i(15,378), Vector2i(331,330), Vector2i(643,317), Vector2i(954,341),
+		Vector2i(34,691), Vector2i(344,642), Vector2i(658,633), Vector2i(956,660),
+		Vector2i(14,1009), Vector2i(326,963), Vector2i(633,952), Vector2i(939,979),
+	],
+}
 static var _patches := {}
-static var _sheets := {}
+static var _masks := {}
+static var _atlas: SpriteAtlas
+
+static func _mask_for_sheet(sheet: Texture2D, origin: Vector2i) -> Dictionary:
+	var sid := sheet.get_instance_id()
+	var key := [sid,origin]
+	if _masks.has(key):
+		return _masks[key]
+	# Extract compact 1-byte cloth masks for every pose on this sheet from one
+	# temporary CPU Image, then immediately release the full Image (0 B retained).
+	var img := sheet.get_image()
+	if img.is_compressed():
+		img.decompress()
+	var file := sheet.resource_path.get_file()
+	var origins: Array = SHEET_ORIGINS.get(file,[origin])
+	for o: Vector2i in origins:
+		if NECK.has(o):
+			var win: Rect2i = NECK[o].grow(4)
+			if win.position.x >= 0 and win.position.y >= 0 and win.end.x <= img.get_width() and win.end.y <= img.get_height():
+				_masks[[sid,o]] = _extract_mask(img,win)
+	if not _masks.has(key):
+		_masks[key] = _extract_mask(img,NECK[origin].grow(4))
+	return _masks[key]
 
 static func draw(canvas: CanvasItem, sheet: Texture2D, src: Rect2, target: Rect2, theme: String) -> void:
 	if not PRINTS.has(theme):
@@ -110,28 +157,30 @@ static func draw(canvas: CanvasItem, sheet: Texture2D, src: Rect2, target: Rect2
 	if not NECK.has(origin):
 		return
 	var window: Rect2i = NECK[origin].grow(4)
-	var key := [sheet.get_instance_id(),window,theme]
+	var key := [sheet.get_instance_id(),origin,theme]
 	if not _patches.has(key):
-		if not _sheets.has(sheet):
-			_sheets[sheet] = sheet.get_image()
-		_patches[key] = cloth(_sheets[sheet],window,theme)
+		var mask_data := _mask_for_sheet(sheet,origin)
+		if _atlas == null:
+			_atlas = SpriteAtlas.new(512)
+		_patches[key] = _atlas.pack(_paint_mask(mask_data,theme))
 	var scale_factor := target.size/src.size
 	var corner := target.position+(Vector2(window.position)-src.position)*scale_factor
 	canvas.draw_texture_rect(_patches[key],Rect2(corner,Vector2(window.size)*scale_factor),false)
 
 ## Fit the accessory to the visible fabric inside its ink outline so it
 ## stays behind the chin and paws. Keep the same pattern for every blink.
-static func cloth(atlas: Image, window: Rect2i, theme: String) -> Texture2D:
-	var mask := Image.create_empty(window.size.x,window.size.y,false,Image.FORMAT_RGBA8)
+static func _extract_mask(atlas: Image, window: Rect2i) -> Dictionary:
+	var w := window.size.x
+	var h := window.size.y
+	var bits := PackedByteArray()
+	bits.resize(w * h)
 	var pending: Array[Vector2i] = []
-	var bounds := Rect2i(Vector2i.ZERO,window.size)
-	for y in window.size.y:
-		for x in window.size.x:
-			var p := Vector2i(x,y)
-			var c := atlas.get_pixelv(window.position+p)
+	for y in h:
+		for x in w:
+			var c := atlas.get_pixel(window.position.x+x,window.position.y+y)
 			if c.g-c.r>0.14 and c.g>0.36 and c.g>=c.b-0.04 and c.b-c.r>0.10:
-				mask.set_pixelv(p,Color.WHITE)
-				pending.append(p)
+				bits[y*w+x] = 1
+				pending.append(Vector2i(x,y))
 	var center := Vector2.ZERO
 	var count := 0
 	while not pending.is_empty():
@@ -139,39 +188,58 @@ static func cloth(atlas: Image, window: Rect2i, theme: String) -> Texture2D:
 		center += Vector2(pos)
 		count += 1
 		for delta: Vector2i in [Vector2i.LEFT,Vector2i.RIGHT,Vector2i.UP,Vector2i.DOWN]:
-			var next := pos+delta
-			if not bounds.has_point(next) or mask.get_pixelv(next).a>0.5:
+			var nx := pos.x+delta.x
+			var ny := pos.y+delta.y
+			if nx<0 or ny<0 or nx>=w or ny>=h or bits[ny*w+nx]!=0:
 				continue
-			var c := atlas.get_pixelv(window.position+next)
+			var c := atlas.get_pixel(window.position.x+nx,window.position.y+ny)
 			if c.a>0.9 and (c.r>0.50 or (c.b>c.r+0.065 and c.g>c.r+0.06 and c.g>0.23)):
-				mask.set_pixelv(next,Color.WHITE)
-				pending.append(next)
+				bits[ny*w+nx] = 1
+				pending.append(Vector2i(nx,ny))
 	center /= maxi(1,count)
 	# Cover the dark embroidery enclosed by fabric while leaving the outer
 	# ink outline, the tongue and bright fur above the V untouched.
-	for y in range(floori(center.y)-2,window.size.y):
+	for y in range(maxi(0,floori(center.y)-2),h):
 		var left := -1
-		for x in window.size.x:
-			if mask.get_pixel(x,y).a==0.0:
+		var row_off := y*w
+		for x in w:
+			if bits[row_off+x]==0:
 				continue
 			if left>=0 and x>left+1 and x-left<10:
-				mask.fill_rect(Rect2i(left+1,y,x-left-1,1),Color.WHITE)
+				for fx in range(left+1,x):
+					bits[row_off+fx] = 1
 			left = x
+	var block := maxf(2.0,roundf(sqrt(float(count))*0.082))
+	return {"size":Vector2i(w,h),"center":center,"block":block,"bits":bits}
+
+static func _paint_mask(data: Dictionary, theme: String) -> Image:
+	var dim: Vector2i = data.size
+	var w := dim.x
+	var h := dim.y
+	var center: Vector2 = data.center
+	var block: float = data.block
+	var bits: PackedByteArray = data.bits
+	var out := Image.create_empty(w,h,false,Image.FORMAT_RGBA8)
 	var pattern: Array = PRINTS[theme]
 	var fabric: Array = FABRIC[theme]
-	var block := maxf(2.0,roundf(sqrt(float(count))*0.082))
-	for y in window.size.y:
-		for x in window.size.x:
-			var p := Vector2i(x,y)
-			if mask.get_pixelv(p).a<0.5:
+	var low_y := center.y+block*2
+	var high_y := center.y-block*2
+	var inv_block := 1.0/block
+	for y in h:
+		var row_off := y*w
+		var base_color: Color = fabric[1] if y>low_y else (fabric[2] if y<high_y else fabric[0])
+		var uv_y := floori((float(y)-center.y)*inv_block+2.4)
+		var pat_row: String = pattern[uv_y] if uv_y>=0 and uv_y<pattern.size() else ""
+		for x in w:
+			if bits[row_off+x]==0:
 				continue
-			var uv := Vector2i(((Vector2(p)-center)/block+Vector2(3.5,2.4)).floor())
-			var color: Color = fabric[0]
-			if y>center.y+block*2:
-				color = fabric[1]
-			elif y<center.y-block*2:
-				color = fabric[2]
-			if uv.y>=0 and uv.y<pattern.size() and uv.x>=0 and uv.x<7:
-				color = INK.get(pattern[uv.y][uv.x],color)
-			mask.set_pixelv(p,color)
-	return ImageTexture.create_from_image(mask)
+			var color := base_color
+			if not pat_row.is_empty():
+				var uv_x := floori((float(x)-center.x)*inv_block+3.5)
+				if uv_x>=0 and uv_x<7:
+					color = INK.get(pat_row[uv_x],color)
+			out.set_pixel(x,y,color)
+	return out
+
+static func cloth(atlas: Image, window: Rect2i, theme: String) -> Texture2D:
+	return ImageTexture.create_from_image(_paint_mask(_extract_mask(atlas,window),theme))

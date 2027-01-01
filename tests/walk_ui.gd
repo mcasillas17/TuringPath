@@ -56,6 +56,7 @@ func check_inset(view: SubViewport) -> void:
 	app.start_level(3)
 	app.age=1
 	await inspect()
+	app.queue_redraw()
 	await RenderingServer.frame_post_draw
 	var image := view.get_texture().get_image()
 	var colors := {}

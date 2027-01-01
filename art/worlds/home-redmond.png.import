@@ -3,19 +3,21 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://hactukfuyy3m"
-path="res://.godot/imported/home-redmond.png-053c9453e73e480a7381b30e12548207.ctex"
+path.s3tc="res://.godot/imported/home-redmond.png-053c9453e73e480a7381b30e12548207.s3tc.ctex"
+path.etc2="res://.godot/imported/home-redmond.png-053c9453e73e480a7381b30e12548207.etc2.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 
 [deps]
 
 source_file="res://art/worlds/home-redmond.png"
-dest_files=["res://.godot/imported/home-redmond.png-053c9453e73e480a7381b30e12548207.ctex"]
+dest_files=["res://.godot/imported/home-redmond.png-053c9453e73e480a7381b30e12548207.s3tc.ctex", "res://.godot/imported/home-redmond.png-053c9453e73e480a7381b30e12548207.etc2.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

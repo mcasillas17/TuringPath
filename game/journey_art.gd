@@ -27,15 +27,16 @@ static func draw(scene: Control, place: String, t: float) -> void:
 		cross_land(scene,place,t,k)
 
 static func boat(place: String) -> Texture2D:
-	if not _boats.has(place):
+	var kind := "trajinera" if place=="xochimilco" else ("sailboat" if place=="kirkland" else "ferry")
+	if not _boats.has(kind):
 		var art := new()
 		art.image = Image.create_empty(113,106,false,Image.FORMAT_RGBA8)
-		match place:
-			"xochimilco": art.trajinera()
-			"alki","bainbridge","orcas": art.ferry()
-			"kirkland": art.sailboat()
-		_boats[place] = ImageTexture.create_from_image(art.image)
-	return _boats[place]
+		match kind:
+			"trajinera": art.trajinera()
+			"ferry": art.ferry()
+			"sailboat": art.sailboat()
+		_boats[kind] = ImageTexture.create_from_image(art.image)
+	return _boats[kind]
 
 func hull(paint: String, lip: String, rail: String) -> void:
 	# The front of the gunwale is registered to the passenger's paws at y=83.

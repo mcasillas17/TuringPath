@@ -3,6 +3,7 @@ extends RefCounted
 
 ## Pixel art for the wooden peg and its three sizes of stacking ring.
 ## Each palette runs from the underside to the highlight.
+const PixelArt := preload("res://game/pixel_art.gd")
 const PALETTES := [
 	["9e2e3a","df4242","ff7051","ffb181"],
 	["b56521","efa22b","ffda47","fff397"],
@@ -21,7 +22,7 @@ static func ring(rank: int) -> Texture2D:
 		for i in 3:
 			var img := Image.create_empty(33,33,false,Image.FORMAT_RGBA8)
 			paint_ring(img,i,14,false)
-			_rings.append(ImageTexture.create_from_image(img))
+			_rings.append(PixelArt.pack(img))
 	return _rings[rank]
 
 static func tower(count: int) -> Texture2D:
@@ -43,7 +44,7 @@ static func tower(count: int) -> Texture2D:
 			img.fill_rect(Rect2i(15,5,1,bottom-6),LIGHT)
 			img.fill_rect(Rect2i(15,4,3,2),LIGHT)
 			img.set_pixel(15,4,SHINE)
-			_pegs.append(ImageTexture.create_from_image(img))
+			_pegs.append(PixelArt.pack(img))
 	return _pegs[count]
 
 static func oval(img: Image, cy: int, rx: int, ry: int, color: Color) -> void:

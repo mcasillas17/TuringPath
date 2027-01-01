@@ -76,8 +76,9 @@ func start_level(index: int) -> void:
 
 func daily_walk() -> void:
 	day=Time.get_date_string_from_system(true)
-	course=Daily.generate(day)
-	limit=Solver.solve(course).limit
+	var generated := Daily.generate_with_limit(day)
+	course=generated.level
+	limit=generated.limit
 	begin_attempt(true)
 
 func retry() -> void:
@@ -248,7 +249,7 @@ func finish_icon(center: Vector2, d: float) -> void:
 		"sign": mounted(FieldArt.icon("sign",floori(tick/5.0)%2),center,d)
 		"basket":
 			var total: int=course.boards[board.floor_id].balls.size()
-			mounted(FetchArt.basket((1<<total)-1,total,tick),center,d)
+			FetchArt.draw_basket(self,centered(center.round(),Vector2.ONE*d),(1<<total)-1,total,tick)
 		_: item(finish_kind(),center,d,0,tick)
 
 func learning() -> bool:

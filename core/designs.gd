@@ -37,28 +37,43 @@ var levels: Array = []
 var saved: Array = []
 var folder: String
 var _draft_folder: String
+var _readonly := false
 var latest_draft := -1
 var _errors := {}
 var _seen := {}
+var _win_keys := {}
 
-func _init(path: String = "") -> void:
+func _init(path: String = "", readonly := false) -> void:
+	_readonly = readonly
 	folder = path
 	if path.is_empty():
 		folder = "res://levels/edits" if OS.has_feature("editor") else "user://edits"
 	# A source checkout can be replaced on update. Keep recovery data outside it.
 	_draft_folder = "user://edits" if path.is_empty() else path
 	_load_progress()
-	levels = originals.duplicate(true)
+	levels = originals.duplicate(false)
 	if path.is_empty() and not OS.has_feature("editor"):
 		_load_files("res://levels/edits",false)
 	if folder != _draft_folder:
 		_load_files(_draft_folder, false)
 	_load_files(folder, false)
-	saved = levels.duplicate(true)
+	saved = levels.duplicate(false)
 	_advance_bandanas()
 	_load_wardrobe()
-	_load_files(_draft_folder, true)
+	if not _readonly:
+		_load_files(_draft_folder, true)
 	select(maxi(0,latest_draft))
+
+func _detach(slot: int) -> void:
+	if _readonly or slot < 0 or slot >= levels.size():
+		return
+	var lvl: Variant = levels[slot]
+	if (slot < originals.size() and is_same(lvl, originals[slot])) or (slot < saved.size() and is_same(lvl, saved[slot])):
+		levels[slot] = lvl.duplicate(true)
+
+func _invalidate_win_key(slot: int) -> void:
+	_win_keys.erase([slot, false])
+	_win_keys.erase([slot, true])
 
 func _load_files(directory: String, drafts: bool) -> void:
 	if not DirAccess.dir_exists_absolute(directory):
@@ -75,7 +90,7 @@ func _load_files(directory: String, drafts: bool) -> void:
 		var raw := FileAccess.get_file_as_string(path)
 		_seen[path] = raw
 		var data := Catalog.decode(JSON.parse_string(raw),drafts)
-		if data.is_empty() or (not drafts and Solver.solve(data).minimum < 0):
+		if data.is_empty() or (not drafts and Solver.campaign_answer(slot, data).minimum < 0):
 			push_warning("Ignoring invalid puzzle " + path)
 			continue
 		var stamp := float(data.get("_edited_at",0.0))
@@ -85,11 +100,13 @@ func _load_files(directory: String, drafts: bool) -> void:
 			if drafts:
 				saved.append({})
 		levels[slot] = data
+		_invalidate_win_key(slot)
 		if drafts and data != saved[slot] and stamp >= latest_time:
 			latest_time = stamp
 			latest_draft = slot
 
 func active() -> Dictionary:
+	_detach(current)
 	return levels[current]
 
 func select(index: int) -> void:
@@ -121,6 +138,10 @@ func remember_view(editing: bool) -> void:
 ## in which equivalent tiles were painted do not change the puzzle.
 func _win_key(index: int, checkpoint := false) -> String:
 	var level: Dictionary = saved[index] if checkpoint else levels[index]
+	var same_saved := checkpoint or (index < saved.size() and is_same(level, saved[index]))
+	var key := [index, same_saved]
+	if _win_keys.has(key):
+		return _win_keys[key]
 	var boards: Array = level.boards.duplicate(true)
 	for board: Dictionary in boards:
 		board.balls.sort()
@@ -128,7 +149,9 @@ func _win_key(index: int, checkpoint := false) -> String:
 		if board.get("size") == level["size"]:
 			board.erase("size")
 	var layout := JSON.stringify([level["size"],level.extra,boards])
-	return "%d:%s" % [index+1,layout.sha256_text()]
+	var digest := "%d:%s" % [index+1,layout.sha256_text()]
+	_win_keys[key] = digest
+	return digest
 
 func completed(index: int) -> bool:
 	# Skip layout copies and hashing for puzzles the player has never solved.
@@ -303,6 +326,7 @@ func analyze() -> void:
 	answer = Solver.campaign_answer(current,active())
 
 func _edited() -> void:
+	_win_keys.erase([current, false])
 	_sync_draft()
 	analyze()
 
@@ -569,6 +593,7 @@ func save() -> String:
 		if not issue.is_empty():
 			return "Level saved. Backup failed. " + issue
 	saved[current] = active().duplicate(true)
+	_invalidate_win_key(current)
 	if current<bandana_progress:
 		bandana_progress=0
 		unlocked.assign(["home"])

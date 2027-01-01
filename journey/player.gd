@@ -8,6 +8,8 @@ var fingers := {}
 var multitouch := false
 var ticks := 0
 var last_redraw := 0.0
+var _last_idle_pose := -1
+var _last_finish_tick := -1
 var focus_id := ""
 
 func _ready() -> void:
@@ -249,6 +251,52 @@ func request(view: String) -> void:
 		"guide": guide("title")
 		_: goto(view)
 
+func _needs_idle_redraw() -> bool:
+	match screen:
+		"settings","account","delete_confirm","directory","confirm","card","lost":
+			return false
+		"walk":
+			if not ambient_motion or board.riding:
+				return false
+			# HUD is completely static while tasks remain; only an empty goal strip draws an animated finish icon.
+			if not goal_items().is_empty():
+				return false
+			var tick := int(clock*10)
+			if tick==_last_finish_tick:
+				return false
+			_last_finish_tick=tick
+			return true
+		"album":
+			if medals or not ambient_motion:
+				return false
+			return idle_pose()!=_last_idle_pose
+		"profile":
+			return idle_pose()!=_last_idle_pose
+		"guide":
+			if not ambient_motion:
+				return false
+			var first := guide_page*3
+			for i in range(first,mini(first+3,tips.size())):
+				if tips[i][0] in ["flag","exit","lift"]:
+					return clock-last_redraw>=0.075
+			return false
+		"won":
+			if not ambient_motion:
+				return false
+			if age<1.65:
+				return clock-last_redraw>=0.075
+			return idle_pose()!=_last_idle_pose
+		"closet":
+			if not ambient_motion:
+				return false
+			var style: String=Designs.BANDANAS.keys()[wardrobe_index]
+			if style not in book.unlocked and not (style=="snow"):
+				# Locked non-snow closet view only drifts gentle flecks; throttle slower when ambient_motion is on.
+				return clock-last_redraw>=0.075
+			return clock-last_redraw>=0.075
+		_:
+			return ambient_motion and clock-last_redraw>=0.075
+
 func _process(delta: float) -> void:
 	clock+=delta
 	age+=delta
@@ -256,6 +304,7 @@ func _process(delta: float) -> void:
 		pickup_time=maxf(0,pickup_time-delta)
 		if pickup_time==0:
 			last_pickup=""
+			last_redraw=clock
 			queue_redraw()
 	var showing_notice := notice_time>0
 	notice_time=maxf(0,notice_time-delta)
@@ -266,7 +315,8 @@ func _process(delta: float) -> void:
 	if screen=="map":
 		advance_trail(delta,held or multitouch)
 	# Give brief entrances a frame per tick, including their last resting
-	# frame. Once settled, idle sprite frames need only the slower cadence.
+	# frame. Once settled, static screens stop redrawing and idle sprites
+	# wake only when their pose or ambient element changes.
 	var duration := 0.29
 	if screen=="won":
 		duration=0.90
@@ -275,8 +325,9 @@ func _process(delta: float) -> void:
 	elif screen=="map":
 		duration=0.46
 	var in_motion := (entering and ambient_motion and age-delta<duration) or screen in ["flight","ride"]
-	if in_motion or (showing_notice and notice_time==0) or ((ambient_motion or screen=="profile") and clock-last_redraw>=0.075):
+	if in_motion or (showing_notice and notice_time==0) or _needs_idle_redraw():
 		last_redraw=clock
+		_last_idle_pose=idle_pose()
 		queue_redraw()
 
 func _draw() -> void:

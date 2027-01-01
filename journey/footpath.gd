@@ -36,16 +36,46 @@ static func build(chapter: int, count: int) -> Dictionary:
 
 static func road(canvas: Control, path: Dictionary, scene: Rect2, field: Rect2, start: int, frontier: int) -> void:
 	var unit := clampf(scene.size.x/432.0,.86,1.3)
+	var cull := field.grow(24)
+	# Merge consecutive visible segments with matching open/locked state into
+	# contiguous polylines instead of issuing 3 draw_polyline calls per segment.
+	var open_runs: Array[PackedVector2Array] = []
+	var locked_runs: Array[PackedVector2Array] = []
+	var pebbles_open: Array[Vector2] = []
+	var pebbles_locked: Array[Vector2] = []
+	var cur_line := PackedVector2Array()
+	var cur_open := false
 	for i in path.segments.size():
 		var source: PackedVector2Array=path.segments[i]
-		var line := PackedVector2Array()
-		for p in source:
-			line.append((scene.position+p*scene.size).round())
-		if not field.grow(24).intersects(Rect2(line[0],Vector2.ZERO).expand(line[-1]).grow(22)):
+		var first_pt := (scene.position+source[0]*scene.size).round()
+		var last_pt := (scene.position+source[source.size()-1]*scene.size).round()
+		if not cull.intersects(Rect2(first_pt,Vector2.ZERO).expand(last_pt).grow(22)):
+			if not cur_line.is_empty():
+				(open_runs if cur_open else locked_runs).append(cur_line)
+				cur_line = PackedVector2Array()
 			continue
 		var open: bool=start+i<frontier
-		canvas.draw_polyline(line,Color("402235bd"),20*unit)
-		canvas.draw_polyline(line,Color("b56435") if open else Color("92705c"),16*unit)
-		canvas.draw_polyline(line,Color("ffce68") if open else Color("e6c797"),12*unit)
-		for j in [4,6,8]:
-			canvas.cut(Rect2(line[j]-Vector2.ONE*2.5,Vector2.ONE*5),Color("fff4af" if open else "b79774"),2)
+		if not cur_line.is_empty() and open!=cur_open:
+			(open_runs if cur_open else locked_runs).append(cur_line)
+			cur_line = PackedVector2Array()
+		var from_step := 0 if cur_line.is_empty() else 1
+		cur_open = open
+		for step in range(from_step,source.size()):
+			var pt := (scene.position+source[step]*scene.size).round()
+			cur_line.append(pt)
+			if step==4 or step==6 or step==8:
+				(pebbles_open if open else pebbles_locked).append(pt)
+	if not cur_line.is_empty():
+		(open_runs if cur_open else locked_runs).append(cur_line)
+	for run: PackedVector2Array in locked_runs:
+		canvas.draw_polyline(run,Color("402235bd"),20*unit)
+		canvas.draw_polyline(run,Color("92705c"),16*unit)
+		canvas.draw_polyline(run,Color("e6c797"),12*unit)
+	for run: PackedVector2Array in open_runs:
+		canvas.draw_polyline(run,Color("402235bd"),20*unit)
+		canvas.draw_polyline(run,Color("b56435"),16*unit)
+		canvas.draw_polyline(run,Color("ffce68"),12*unit)
+	for pt: Vector2 in pebbles_locked:
+		canvas.box(Rect2(pt-Vector2.ONE*2.5,Vector2.ONE*5),Color("b79774"))
+	for pt: Vector2 in pebbles_open:
+		canvas.box(Rect2(pt-Vector2.ONE*2.5,Vector2.ONE*5),Color("fff4af"))

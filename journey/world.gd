@@ -6,7 +6,6 @@ const Stroll := preload("res://journey/stroll.gd")
 const Marker := preload("res://journey/waymark.gd")
 const Areas := preload("res://journey/subworlds.gd")
 const CHART_SIZE := Vector2(1024,1536)
-const CLOUDS := preload("res://art/worlds/clouds.png")
 const TOUR_SIZE := 16
 const WA_COUNT := 10
 const PINS := {
@@ -53,7 +52,13 @@ var world_stop := 0
 var overview := false
 var overview_from := 0
 var chart: Texture2D
+var _clouds: Texture2D
 var cloud_time := 1.0
+
+func clouds_texture() -> Texture2D:
+	if _clouds == null:
+		_clouds = load("res://art/worlds/clouds.png")
+	return _clouds
 var world_zoom := 1.0
 var world_at := HALF
 var journey: Stroll
@@ -76,6 +81,8 @@ func goto(view: String) -> void:
 			show_chart(find_chapter(route_index) if screen=="title" else chapter,false)
 	elif view!="directory":
 		chart=null
+	if view not in ["world","map"]:
+		_clouds=null
 	cloud_time=1.0
 	dive_to=-1
 	super.goto(view)
@@ -319,27 +326,60 @@ func advance_world(delta: float) -> void:
 			finish_dive()
 		queue_redraw()
 
+static var _route_dot_tex := {}
+var _route_cache_key := []
+var _route_active_pts := PackedVector2Array()
+var _route_inactive_pts := PackedVector2Array()
+
+static func _route_dot(active: bool) -> Texture2D:
+	if not _route_dot_tex.has(active):
+		var img := Image.create_empty(16,16,false,Image.FORMAT_RGBA8)
+		var rim := Color("583239") if active else Color("173443bb")
+		var fill := GOLD[0] if active else Color("fff4cc")
+		for y in 16:
+			for x in 16:
+				var d := Vector2(x+0.5-8.0,y+0.5-8.0).length()
+				if d<=5.4:
+					img.set_pixel(x,y,fill)
+				elif d<=7.6:
+					img.set_pixel(x,y,rim)
+		_route_dot_tex[active] = PixelArt.pack(img)
+	return _route_dot_tex[active]
+
 func world_route(scene: Rect2, first: int, end_id: int) -> void:
-	var unit := scene.size/CHART_SIZE
-	var pins := PINS if overview else Areas.PINS
-	for id in range(first,end_id-1):
-		var place: String=chapters[id].place
-		var path := road_bends(id,overview)
-		var start: Vector2=pins[place]
-		var distance := 0.0
-		var active: bool=playable_in(chapters[id+1])>=0 and chapters[id].count==chapters[id].last-chapters[id].start+1
-		var gap := 23.0 if active else 32.0
-		for step in range(path.size()+1):
-			var end: Vector2=path[step] if step<path.size() else pins[chapters[id+1].place]
-			var length := end.distance_to(start)
-			while distance<length:
-				var p := (scene.position+start.lerp(end,distance/length)*unit).round()
-				var d := clampf(unit.x*11,4.0,9)
-				draw_circle(p,d*.5+1.5,Color("583239") if active else Color("173443bb"))
-				draw_circle(p,d*.5,GOLD[0] if active else Color("fff4cc"))
-				distance+=gap
-			distance-=length
-			start=end
+	var key := [overview,first,end_id,route_index,complete.size()]
+	if _route_cache_key != key:
+		_route_cache_key = key
+		_route_active_pts = PackedVector2Array()
+		_route_inactive_pts = PackedVector2Array()
+		var pins := PINS if overview else Areas.PINS
+		for id in range(first,end_id-1):
+			var place: String=chapters[id].place
+			var path := road_bends(id,overview)
+			var start: Vector2=pins[place]
+			var distance := 0.0
+			var active: bool=playable_in(chapters[id+1])>=0 and chapters[id].count==chapters[id].last-chapters[id].start+1
+			var gap := 23.0 if active else 32.0
+			var bucket := _route_active_pts if active else _route_inactive_pts
+			for step in range(path.size()+1):
+				var end: Vector2=path[step] if step<path.size() else pins[chapters[id+1].place]
+				var length := end.distance_to(start)
+				while distance<length:
+					bucket.append(start.lerp(end,distance/length)/CHART_SIZE)
+					distance+=gap
+				distance-=length
+				start=end
+	var d := clampf((scene.size.x/CHART_SIZE.x)*11,4.0,9.0)+3.0
+	var span := Vector2.ONE*d
+	var half_span := span*0.5
+	if not _route_inactive_pts.is_empty():
+		var tex := _route_dot(false)
+		for pt: Vector2 in _route_inactive_pts:
+			draw_texture_rect(tex,Rect2((scene.position+pt*scene.size).round()-half_span,span),false)
+	if not _route_active_pts.is_empty():
+		var tex := _route_dot(true)
+		for pt: Vector2 in _route_active_pts:
+			draw_texture_rect(tex,Rect2((scene.position+pt*scene.size).round()-half_span,span),false)
 
 func world_marker(center: Vector2, id: int, field: Rect2, extent: Vector2, companion: int) -> void:
 	var area := chapters[id]
@@ -520,7 +560,7 @@ func world_view() -> void:
 	var sky := bar if spread() else view_rect()
 	var drift := sin(clock*.20)*8 if ambient_motion else 0.0
 	var bank := Vector2(sky.size.x*1.14,maxf(sky.size.x*.48,bar.end.y-sky.position.y+40))
-	draw_texture_rect(CLOUDS,Rect2(Vector2(sky.get_center().x+drift-bank.x*.5,bar.end.y+18-bank.y).round(),bank),false)
+	draw_texture_rect(clouds_texture(),Rect2(Vector2(sky.get_center().x+drift-bank.x*.5,bar.end.y+18-bank.y).round(),bank),false)
 	var center := bar.get_center()
 	var dx := minf(pane.size.x*.5-35,184)
 	if journey:

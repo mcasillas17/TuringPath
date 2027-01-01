@@ -1,7 +1,6 @@
 extends Control
 
 const Player := preload("res://journey/player.gd")
-const Workbench := preload("res://game/workbench.gd")
 const Layout := preload("res://journey/layout.gd")
 const AccountService := preload("res://services/account_service.gd")
 var player: Player
@@ -9,7 +8,8 @@ var account: AccountService
 
 func _ready() -> void:
 	if "--workbench" in OS.get_cmdline_user_args():
-		var studio := Workbench.new()
+		var workbench_script: Script = load("res://game/workbench.gd")
+		var studio: Control = workbench_script.new()
 		add_child(studio)
 		studio.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 		return

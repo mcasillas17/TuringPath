@@ -26,7 +26,7 @@ static func step(tile: int, direction: int, side: int) -> int:
 	return p.y*side+p.x
 
 static func truck(kind: String) -> bool:
-	return kind.get_slice("_",0) in TRAFFIC
+	return kind.begins_with("blue_") or kind.begins_with("green_") or kind.begins_with("scooter_") or kind.begins_with("bike_") or kind.begins_with("dog_")
 
 static func heading(kind: String) -> Vector2i:
 	var direction := DIRECTIONS.find(kind.right(1))
@@ -40,13 +40,16 @@ static func fixed(board: Dictionary, tile: int) -> bool:
 
 ## Reserve destinations before Turing chooses. A green truck passes through
 ## its intermediate square. Only the destination is reserved.
-static func traffic(board: Dictionary, items: Dictionary, side: int) -> Dictionary:
+static func traffic(board: Dictionary, items: Dictionary, side: int, reserved_out: Dictionary = {}) -> Dictionary:
 	var plans := {}
-	var reserved := {}
+	if items.is_empty():
+		return plans
 	var trucks: Array[int] = []
 	for tile: int in items:
-		if truck(items[tile]):
+		if tile >= 0 and truck(items[tile]):
 			trucks.append(tile)
+	if trucks.is_empty():
+		return plans
 	trucks.sort()
 	for tile: int in trucks:
 		var kind: String = items[tile]
@@ -67,13 +70,13 @@ static func traffic(board: Dictionary, items: Dictionary, side: int) -> Dictiona
 					pos = -1
 					break
 				pos = point.x + point.y*side
-				if fixed(board,pos) or items.has(pos) or reserved.has(pos):
+				if fixed(board,pos) or items.has(pos) or reserved_out.has(pos):
 					pos = -1
 					break
 			if pos >= 0:
 				var next_heading := (direction+1)%4 if family=="dog" else direction
 				plans[tile] = [pos,kind.left(-1)+DIRECTIONS[next_heading]]
-				reserved[pos] = true
+				reserved_out[pos] = true
 				break
 	return plans
 
@@ -92,15 +95,22 @@ static func partner(items: Dictionary, tile: int) -> int:
 	return -1
 
 ## Path lists the mud slide only. A tunnel resolves once at the end.
-static func slide(board: Dictionary, items: Dictionary, plans: Dictionary, tile: int, side: int, path: Array = []) -> int:
-	var visited := []
+static func slide(board: Dictionary, items: Dictionary, plans: Dictionary, tile: int, side: int, path: Array = [], reserved: Dictionary = {}, record_path := true) -> int:
+	var visited: Array[int] = []
+	var has_reserved := not reserved.is_empty()
 	while true:
 		if tile < 0 or tile in board.blocked or (board.has("tower") and tile==board.tower.peg):
 			return -1
-		for plan: Array in plans.values():
-			if tile == plan[0]:
+		if has_reserved:
+			if reserved.has(tile):
 				return -1
+		elif not plans.is_empty():
+			for plan: Array in plans.values():
+				if tile == plan[0]:
+					return -1
 		var kind: String = items.get(tile,"")
+		if kind.is_empty():
+			return tile
 		if kind in ["hole","pit","rock","penned"] or truck(kind):
 			return -1
 		if kind=="gate" and not gate_open(board,items):
@@ -113,23 +123,29 @@ static func slide(board: Dictionary, items: Dictionary, plans: Dictionary, tile:
 			return -1
 		visited.append(tile)
 		tile = step(tile,DIRECTIONS.find(kind.right(1)),side)
-		path.append(tile)
+		if record_path:
+			path.append(tile)
 	return -1
 
 static func distance(a: int, b: int, side: int) -> int:
-	return absi(a%side-b%side)+absi(floori(float(a)/side)-floori(float(b)/side))
+	@warning_ignore("integer_division")
+	return absi(a%side-b%side)+absi(a/side-b/side)
 
 static func distance_squared(a: int, b: int, side: int) -> int:
-	var v := Vector2i(a%side-b%side,floori(float(a)/side)-floori(float(b)/side))
-	return v.length_squared()
+	var dx := a%side-b%side
+	@warning_ignore("integer_division")
+	var dy := a/side-b/side
+	return dx*dx+dy*dy
 
 ## Sheep move one tile away from an adjacent landing. Landing on a sheep
 ## pushes it along the incoming direction. Ties favor east, south, west, north.
-static func herd(board: Dictionary, items: Dictionary, dog: int, origin: int, side: int, bark: bool, motion: Dictionary) -> bool:
-	var flock := []
+static func herd(board: Dictionary, items: Dictionary, dog: int, origin: int, side: int, bark: bool, motion: Dictionary, track_motion := true) -> bool:
+	var flock: Array[int] = []
 	for tile: int in items:
-		if sheep(items[tile]):
+		if tile >= 0 and sheep(items[tile]):
 			flock.append(tile)
+	if flock.is_empty():
+		return true
 	for tile: int in flock:
 		var kind: String = items[tile]
 		var wandering := not bark and distance(tile,dog,side)>1
@@ -155,7 +171,8 @@ static func herd(board: Dictionary, items: Dictionary, dog: int, origin: int, si
 				best = dest
 				score = value
 		if best >= 0:
-			motion[best] = tile
+			if track_motion:
+				motion[best] = tile
 			if board.get("items",{}).get(tile)=="plate":
 				items[tile] = "plate"
 			else:
@@ -177,10 +194,21 @@ static func carry(field: Dictionary, held: Array[String]) -> void:
 	for i in held.size():
 		field[POCKET-i] = held[i]
 
-static func after(board: Dictionary, before: Dictionary, plans: Dictionary, side: int, origin: int, dest: int, spent: String, bark_target: int, motion: Dictionary) -> Dictionary:
+static func _has_sheep(field: Dictionary) -> bool:
+	for tile: int in field:
+		if tile >= 0 and sheep(field[tile]):
+			return true
+	return false
+
+static func after(board: Dictionary, before: Dictionary, plans: Dictionary, side: int, origin: int, dest: int, spent: String, bark_target: int, motion: Dictionary, track_motion := true) -> Dictionary:
+	var bark := bark_target >= 0
+	var pickup: String = "" if bark else before.get(dest,"")
+	var inv_change: bool = not spent.is_empty() or pickup in POWERS
+	var tile_change: bool = (bark and before.get(bark_target,"") == "rock") or (not bark and (pickup == "dig" or pickup == "hoop" or pickup.begins_with("ice")))
+	if not inv_change and not tile_change and plans.is_empty() and not _has_sheep(before):
+		return before
 	var items := before.duplicate()
-	var pickup: String = before.get(dest,"") if bark_target<0 else ""
-	if not spent.is_empty() or pickup in POWERS:
+	if inv_change:
 		var held := inventory(before)
 		if not spent.is_empty():
 			held.erase(spent)
@@ -190,24 +218,23 @@ static func after(board: Dictionary, before: Dictionary, plans: Dictionary, side
 			held.append(pickup)
 			held.sort()
 		carry(items,held)
-	var bark := bark_target >= 0
 	if bark:
 		if items.get(bark_target) == "rock":
 			items.erase(bark_target)
-	else:
-		var kind := pickup
-		if kind=="dig":
+	elif tile_change:
+		if pickup=="dig":
 			items[dest] = "pit"
-		elif kind=="hoop":
+		elif pickup=="hoop":
 			items.erase(dest)
-		elif kind.begins_with("ice"):
-			var uses := kind.right(1).to_int()
+		elif pickup.begins_with("ice"):
+			var uses := pickup.right(1).to_int()
 			items[dest] = "hole" if uses == 1 else "ice%d" % (uses-1)
 	for tile: int in plans:
-		motion[plans[tile][0]] = tile
+		if track_motion:
+			motion[plans[tile][0]] = tile
 		items.erase(tile)
 		items[plans[tile][0]] = plans[tile][1]
-	if not herd(board,items,dest,origin,side,bark,motion):
+	if not herd(board,items,dest,origin,side,bark,motion,track_motion):
 		return {"invalid":true}
 	items.sort()
 	return items

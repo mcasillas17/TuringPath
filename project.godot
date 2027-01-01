@@ -4,6 +4,8 @@ config_version=5
 config/name="Turing Path"
 config/icon="res://art/app-icon.png"
 run/main_scene="res://game/main.tscn"
+run/low_processor_mode=true
+run/low_processor_mode_sleep_usec=6900
 config/features=PackedStringArray("4.7", "GL Compatibility")
 
 [display]
@@ -17,6 +19,7 @@ enabled=PackedStringArray("res://addons/turing_path/plugin.cfg")
 
 [rendering]
 textures/vram_compression/import_etc2_astc=true
+textures/vram_compression/import_s3tc_bptc=true
 renderer/rendering_method="gl_compatibility"
 renderer/rendering_method.mobile="gl_compatibility"
 textures/default_filters/use_nearest_mipmap_filter=false

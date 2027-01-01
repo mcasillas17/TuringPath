@@ -44,7 +44,11 @@ Each package starts at `game/main.tscn`. The script stages only runtime code, ar
 
 The build runs in a temporary home and project. It leaves the source import cache, editor settings, player progress, drafts, signing profiles and user keystores alone. It performs no installation or deployment. The iOS exporter requires a nonempty team field during project generation, so the script uses a temporary placeholder and clears it in the output.
 
-For all packaged platforms, the script imports painted scenery at full resolution with lossy WebP quality set to 0.95 in the temporary project. This covers `art/worlds/`, `art/trails-*.png` and `art/marymoor-route.png`. Turing, board sprites and interface art keep their original import settings. The source PNGs stay unchanged.
+Runtime PNG artwork (`art/worlds/`, `art/trails-*.png`, `art/marymoor-route.png`, and Turing character sheets) uses checked-in hardware VRAM compression (`compress/mode=2`, ETC2 on Android/iOS and S3TC on macOS) so exports ship smaller packages, use 4×–8× less GPU VRAM, and load charts without CPU WebP decode hitches.
+
+### Custom Godot export templates (optional size reduction)
+
+Because Turing Path is a 2D GL Compatibility game using no 3D, physics, navigation, XR, Vulkan, or Metal features, building custom Godot 4.7.2 release templates with unused subsystems stripped reduces the engine binary by ~50–65% on Android, iOS, and macOS (for example: `scons target=template_release optimize=size lto=full disable_3d=yes disable_physics_2d=yes disable_physics_3d=yes disable_navigation_2d=yes disable_navigation_3d=yes disable_xr=yes vulkan=no metal=no d3d12=no opengl3=yes`). For Google Play distribution, export an Android App Bundle (AAB) so devices download only their single ABI slice.
 
 To refresh the launcher portrait after editing Turing's resting pose or Red Heart bandana, run the following from the project root.
 
