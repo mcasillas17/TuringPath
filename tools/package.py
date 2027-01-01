@@ -414,6 +414,9 @@ def build(args, temp):
             f'export/android/android_sdk_path = {json.dumps(str(sdk))}\n')
 
     print("Importing the isolated copy…", flush=True)
+    # Build .godot/global_script_class_cache.cfg before invoking SceneTree scripts
+    # that instantiate [autoload] singletons referencing class_name types.
+    godot("--import")
     godot("--script", ROOT / "tools/package_notices.gd")
     godot("--import")
     output.mkdir(parents=True, exist_ok=True)
