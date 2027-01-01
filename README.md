@@ -1,6 +1,6 @@
 # Turing Path
 
-Take Turing, a blue merle Miniature American Shepherd, from his Redmond apartment to Marymoor Park, across Washington and on to Mexico City. This offline Godot 4.7.2 playtest has 840 walks with 1,480 boards, 16 illustrated locations across seven subworlds and a Daily Walk.
+Take Turing, a blue merle Miniature American Shepherd, from his Redmond apartment to Marymoor Park, across Washington and on to Mexico City. This offline-first Godot 4.7.2 puzzle adventure has 840 walks with 1,480 boards, 16 illustrated locations across seven subworlds, a Daily Walk, procedural regional acoustic music and haptics, and optional [Google Play Games Services v2 achievements and Supabase cloud sync](docs/CONNECTED-PLAY.md).
 
 <p align="center">
   <img src="docs/screens/area-redmond.png" alt="The apartment, footbridge and agility field at Marymoor Park" width="30%">
@@ -26,8 +26,8 @@ On Mac, open **Turing Path.app** from the playtest folder. To run from source, d
 - **Back** returns to the trail and the speaker toggles sound. **Restart** sits below the board. After you make a move, leaving asks for confirmation. Restarting on the second board also asks first.
 - On the title screen, use the **Android Back button or gesture** to bring up the exit question. Use Back again or tap **Exit** to close the game. Tap **Stay** or anywhere outside the panel to keep playing. The question stays open until you choose or switch apps.
 - **?** on the title screen opens the field guide. During a puzzle, tap the walk title for the relevant rules and exit. On a failed attempt, tap **Guide**. A short tip appears in the title sign on the first turn of teaching walks.
-- **Settings** under the gear lets you change sound effects, ambient motion, travel animations and **Snappy pace** (faster hops while keeping Turing selected). Switch off travel animations to skip map walks and crossings. Switch off ambient motion to stop the map scenery and skip the title and journal animations. Those preferences are saved locally. You can still tap a trip or crossing to skip it with animations enabled.
-- Use Tab or Shift+Tab to focus menu buttons, then press Enter or Space. Escape goes back. During a walk, press Space or Enter to select Turing and confirm moves, arrow keys or WASD to move between legal landings, 1–3 for powers, P to preview Board 2, and R to restart. You can use the arrow keys to explore the trail.
+- **Settings** under the gear lets you change sound effects, regional music, haptics, ambient motion, travel animations, **Snappy pace** (faster hops while keeping Turing selected), licenses, and optional **Account & sync** when connected play is configured. Switch off travel animations to skip map walks and crossings. Switch off ambient motion to stop the map scenery and skip the title and journal animations. Those preferences are saved locally. You can still tap a trip or crossing to skip it with animations enabled.
+- Use Tab or Shift+Tab to focus menu buttons, then press Enter or Space. Escape goes back. During a walk, press Space or Enter to select Turing and confirm moves, arrow keys or WASD to move between legal landings, 1–3 for powers, P to preview Board 2, H or `?` for the field guide, and R to restart. You can use the arrow keys to explore the trail.
 
 ### Tablets and foldables
 
@@ -67,7 +67,7 @@ Later tours follow the same seven areas. The ferry visits Seattle and Alki Beach
 
 Open **Bandanas** or tap Turing on the title screen. Start with **Red Heart**. Complete walks 1–10 to earn **Tennis Ball** and each Tour 1 destination unlocks the next location’s print at walks 40, 50, 55, 60, 70, 76, 80, 100, 120, 135, 145, 150, 160 and 180. A locked print shows your progress. Tap **View trail** to find the first unfinished walk.
 
-Earlier playtest wins count, even if you skipped ahead. For example, if you already won walk 20 but missed walk 19, Snowman stays locked until you finish 1–19. You won’t need to replay 20. Solver replays and browsing the map earn nothing.
+Earlier playtest wins count, even if you skipped ahead. For example, if you already won walk 40 but missed walk 39, Evergreen stays locked until you finish 1–39. You won’t need to replay 40. Solver replays and browsing the map earn nothing.
 
 Tap **Wear** on a reward to equip it immediately, or choose a favorite later. **Match the location** picks a print for each place and uses Red Heart until that print unlocks. The editor can preview all 16. The game checks wins in `user://edits/progress.json` for unlocks and stores your choice in `user://edits/wardrobe.json`. The journal, local profile, Daily Walk records, sound setting and resume point use `user://trail.cfg`.
 
@@ -125,12 +125,26 @@ The editor writes a local draft after each change, even if the puzzle has no tit
 
 ## Project map
 
+### Design & engineering docs
+
+- [Architecture](docs/ARCHITECTURE.md) — Module layering, scene lifecycle, state ownership, and service boundaries.
+- [Mechanics & solver](docs/MECHANICS.md) — Puzzle rules, solver invariants, campaign progression, and Daily Walk design.
+- [Visual & UX design](docs/DESIGN.md) — Art direction, bundled OFL typography (Nunito, Pixelify Sans, Jersey 10), board craft, audio, and UI hierarchy.
+- [Performance](docs/PERFORMANCE.md) — Checked-in ETC2/S3TC VRAM textures, draw-call batching, memory budgets, low-processor mode, and solver optimizations.
+- [Connected Play](docs/CONNECTED-PLAY.md) — Optional Google Play Games Services v2 achievements, Android Kotlin plugin, and Supabase accounts/cloud sync.
+- [Release engineering & CI/CD](docs/RELEASES.md) — GitHub Actions APK release pipeline, permissions, signing modes, secrets lifecycle, and APK vs. Play Store AAB packaging.
+- [Local & CI exports](docs/EXPORT.md) — Local macOS/Linux builds, Android playtests and AABs, iOS Xcode projects, and release triggers.
+- [Pacing and sound checks](docs/PACING.md) — Teaching sequence, before-and-after measurements, suggested playtests, and audio checks.
+- [UI review](docs/UI-REVIEW.md) — Layout review criteria and graphical screenshot checks.
+- [Roadmap](ROADMAP.md) — Completed milestones and upcoming work.
+
+### Source & data
+
 - [Opening levels](levels/opening.json) are the original layouts. A tile index increases left to right, starting at zero in the upper left. The level numbers come from the array order.
 - [Campaign worksheet](CAMPAIGN.csv) has 840 original puzzles with example routes and move budgets. It is independent of workbench edits. The [examples](levels/examples.json) are separate.
-- [Pacing and sound checks](docs/PACING.md) cover the teaching sequence, before-and-after measurements, suggested playtests and audio checks.
 - [Tour plan](tools/tour.txt) specifies the titles, board sizes and mechanics for 30–840. The [generator](tools/build_journey.gd) uses a repeatable seed per board and checks candidate layouts with the solver. Running `godot --headless --script res://tools/build_journey.gd` rewrites `levels/journey.json`, `levels/routes.json` and `CAMPAIGN.csv`. It leaves the opening puzzles and personal saves alone.
 - [Rules](core/rules.gd) and [solver](core/solver.gd) share legal destinations and landing effects. Saved solutions are reused only for matching layouts. An edited board gets a fresh search. The editor decomposes independent two-board walks and caps searches at 120,000 states while keeping the draft.
-- [Board](game/board.gd) commits each move on landing. [Player](journey/player.gd) handles navigation and gestures. See [sprite notes](art/NOTES.md), [scenery and prompts](art/TRAILS.md) and the [roadmap](ROADMAP.md).
+- [Board](game/board.gd) commits each move on landing. [Player](journey/player.gd) handles navigation and gestures. [Services](services/) host optional offline-first Play Games and Supabase adapters. See [sprite notes](art/NOTES.md) and [scenery and prompts](art/TRAILS.md).
 
 ## Verify
 
@@ -139,7 +153,7 @@ Run from the project directory with Godot on your PATH. On macOS you can replace
 ```sh
 set -e
 godot --headless --import
-for suite in check landmarks designs field tower wardrobe progress workbench input daily journey_rules guide_sweep progression player layout pacing foley_events cue_sweep foley journey
+for suite in check landmarks designs field tower wardrobe progress workbench input daily journey_rules guide_sweep progression achievements sync_merge player layout pacing foley_events cue_sweep foley journey
 do
     godot --headless --script "res://tests/$suite.gd"
 done
@@ -150,4 +164,4 @@ do
 done
 ```
 
-Run the final eight suites with a graphical display. See the [UI review](docs/UI-REVIEW.md) to repeat the screenshot checks. The journey suite solves every original puzzle and replays the worksheet moves, independently of saved edits. The guide suite checks first lessons, carried powers, prompts and matching exits during every stored solution. The layout suite tests selection, rotation during a jump, hinge clearance and tabletop controls.
+Run the final eight suites with a graphical display (once PR #5 lands, also include `architecture` in the headless loop). See the [UI review](docs/UI-REVIEW.md) to repeat the screenshot checks. The journey suite solves every original puzzle and replays the worksheet moves, independently of saved edits. The guide suite checks first lessons, carried powers, prompts and matching exits during every stored solution. The layout suite tests selection, rotation during a jump, hinge clearance and tabletop controls.
