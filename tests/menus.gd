@@ -120,10 +120,9 @@ func tour(shape: Vector2i, tag: String) -> void:
 		app.chapters[app.find_chapter(i)].count+=1
 	app.route_index=21
 	app.arrive(21,false)
-	app.zoom=1.0
 	await snap("map")
-	app.magnify(0.72,app.map_area().get_center())
-	await snap("zoom")
+	app.pan_map(Vector2(0,-110))
+	await snap("scroll")
 	app.open_section(1)
 	app._process(1.0)
 	await snap("stamps")

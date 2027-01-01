@@ -418,6 +418,8 @@ def configure_xcode(ios, connected=False, game_center=False):
 def default_apk_name(args):
     if args.android_apk_name:
         return args.android_apk_name
+    if args.debug_playtest:
+        return "TuringPath-playtest-debug.apk"
     if args.android_playtest:
         return "TuringPath-playtest-unsigned.apk" if args.android_unsigned else "TuringPath-playtest.apk"
     if args.android_release:
@@ -445,7 +447,7 @@ def build(args, temp):
     config_dir.mkdir(parents=True, exist_ok=True)
     data_dir.mkdir(parents=True, exist_ok=True)
 
-    is_android_release_template = bool(args.android_playtest or args.android_release)
+    is_android_release_template = bool(args.android_playtest or args.android_release) and not args.debug_playtest
     external_signing = None
     distinct_key_password = None
     if "android" in platforms and (is_android_release_template or args.android_aab) and not args.android_unsigned:
@@ -461,7 +463,7 @@ def build(args, temp):
 
     # Godot's built-in apksigner call only passes --ks-pass; when a separate
     # private key password is supplied, export unsigned and sign with apksigner.
-    godot_signed = not args.android_unsigned and distinct_key_password is None
+    godot_signed = not args.android_unsigned and not args.debug_playtest and distinct_key_password is None
 
     prepare_templates(
         args.templates,
@@ -557,16 +559,21 @@ def build(args, temp):
         else:
             apk_name = default_apk_name(args)
             apk = temp / apk_name
-            if is_android_release_template:
+            if is_android_release_template or args.debug_playtest:
                 label = f"playtest {args.android_playtest}" if args.android_playtest else f"release {args.android_release}"
+                if args.debug_playtest:
+                    label = "debug " + label
                 if args.android_unsigned:
                     print(f"Exporting unsigned Android {label}…", flush=True)
                     godot("--export-release", "Android", apk)
                 else:
                     signing = external_signing if external_signing is not None else playtest_signing(java)
                     print(f"Exporting signed Android {label}…", flush=True)
-                    if distinct_key_password is not None:
-                        godot("--export-release", "Android", apk)
+                    # Export the debug template unsigned, then use the same local
+                    # Playtest identity as previous installs. No production keys.
+                    if distinct_key_password is not None or args.debug_playtest:
+                        godot("--export-debug" if args.debug_playtest else "--export-release", "Android", apk)
+                        key_password = distinct_key_password or signing["GODOT_ANDROID_KEYSTORE_RELEASE_PASSWORD"]
                         run(
                             signer,
                             "sign",
@@ -577,9 +584,9 @@ def build(args, temp):
                             apk,
                             extra_env={
                                 "TP_KEYSTORE_PASS": signing["GODOT_ANDROID_KEYSTORE_RELEASE_PASSWORD"],
-                                "TP_KEY_PASS": distinct_key_password,
+                                "TP_KEY_PASS": key_password,
                             },
-                            redact=(signing["GODOT_ANDROID_KEYSTORE_RELEASE_PASSWORD"], distinct_key_password),
+                            redact=(signing["GODOT_ANDROID_KEYSTORE_RELEASE_PASSWORD"], key_password),
                         )
                     else:
                         godot("--export-release", "Android", apk, extra_env=signing)
@@ -635,6 +642,8 @@ if __name__ == "__main__":
                               help="Build an optimized release APK (org.turingpath.game) with this Android version code")
     android_mode.add_argument("--android-aab", type=int, metavar="BUILD",
                               help="Build a signed Play Store Gradle AAB (arm64-v8a + armeabi-v7a) with this version code")
+    parser.add_argument("--debug-playtest", action="store_true",
+                        help="Use the Android debug runtime with --android-playtest and the local Playtest key")
     parser.add_argument("--version-name",
                         help="Override Android version/name (e.g. 1.0.0) for release, playtest, or AAB builds")
     parser.add_argument("--connected", action="store_true",
@@ -653,6 +662,8 @@ if __name__ == "__main__":
         parser.error("mac and ios targets require macOS.")
     if args.android_universal and "android" not in args.platforms:
         parser.error("--android-universal requires android.")
+    if args.debug_playtest and (not args.android_playtest or args.android_unsigned):
+        parser.error("--debug-playtest requires a signed --android-playtest build.")
     if args.android_unsigned and not (args.android_playtest or args.android_release):
         parser.error("--android-unsigned requires --android-release or --android-playtest.")
     if args.version_name and "android" not in args.platforms:

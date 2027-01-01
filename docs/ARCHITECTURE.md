@@ -140,7 +140,7 @@ godot --headless --script res://tools/bake_atlases.gd
 
 ## 7. Unified `MapStage` & Texture Residency
 
-- **MapStage** owns the map sprite, camera projection, pan and zoom. Its `PathFollow2D` follows the same `Curve2D` as Turing. The camera leaves the HUD and the other pane stationary. Dotted routes and interactive markers are drawn in `journey/world.gd`.
+- **MapStage** owns the map sprite and camera projection. Browsing uses a fixed scale. Travel and entering a place can move the camera and change its scale. Its `PathFollow2D` follows the same `Curve2D` as Turing. The camera leaves the HUD and the other pane stationary. Dotted routes and interactive markers are drawn in `journey/world.gd`.
 - **`TrailStroll` (`journey/stroll.gd`)**: Uses Godot's native C++ `Curve2D` (`get_baked_length()`, `sample_baked()`) for constant-speed road traversal and ferry spans.
 - **Map textures** use a two-sheet scenery cache in `game/places.gd`. The destination list in `journey/atlas.gd` retains every texture on the current page until the next draw because canvas commands only reference their rendering handles. The world map loads charts on demand and keeps the last one for a quick return. Leaving the map releases both charts and the destination trail keeps only its own painting.
 

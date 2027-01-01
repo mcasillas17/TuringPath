@@ -66,6 +66,18 @@ To keep CI cache restore fast (~3s instead of caching the full ~1.1 GB `.tpz` co
 | `debug` | `org.turingpath.game` | Turing Path | `android_debug.apk` | Disposable Godot debug keystore | Yes via `workflow_dispatch` with `release_tag` (always marked pre-release) |
 | `unsigned` (`allow_unsigned=true`) | `org.turingpath.game` or `.playtest` | Matches variant | `android_release.apk` | None (`package/signed=false`) | **No** — blocked in config validation; artifact-only dry run |
 
+### Public Android debug APKs
+
+Use the minor-version rule in [AGENTS.md](../AGENTS.md). The public debug channel uses the local Playtest key and the Godot debug runtime. The original workflow debug variant uses an ephemeral key and a different package. Use the local command below for a compatible update from beta 2.
+
+```sh
+python3 tools/package.py android --android-playtest 14 --debug-playtest \
+  --version-name 1.1.0-debug --android-apk-name TuringPath-v1.1.0-debug-arm64.apk \
+  --output exports/debug-1.1
+```
+
+For this release the tag is `android-v1.1.0-debug`. Android must report `org.turingpath.game.playtest`, version code 14, version name `1.1.0-debug` and a debuggable application. Compare the certificate with the preceding Playtest APK before distributing it. Publish as a GitHub prerelease for testing only.
+
 ### Android beta 2
 
 The manually signed GitHub prerelease `android-v1.0.0-beta.2` uses the Playtest package and the local test key. The `android-` prefix keeps this tag separate from the `v*` production build trigger. The signing files stay on the build machine. Use the same key and a higher version code for future Playtest updates.

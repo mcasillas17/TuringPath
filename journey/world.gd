@@ -123,7 +123,7 @@ func show_chart(id: int, whole: bool, animate := true) -> void:
 		_previous_chart=chart
 		map_stage.load_map_texture(next)
 	world_zoom=1
-	world_at=world_pin(id)
+	world_at=HALF
 	velocity=Vector2.ZERO
 	cloud_time=0 if animate and travel_motion else 1
 	hits.clear()
@@ -206,20 +206,6 @@ func keep_world_in_view() -> void:
 		var room := Vector2(64,94)/extent
 		half=half-(room-journey.position.min(Vector2.ONE-journey.position)).max(Vector2.ZERO)
 	world_at=world_at.clamp(half,Vector2.ONE-half)
-
-func pan_world(delta: Vector2) -> void:
-	if not journey and dive_to<0:
-		map_stage.pan(delta * CHART_SIZE / chart_size())
-		keep_world_in_view()
-		queue_redraw()
-
-func zoom_world(factor: float, anchor: Vector2) -> void:
-	if journey or dive_to>=0:
-		return
-	var offset := (anchor-world_field().get_center())/world_size()
-	map_stage.zoom_at(factor,(world_at+offset)*CHART_SIZE)
-	keep_world_in_view()
-	queue_redraw()
 
 func find_turing() -> void:
 	# Find returns Turing to the frontier without changing the last replay

@@ -20,7 +20,6 @@ var advanced_route := false
 var directory_page := 0
 var _directory_art: Array[Texture2D] = []
 var directory_from := "map"
-var zoom := 1.0
 var focus_index := 0
 var velocity := Vector2.ZERO
 var screen_router: ScreenRouter
