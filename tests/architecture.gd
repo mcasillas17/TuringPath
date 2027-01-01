@@ -70,21 +70,15 @@ func test_phase1() -> void:
 	var stage := app.get_node_or_null("MapStage") as MapStage
 	check(stage != null and stage.is_visible_in_tree() and stage.map_sprite.texture.resource_path.ends_with("area-redmond.png") and not stage.camera.enabled, "The world mounts a MapStage without taking over the HUD camera")
 	app.world_at = Vector2(0.5, 0.5)
-	var offset := Vector2(42, -32)
-	var anchor := app.world_at + offset / app.world_size()
-	app.zoom_world(2.0, app.world_field().get_center() + offset)
-	check(anchor.is_equal_approx(app.world_at + offset / app.world_size()), "Zoom keeps the point under the pointer fixed")
-	var directions := {KEY_DOWN:Vector2.DOWN, KEY_UP:Vector2.UP, KEY_RIGHT:Vector2.RIGHT, KEY_LEFT:Vector2.LEFT}
-	for key: int in directions:
-		var before := app.world_at
+	var before := app.world_at
+	for key in [KEY_UP,KEY_DOWN]:
 		await press_arrow(key)
-		var delta := app.world_at - before
-		check(delta.dot(directions[key]) > 0 and app.area_id() == 0 and app.world_zoom == 2.0, "Zoomed arrow %d pans without turning a page" % key)
+		check(app.world_at==before and app.world_zoom==1,"Vertical keys keep the world in frame")
 	app.find_turing()
 	await press_arrow(KEY_RIGHT)
-	check(app.area_id() == 1, "Right browses the next chart at minimum zoom")
+	check(app.area_id() == 1, "Right browses the next chart at fixed scale")
 	await press_arrow(KEY_LEFT)
-	check(app.area_id() == 0, "Left browses the previous chart at minimum zoom")
+	check(app.area_id() == 0, "Left browses the previous chart at fixed scale")
 	app.closet()
 	app.toggle_wardrobe_grid()
 	check(stage != null and not stage.visible and stage.map_sprite.texture == null, "Leaving the world releases its painting")

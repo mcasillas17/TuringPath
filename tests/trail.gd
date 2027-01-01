@@ -94,6 +94,11 @@ func examine() -> void:
 			await frame("%03d-%s"%[index+1,c.place] if form=="phone" and index==c.start else "")
 			check(app.map_sheet!=null,"Missing map")
 			check(has("dot%d"%index),"The current walk is visible on arrival")
+			var scene := app.painting()
+			var dot := scene.position+scene.size*app.walk_point(index)
+			check(app.field_rect().grow(-36).has_point(dot),"Selected dot clears map controls")
+			if form=="landscape" and c.place=="kirkland" and i<16:
+				check(not app.can_scroll_trail(),"Five Kirkland stops fit even on a short landscape pane")
 			check(not has("dot%d"%(index+app.FRONTIER)),"Walks beyond the rolling frontier are locked")
 			check(app.revealed==floori(i/16.0),"Discoveries stay in the visited place")
 			if index==c.start and form=="phone" and i<16:
@@ -106,7 +111,7 @@ func examine() -> void:
 			if i==1 and index==24:
 				check(app.revealed==0,"Later visits must still be hidden")
 
-			app.magnify(0.1,app.map_area().get_center())
+			try_pinch(app.map_area().get_center())
 			await frame("full-"+c.place if i>=32 and index==c.start and form=="phone" else "")
 			if not app.spread():
 				press("stamps")
@@ -123,8 +128,8 @@ func examine() -> void:
 		app.travel(row[0])
 		app._process(4.0)
 		check(app.screen=="map" and app.selected==row[0],"Automatic return")
-	for z in [0.1,4.0]:
-		app.magnify(z,app.map_area().get_center())
+	for direction in [-1,1]:
+		app.pan_map(Vector2(0,direction*3000))
 		for offset in [Vector2(-500,-400),Vector2(900,750),Vector2(-500,0)]:
 			app.pan_map(offset)
 			await frame("")
@@ -173,11 +178,11 @@ func world_coverage() -> void:
 				check(has("place%d"%id)==(id>=first+10),"Only México %d"%id)
 			check(app.selected==app.chapters[first].start and app.route_index==resume,"Browsing regions never travels")
 			var center := app.world_field().get_center()
-			app.magnify(2.5,center)
+			try_pinch(center)
 			var before := app.world_at
 			app.pan_map(Vector2(-98,-112))
 			await frame("")
-			check(app.world_zoom>1 and app.world_at!=before,"Zoom and pan the world")
+			check(app.world_zoom==1 and app.world_at==before,"Regional map stays fixed")
 			press("locate")
 			await frame("")
 			check(app.world_zoom==1 and app.world_stop==app.find_chapter(resume),"Find Turing")
@@ -246,11 +251,12 @@ func world_coverage() -> void:
 	app._process(.72)
 	await frame("")
 	check(quiet==surface.get_texture().get_image().get_data(),"Quiet maps stay still")
-	app.magnify(1.7,middle)
+	try_pinch(middle)
 	app.begin(middle)
 	app.drag_to(middle-Vector2(120,0))
 	app.release_at(middle-Vector2(120,0))
-	check(app.area_id()==4,"Dragging a magnified subworld never turns a page")
+	check(app.area_id()==5 and app.world_zoom==1,"Swiping still changes areas after a pinch")
+	app.turn_chart(-1)
 	app.open_overview()
 	app.enter_place(11)
 	check(not app.overview and app.world_stop==11,"Inspect Coyoacán with motion off")
@@ -338,8 +344,8 @@ func stroll_coverage() -> void:
 	await frame("leave-home")
 	var before := app.world_at
 	check(has("land") and app.hits.size()==1 and app.world_zoom>1,"Travel takes over the chart")
-	app.pan_world(Vector2(90,80))
-	app.zoom_world(2,app.world_field().get_center())
+	app.pan_map(Vector2(90,80))
+	try_pinch(app.world_field().get_center())
 	app.turn_chart(1)
 	check(before==app.world_at and app.world_stop==1,"Panning and browsing cannot displace the camera")
 	app._process(trip.duration*.25)
@@ -445,7 +451,7 @@ func stamp_coverage() -> void:
 	check(not app.page_open,"Return to phone without an orphaned page")
 	app.arrive(0,false)
 	var original := app.focus_index
-	var original_zoom := app.zoom
+	var original_frame := app.painting()
 	var a := Vector2(91,460)
 	var b := Vector2(287,483)
 	for finger in 2:
@@ -463,21 +469,23 @@ func stamp_coverage() -> void:
 		event.index=finger
 		event.pressed=false
 		app._input(event)
-	check(app.zoom>original_zoom and app.focus_index==original and not app.multitouch and not app.held,"Pinch without selection")
+	check(app.painting()==original_frame and app.focus_index==original and not app.multitouch and not app.held,"Pinch without selection")
 
 func interactions() -> void:
 	fit("phone")
 	app.arrive(21,false)
 	var resume := app.route_index
 	var here := app.map_area().get_center()
-	app.magnify(2.0,here)
+	var extent := app.map_extent()
+	try_pinch(here)
 	var before := app.camera_at
 	app.begin(here)
 	app.drag_to(here+Vector2(-112,64))
 	app.release_at(here+Vector2(-112,64))
-	check(app.camera_at!=before and app.chapter==1 and not app.page_open,"Free pan stays in the park")
+	check(app.map_extent()==extent and app.camera_at.x==before.x and app.camera_at.y!=before.y and app.chapter==1 and not app.page_open,"Only vertical scrolling in the park")
 	check(app.selected==21 and app.route_index==resume,"Browsing leaves both saved positions intact")
-	app.magnify(0.1,here)
+	app.recenter()
+	app._process(.5)
 	await frame("park")
 	press("stamps")
 	app._process(1)
@@ -495,7 +503,7 @@ func interactions() -> void:
 	await frame("")
 	check(app.revealed==2,"Third visit")
 	app.arrive(21,false)
-	app.magnify(0.1,app.map_area().get_center())
+	try_pinch(app.map_area().get_center())
 	await frame("")
 	check(app.revealed==2 and app.sections[app.site_for(540)].start==540,"Old walks keep discoveries")
 	app.open_section(app.site_for(540))
@@ -539,11 +547,12 @@ func park_return() -> void:
 	app.arrive(10,false)
 	await frame("fetch-field")
 	check(has("dot10"),"Fetch Field and Turing visible at entry")
-	app.magnify(.1,app.map_area().get_center())
+	try_pinch(app.map_area().get_center())
 	await frame("overview")
 	var edge := Vector2(-81,348)
-	app.magnify(1.35,edge)
-	check(app.zoom>1,"Map responds to pinch outside the central strip")
+	var view := app.painting()
+	try_pinch(edge)
+	check(app.painting()==view,"Tablet margins do not magnify the map")
 	app.complete.erase(220)
 	app.route_index=220
 	app.start_level(220)
@@ -560,6 +569,31 @@ func park_return() -> void:
 	app.route_index=10
 	app.arrive(10,false)
 	check(app.previous_visit==1 and app.revealed==1,"Pre-map saves retain previously completed visits")
+
+func try_pinch(center: Vector2) -> void:
+	var event := InputEventMagnifyGesture.new()
+	event.position=center
+	event.factor=2.0
+	app._gui_input(event)
+
+func fixed_scale() -> void:
+	fit("phone")
+	app.arrive(0,false)
+	var home := app.painting()
+	try_pinch(app.field_rect().get_center())
+	app.pan_map(Vector2(80,-120))
+	check(app.painting()==home,"Short trail ignores magnification and dragging")
+	app.route_index=0
+	app.preview_stamp(1)
+	app._process(.35)
+	check(app.steps!=null and app.painting()==home,"Turing walks across the lobby while the camera stays still")
+	app._process(5)
+	app.open_section(0)
+	app._process(1)
+	check(app.painting().size==home.size,"Opening Stamps does not zoom")
+	app.close_page()
+	app._process(1)
+	app.goto("title")
 
 func chart_residency() -> void:
 	fit("phone")
@@ -606,6 +640,7 @@ func tour() -> void:
 	app.audio.enabled=false
 	app.set_process(false)
 	app.board.set_process(false)
+	fixed_scale()
 	await chart_residency()
 	await replay_coverage()
 	app.clock=3.4

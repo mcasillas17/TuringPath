@@ -50,6 +50,14 @@ class SafeStaging(unittest.TestCase):
                 package.stage_connected(self.src, self.out, platform, app_id)
         self.assertFalse((self.out / "connected_play.json").exists())
 
+    def test_debug_playtest_stages_an_updatable_offline_package(self):
+        package.stage(package.ROOT, self.out, playtest_build=14, version_name="1.1.0-debug", android_signed=False)
+        options = (self.out / "export_presets.cfg").read_text().split("[preset.1.options]")[1].split("[preset.2]")[0]
+        for line in ('package/unique_name="org.turingpath.game.playtest"', 'version/code=14',
+                     'version/name="1.1.0-debug"', 'package/signed=false', 'permissions/internet=false'):
+            self.assertIn(line, options.splitlines())
+        self.assertFalse((self.out / "connected_play.json").exists())
+
     def test_offline_package(self):
         # Inspect only the package contents. This test does not require a local config.
         files = package.stage(package.ROOT, self.out)

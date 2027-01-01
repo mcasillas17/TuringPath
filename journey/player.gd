@@ -70,10 +70,11 @@ func refresh_layout() -> void:
 		page_open=false
 		page_slide=0.0
 		slide_time=1
+	if screen=="map" or (screen=="directory" and directory_from=="map"):
 		camera_time=1
 		steps=null
-		zoom=overview_zoom()
-		camera_at=framed(walk_point(focus_index),zoom)
+		camera_at=framed(walk_point(focus_index))
+		constrain_camera()
 	layout_board()
 	queue_redraw()
 
@@ -566,8 +567,8 @@ func drag_to(pos: Vector2) -> void:
 	if pressed_at.distance_to(pos)>10:
 		dragging=true
 		held_id=""
-	if dragging and (screen=="world" or (screen=="map" and not page_open)) and map_area().has_point(pressed_at):
-		var change := pos-last_pointer
+	if dragging and can_scroll_trail() and map_area().has_point(pressed_at):
+		var change := Vector2(0,pos.y-last_pointer.y)
 		pan_map(change)
 		velocity=(change*1000/maxi(16,now-ticks)).limit_length(2100) if ambient_motion else Vector2.ZERO
 	last_pointer=pos
@@ -575,11 +576,7 @@ func drag_to(pos: Vector2) -> void:
 
 func swipe(direction: int) -> void:
 	match screen:
-		"world":
-			if world_zoom>1.0:
-				pan_world(Vector2(-70*direction,0))
-			else:
-				turn_chart(direction)
+		"world": turn_chart(direction)
 		"map": open_section(section_id+direction)
 		"directory": turn_page(direction)
 		"album":
@@ -642,9 +639,7 @@ func _gui_input(event: InputEvent) -> void:
 		elif event.pressed and event.button_index in [MOUSE_BUTTON_WHEEL_UP,MOUSE_BUTTON_WHEEL_DOWN]:
 			var direction := 1 if event.button_index==MOUSE_BUTTON_WHEEL_DOWN else -1
 			if screen in ["map","world"]:
-				if event.ctrl_pressed or event.meta_pressed:
-					magnify(1.15 if direction<0 else 0.87,event.position)
-				else:
+				if not event.ctrl_pressed and not event.meta_pressed:
 					pan_map(Vector2(0,direction*65*event.factor))
 			else:
 				swipe(direction)
@@ -653,7 +648,6 @@ func _gui_input(event: InputEvent) -> void:
 		drag_to(event.position)
 		mouse_default_cursor_shape=Control.CURSOR_POINTING_HAND if not pick(event.position).is_empty() else Control.CURSOR_ARROW
 	elif event is InputEventMagnifyGesture and screen in ["map","world"]:
-		magnify(event.factor,event.position)
 		accept_event()
 	elif event is InputEventPanGesture and screen in ["map","world"]:
 		pan_map(-event.delta*13)
@@ -730,11 +724,11 @@ func menu_key(event: InputEventKey) -> bool:
 	return false
 
 func _input(event: InputEvent) -> void:
-	# Use Godot’s single-touch mouse emulation for ordinary taps so the
-	# board and menus share one input path. Handle two-finger zoom here.
+	# Cancel the emulated pointer when a second finger lands. A pinch
+	# must not activate the dot or swipe the chart on release.
 	if event is InputEventScreenTouch:
 		if event.pressed:
-			fingers[event.index]=event.position
+			fingers[event.index]=true
 		else:
 			fingers.erase(event.index)
 		if fingers.size()>=2 and screen in ["map","world"]:
@@ -744,18 +738,6 @@ func _input(event: InputEvent) -> void:
 			held_id=""
 		elif fingers.is_empty():
 			multitouch=false
-	elif event is InputEventScreenDrag:
-		var points := fingers.values()
-		fingers[event.index]=event.position
-		if multitouch and points.size()==2 and fingers.size()==2 and screen in ["map","world"]:
-			var new_points := fingers.values()
-			var distance: float = points[0].distance_to(points[1])
-			var center: Vector2 = (new_points[0]+new_points[1])*0.5
-			var inverse := get_global_transform_with_canvas().affine_inverse()
-			var anchor := inverse*center
-			if map_area().has_point(anchor):
-				magnify(new_points[0].distance_to(new_points[1])/maxf(1,distance),anchor)
-				pan_map(anchor-inverse*((points[0]+points[1])*.5))
 
 func _unhandled_input(event: InputEvent) -> void:
 	if event.is_action_pressed("ui_back") or (event is InputEventKey and event.pressed and not event.echo and event.keycode==KEY_ESCAPE):

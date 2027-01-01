@@ -1,11 +1,14 @@
 class_name TrailMapView
 extends "res://journey/world.gd"
 
-## The preview can move freely. Only starting a puzzle writes the last walk.
+## The trail scrolls vertically. Only starting a puzzle writes the last walk.
 const Footpath := preload("res://journey/footpath.gd")
 var route: Dictionary
 const Landmarks := preload("res://journey/landmarks.gd")
 const Atmosphere := preload("res://journey/atmosphere.gd")
+# At 78% the 61-unit bottom inset still gives a selected 60-unit dot
+# more than 17 units of clearance on compact layouts.
+const MIN_TRAIL_SCALE := 0.78
 var map_sheet: Texture2D
 var panel_uv := Rect2()
 var map_key := ""
@@ -15,8 +18,6 @@ var revealed := 0
 var previous_visit := 0
 var camera_at := Vector2(.5,.5)
 var camera_from := Vector2.ZERO
-var zoom_from := 1.0
-var target_zoom := 1.0
 var target_at := Vector2.ZERO
 var camera_time := 1.0
 var steps: Stroll
@@ -24,7 +25,6 @@ var page_open := false
 var page_slide := 0.0
 var slide_from := 0.0
 var slide_time := 1.0
-var return_zoom := 1.0
 var _last_dot := -1
 
 func current_section() -> Dictionary:
@@ -84,13 +84,12 @@ func goto(view: String) -> void:
 	camera_time=1
 	steps=null
 	_last_dot=-1
-	zoom=overview_zoom()
-	camera_at=framed(walk_point(focus_index),zoom)
+	camera_at=framed(walk_point(focus_index))
 	constrain_camera()
 	if after_win and selected!=focus_index:
 		camera_at=origin
 		constrain_camera()
-		ease_camera(walk_point(focus_index),zoom,origin)
+		ease_camera(walk_point(focus_index),origin)
 
 func arrive(index: int, play: bool) -> void:
 	# A directory selection can replace the current painting, unlike Back.
@@ -144,9 +143,6 @@ func site_for(index: int) -> int:
 func walk_point(index: int) -> Vector2:
 	return route.points[index-chapters[chapter].start]
 
-func overview_zoom() -> float:
-	return 1.0
-
 func open_section(id: int) -> void:
 	if id<0 or id>=sections.size() or sections[id].visit>revealed:
 		return
@@ -156,7 +152,6 @@ func open_section(id: int) -> void:
 		say("Unlocks after walk %d"%site.start)
 		return
 	if not page_open and not spread():
-		return_zoom=zoom
 		slide_page(true)
 	var origin := walk_point(focus_index)
 	if site.chapter!=chapter:
@@ -169,7 +164,7 @@ func open_section(id: int) -> void:
 	var aim := walk_point(focus_index)
 	if not spread():
 		aim.y-=.05
-	ease_camera(aim,1.2,origin)
+	ease_camera(aim,origin)
 	queue_redraw()
 
 func slide_page(show: bool) -> void:
@@ -181,7 +176,7 @@ func slide_page(show: bool) -> void:
 
 func close_page() -> void:
 	slide_page(false)
-	ease_camera(walk_point(focus_index),return_zoom,walk_point(focus_index))
+	ease_camera(walk_point(focus_index),walk_point(focus_index))
 	queue_redraw()
 
 func preview_stamp(index: int) -> void:
@@ -191,7 +186,7 @@ func preview_stamp(index: int) -> void:
 	focus_index=index
 	_last_dot=-1
 	section_id=site_for(index)
-	ease_camera(walk_point(index),target_zoom if steps else zoom,origin)
+	ease_camera(walk_point(index),origin)
 
 func tap_dot(index: int) -> void:
 	if index==focus_index and _last_dot==index and not page_open and steps==null:
@@ -220,14 +215,15 @@ func locked_dot_at(pos: Vector2) -> int:
 func recenter() -> void:
 	if page_open:
 		close_page()
-	ease_camera(walk_point(focus_index),overview_zoom(),walk_point(focus_index))
+	else:
+		ease_camera(walk_point(focus_index),walk_point(focus_index))
 
-func framed(target: Vector2, scale_to: float) -> Vector2:
+func framed(target: Vector2) -> Vector2:
 	# When centering on a walk, prefer a break between numbers at the
-	# top and bottom of the view. Never snap a manual pan or pinch.
+	# top and bottom of the view. Keep the selected dot clear of the controls.
 	if page_open:
 		return target
-	var height := map_extent().y*scale_to/zoom
+	var height := map_extent().y
 	var radius := (map_area().size.y-(98 if spread() else 178))*.5
 	var edge := minf(.5,radius/height)
 	var aim := clampf(target.y,edge,1.0-edge)
@@ -235,6 +231,8 @@ func framed(target: Vector2, scale_to: float) -> Vector2:
 	var least := INF
 	for delta in [0,-12,12,-24,24,-36,36,-48,48,-60,60]:
 		var y := clampf(aim+delta/height,edge,1.0-edge)
+		if absf(target.y-y)*height>radius-40:
+			continue
 		var cost := absf(delta)*.09
 		for p: Vector2 in route.points:
 			var gap := absf(absf(p.y-y)*height-radius)
@@ -246,11 +244,9 @@ func framed(target: Vector2, scale_to: float) -> Vector2:
 				break
 	return Vector2(target.x,best)
 
-func ease_camera(target: Vector2, scale_to: float, origin: Vector2) -> void:
+func ease_camera(target: Vector2, origin: Vector2) -> void:
 	camera_from=camera_at
-	zoom_from=zoom
-	target_zoom=scale_to
-	target_at=framed(target,scale_to)
+	target_at=framed(target)
 	steps=null
 	var first: int=route.points.find(origin)
 	var last: int=focus_index-chapters[chapter].start
@@ -264,15 +260,21 @@ func ease_camera(target: Vector2, scale_to: float, origin: Vector2) -> void:
 	velocity=Vector2.ZERO
 	if not ambient_motion:
 		camera_at=target_at
-		zoom=scale_to
 		constrain_camera()
 	queue_redraw()
 
 func map_extent() -> Vector2:
 	var pane := map_area()
-	var width := maxf(pane.size.x,364)
-	var depth: float=route.depth*clampf(width/432,.91,1.35)
-	return Vector2(width,maxf(pane.size.y-(98 if spread() else 178),depth))*zoom
+	# Use the closed stamp book height so opening it never scales the trail.
+	# Allow compact bends on short maps while keeping numbers separated.
+	var height := pane.size.y-(98 if spread() else 178)
+	var depth: float=route.depth
+	if depth*MIN_TRAIL_SCALE>height:
+		height=maxf(height,depth*clampf(pane.size.x/432,.91,1.35))
+	return Vector2(pane.size.x,height)
+
+func can_scroll_trail() -> bool:
+	return screen=="map" and not page_open and page_slide==0 and map_extent().y>field_rect().size.y+0.5
 
 func constrain_camera() -> void:
 	var half := (field_rect().size*.5/map_extent()).min(HALF)
@@ -283,28 +285,13 @@ func painting() -> Rect2:
 	return Rect2((field_rect().get_center()-extent*camera_at).round(),extent.round())
 
 func pan_map(delta: Vector2) -> void:
-	if screen=="world":
-		pan_world(delta)
-		return
-	if page_open:
+	if is_zero_approx(delta.y) or not can_scroll_trail():
 		return
 	camera_time=1
 	steps=null
-	camera_at-=delta/map_extent()
+	camera_at.y-=delta.y/map_extent().y
 	constrain_camera()
 	queue_redraw()
-
-func magnify(factor: float, anchor: Vector2) -> void:
-	if screen=="world" and map_area().has_point(anchor):
-		zoom_world(factor,anchor)
-		return
-	if page_open or not map_area().has_point(anchor):
-		return
-	var before := zoom
-	zoom=clampf(zoom*factor,1.0,2.45)
-	velocity=Vector2.ZERO
-	var offset := anchor-field_rect().get_center()
-	pan_map(offset*(1.0-zoom/before))
 
 func advance_trail(delta: float, captured: bool) -> void:
 	if slide_time<1.0:
@@ -318,14 +305,12 @@ func advance_trail(delta: float, captured: bool) -> void:
 			var follow := smoothstep(0,.35,steps.time)
 			var arrive_at := smoothstep(steps.duration+steps.lead-.13,steps.duration+steps.lead+steps.settle,steps.time)
 			camera_at=camera_from.lerp(steps.focus,follow).lerp(target_at,arrive_at)
-			zoom=lerpf(lerpf(zoom_from,maxf(target_zoom,1.22),follow),target_zoom,arrive_at)
 			if camera_time>=1:
 				steps=null
 		else:
 			camera_time=minf(1.0,camera_time+delta/.39)
 			var progress := smoothstep(0,1,camera_time)
 			camera_at=camera_from.lerp(target_at,progress)
-			zoom=lerpf(zoom_from,target_zoom,progress)
 		constrain_camera()
 		queue_redraw()
 	if not captured and velocity.length()>4:
@@ -340,7 +325,7 @@ func scenery_rect() -> Rect2:
 	var width := map_width()
 	var bounds := map_area()
 	var height := maxf(width*1.30,bounds.size.y+100)
-	var extent := Vector2(width,height)*(1.04+.34*(zoom-1))
+	var extent := Vector2(width,height)*1.04
 	var center := bounds.get_center()+(HALF-camera_at)*(extent-bounds.size)
 	return Rect2((center-extent*.5).round(),extent.round())
 
