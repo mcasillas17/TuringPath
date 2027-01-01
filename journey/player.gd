@@ -19,6 +19,8 @@ func _ready() -> void:
 	load_route()
 	ambient_motion=bool(profile.get_value("motion","ambient",true))
 	travel_motion=bool(profile.get_value("motion","travel",true))
+	music_enabled=bool(profile.get_value("audio","music",true))
+	haptics_enabled=bool(profile.get_value("audio","haptics",true))
 	board.ambient_motion=ambient_motion
 	board.travel_motion=travel_motion
 	add_child(board)
@@ -27,6 +29,9 @@ func _ready() -> void:
 	board.changed.connect(board_event)
 	add_child(audio)
 	audio.enabled=bool(profile.get_value("audio","effects",true))
+	if get_tree() and get_tree().current_scene != null:
+		audio.music_enabled=music_enabled
+		audio.set_place("park")
 	level_chosen.connect(start_level)
 	view_requested.connect(request)
 	resized.connect(layout_board)
@@ -54,6 +59,19 @@ func toggle_setting(key: String) -> void:
 	match key:
 		"sound":
 			request("sound")
+		"music":
+			music_enabled=not music_enabled
+			profile.set_value("audio","music",music_enabled)
+			save_profile()
+			if get_tree() and get_tree().current_scene != null:
+				audio.music_enabled=music_enabled
+				if music_enabled:
+					audio.set_place(course.get("place","park") if not course.is_empty() else "park")
+		"haptics":
+			haptics_enabled=not haptics_enabled
+			profile.set_value("audio","haptics",haptics_enabled)
+			save_profile()
+			haptic(14, 0.4)
 		"ambient":
 			ambient_motion=not ambient_motion
 			board.ambient_motion=ambient_motion
@@ -89,52 +107,91 @@ func _open_privacy() -> void:
 		say("Visit " + url)
 
 func settings_view() -> void:
-	# Treat settings as a page of the journal, with one hit area per row.
+	# Compact, cleanly grouped settings journal with audio, haptics, motion,
+	# session-only tabletop note, cloud account sync, and open-source licenses.
 	scenery("home")
 	box(view_rect(),Color("102a3085"))
-	var head := Vector2(216,51)
-	var area := Rect2(16,105,400,size.y-212)
+	var rows := [
+		["sound","Sound effects","Paws, barks and passing traffic",audio.enabled,"toggle"],
+		["music","Cozy music","Soft regional guitar and marimba",music_enabled,"toggle"],
+		["haptics","Haptics","Gentle mobile tap and landing feedback",haptics_enabled,"toggle"],
+		["ambient","Ambient motion","Wags, scenery and menu animations",ambient_motion,"toggle"],
+		["travel","Travel animations","Map walks, flights and crossings",travel_motion,"toggle"],
+		["fold","Tabletop layout","Portrait board on top (this session)",tabletop,"toggle"],
+		["account","Account & sync",_account_subtitle(),_account_signed_in(),"nav"]
+	]
+	var head := Vector2(216,46)
+	var row_h := clampf((size.y - (20.0 if compact() else 188.0) - 16.0) / rows.size(), 54.0, 74.0)
+	var card_h := rows.size() * row_h + 16.0
+	var area := Rect2(16, 90 + maxf(0.0, (size.y - 184.0 - card_h) * 0.35), 400, card_h)
 	if compact():
 		head=extra_pane.get_center()-Vector2(0,126)
-		area=Rect2(16,9,400,size.y-23)
-		note_sign("Changes apply right away",head+Vector2(0,249),extra_pane.size.x-28,28)
+		area=Rect2(16, maxf(4.0, (size.y - card_h) * 0.5), 400, card_h)
+		button(centered(head+Vector2(0,224),Vector2(minf(260,extra_pane.size.x-36),52)),"Licenses","licenses",goto.bind("licenses"),CREAM,"book",28)
 	var span := minf(extra_pane.size.x,410) if compact() else 410.0
 	square(head.x-span/2+32,head.y,"back",goto.bind("title"))
 	title_sign("Settings",head+Vector2(15,0),minf(span-114,264))
-	var rows := [
-		["sound","Sound effects","Paws, barks and passing traffic",audio.enabled,"toggle"],
-		["ambient","Ambient motion","Wags, scenery and menu animations",ambient_motion,"toggle"],
-		["travel","Travel animations","Map walks, flights and crossings",travel_motion,"toggle"],
-		["fold","Tabletop layout","In portrait, keep the board on top",tabletop,"toggle"],
-		["account","Account & sync",_account_subtitle(),_account_signed_in(),"nav"]
-	]
-	plaque(area,CREAM)
-	var height := (area.size.y-16)/rows.size()
+	paper_card(area)
 	for i in rows.size():
 		var row: Array=rows[i]
 		var on: bool=row[3]
-		var r := Rect2(24,area.position.y+8+i*height,384,height)
+		var r := Rect2(24,area.position.y+8+i*row_h,384,row_h)
 		if held_id==row[0]:
 			cut(r.grow(-3),Color("eddbac"),5)
 		if i>0:
-			box(Rect2(41,r.position.y,350,2),SEAM)
-		var y := r.get_center().y-clampf(height*0.16,13,20)
-		left_text(row[1],43,y,32,230,DEEP,TITLE)
-		left_text(row[2],43,r.get_center().y+clampf(height*0.21,19,29),18,351,PLUM)
+			box(Rect2(40,r.position.y,352,1),SEAM)
+		var y := r.get_center().y-clampf(row_h*0.18,10,15)
+		left_text(row[1],40,y,26 if row_h<64 else 30,232,DEEP,TITLE)
+		left_text(row[2],40,r.get_center().y+clampf(row_h*0.21,13,18),14 if row_h<64 else 15,352,PLUM,SANS)
 		if row[4]=="nav":
-			var badge := centered(Vector2(341,y),Vector2(101,39))
-			cut(badge,EMERALD if on else DEEP,10)
-			small("Synced" if on else "Open",333,y,17,74,WHITE)
-			glyph("next",Vector2(377,y),1.4,YELLOW)
+			var badge := centered(Vector2(342,y+2),Vector2(96,35))
+			cut(badge,EMERALD if on else DEEP,9)
+			small("Synced" if on else "Open",334,y+2,15,72,WHITE)
+			glyph("next",Vector2(376,y+2),1.3,YELLOW)
 			touch(r,row[0],goto.bind("account"))
 		else:
-			var control := centered(Vector2(341,y),Vector2(101,41))
-			cut(control,EMERALD if on else Color("655052"),10)
-			small("On" if on else "Off",324 if on else 358,y,18,49,WHITE)
-			cut(centered(Vector2(370 if on else 312,y),Vector2(30,29)),PARCHMENT,6)
+			var control := centered(Vector2(342,y+2),Vector2(96,35))
+			cut(control,EMERALD if on else Color("655052"),9)
+			small("On" if on else "Off",325 if on else 358,y+2,15,46,WHITE)
+			cut(centered(Vector2(369 if on else 315,y+2),Vector2(28,25)),PARCHMENT,6)
 			touch(r,row[0],toggle_setting.bind(row[0]))
 	if not compact():
-		button(Rect2(76,size.y-78,280,54),"Done","done",goto.bind("title"),GOLD,"check",32)
+		var foot_y := size.y - 54.0
+		button(Rect2(20,foot_y-27,168,54),"Licenses","licenses",goto.bind("licenses"),CREAM,"book",28)
+		button(Rect2(202,foot_y-27,210,54),"Done","done",goto.bind("title"),GOLD,"check",32)
+
+func licenses_view() -> void:
+	scenery("home")
+	box(view_rect(),Color("102a3095"))
+	square(41,46,"back",goto.bind("settings"))
+	title_sign("Licenses",Vector2(226,46),276,40)
+	var area := Rect2(16,100,400,size.y-188)
+	paper_card(area)
+	var lines := [
+		["Typography (SIL OFL 1.1)", true],
+		["Jersey 10 · The Soft Type Project Authors", false],
+		["Pixelify Sans · Stefie Justprince", false],
+		["Nunito · Vernon Adams & Jacques Le Bailly", false],
+		["", false],
+		["Game Engine (MIT License)", true],
+		["Built with Godot Engine 4.7.2", false],
+		["Full license notices ship in art/type/.", false],
+		["", false],
+		["Turing Path", true],
+		["Offline puzzle journey · 840 walks", false],
+		["All saves stay locally on this device.", false]
+	]
+	var y := area.position.y + 32.0
+	var step := minf(34.0, (area.size.y - 44.0) / lines.size())
+	for item: Array in lines:
+		var text: String = item[0]
+		if not text.is_empty():
+			if item[1]:
+				left_text(text, 38, y, 28, 356, DEEP, TITLE)
+			else:
+				left_text(text, 38, y, 16, 356, PLUM, SANS)
+		y += step
+	button(Rect2(96,size.y-72,240,52),"Back","done",goto.bind("settings"),GOLD,"back",30)
 
 func account_view() -> void:
 	scenery("kirkland")
@@ -228,8 +285,9 @@ func goto(view: String) -> void:
 		# The title stays in place behind the question.
 		entering=false
 	focus_id=""
-	board.visible=view in ["walk","lost"]
-	board.frozen=view=="lost"
+	board.visible=view in ["walk","lost","confirm"]
+	board.frozen=view in ["lost","confirm"]
+	board.mouse_filter=Control.MOUSE_FILTER_IGNORE if view=="confirm" else Control.MOUSE_FILTER_STOP
 	if board.visible:
 		layout_board()
 	if name_box and view!="profile":
@@ -238,6 +296,15 @@ func goto(view: String) -> void:
 		audio.play("travel")
 	if view=="title":
 		outfit=book.outfit(false)
+	if get_tree() and get_tree().current_scene != null and audio.music_enabled:
+		if view in ["walk","lost","won"] and not course.is_empty():
+			audio.set_place(course.place)
+		elif view=="map" and not map_key.is_empty():
+			audio.set_place(map_key)
+		elif view=="world" and world_stop<chapters.size():
+			audio.set_place(chapters[world_stop].place)
+		elif view=="title":
+			audio.set_place("park")
 
 func request(view: String) -> void:
 	match view:
@@ -252,8 +319,10 @@ func request(view: String) -> void:
 		_: goto(view)
 
 func _needs_idle_redraw() -> bool:
+	# Keep 100% static screens at 0 Hz (battery/low-processor friendly), while
+	# letting active ambient petals, glints, and butterflies run smoothly at ~55 fps.
 	match screen:
-		"settings","account","delete_confirm","directory","confirm","card","lost":
+		"settings","licenses","account","delete_confirm","directory","confirm","card","lost":
 			return false
 		"walk":
 			if not ambient_motion or board.riding:
@@ -278,24 +347,23 @@ func _needs_idle_redraw() -> bool:
 			var first := guide_page*3
 			for i in range(first,mini(first+3,tips.size())):
 				if tips[i][0] in ["flag","exit","lift"]:
-					return clock-last_redraw>=0.075
+					return clock-last_redraw>=0.018
 			return false
 		"won":
 			if not ambient_motion:
 				return false
 			if age<1.65:
-				return clock-last_redraw>=0.075
+				return clock-last_redraw>=0.018
 			return idle_pose()!=_last_idle_pose
 		"closet":
-			if not ambient_motion:
+			if wardrobe_grid or not ambient_motion:
 				return false
 			var style: String=Designs.BANDANAS.keys()[wardrobe_index]
-			if style not in book.unlocked and not (style=="snow"):
-				# Locked non-snow closet view only drifts gentle flecks; throttle slower when ambient_motion is on.
-				return clock-last_redraw>=0.075
-			return clock-last_redraw>=0.075
+			if style not in book.unlocked and style!="snow":
+				return false
+			return clock-last_redraw>=0.018
 		_:
-			return ambient_motion and clock-last_redraw>=0.075
+			return ambient_motion and clock-last_redraw>=0.018
 
 func _process(delta: float) -> void:
 	clock+=delta
@@ -337,6 +405,7 @@ func _draw() -> void:
 	match screen:
 		"title","quit": title_view()
 		"settings": settings_view()
+		"licenses": licenses_view()
 		"account": account_view()
 		"delete_confirm": delete_confirm_view()
 		"confirm": confirm_view()
@@ -351,7 +420,7 @@ func _draw() -> void:
 		"walk": walk_view()
 		"lost","won": result_view()
 		"flight","ride": travel_view()
-	if spread() and not compact() and screen not in ["confirm","delete_confirm","walk","lost","won","title","quit","flight","ride","profile","closet","map","world","card"]:
+	if spread() and not compact() and screen not in ["confirm","delete_confirm","walk","lost","won","title","quit","flight","ride","profile","closet","map","world","card","licenses"]:
 		companion()
 	if not focus_id.is_empty():
 		for hit: Dictionary in hits:
@@ -512,6 +581,12 @@ func system_back() -> void:
 func back() -> void:
 	match screen:
 		"title": return
+		"licenses": goto("settings")
+		"closet":
+			if wardrobe_grid:
+				toggle_wardrobe_grid()
+			else:
+				goto("title")
 		"world": world_back()
 		"map":
 			if page_open:
@@ -587,6 +662,27 @@ func _input(event: InputEvent) -> void:
 			back()
 			get_viewport().set_input_as_handled()
 		elif screen!="profile":
+			# Desktop keyboard board play: Arrows/WASD/Space/Enter control Turing,
+			# 1-3 trigger collected powers, R restarts, H/? opens Field Guide.
+			if screen=="walk" and focus_id.is_empty():
+				if event.keycode==KEY_R and not board.busy():
+					leave_attempt(true)
+					get_viewport().set_input_as_handled()
+					return
+				if event.keycode in [KEY_H, KEY_QUESTION] and not board.busy():
+					guide("walk",course,board.floor_id,board.run)
+					get_viewport().set_input_as_handled()
+					return
+				if event.keycode in [KEY_1, KEY_2, KEY_3]:
+					var types := walk_powers()
+					var idx: int = int(event.keycode) - int(KEY_1)
+					if idx >= 0 and idx < types.size():
+						power_pressed(types[idx])
+						get_viewport().set_input_as_handled()
+						return
+				if board.handle_key(event):
+					get_viewport().set_input_as_handled()
+					return
 			if menu_key(event):
 				get_viewport().set_input_as_handled()
 				return

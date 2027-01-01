@@ -20,8 +20,13 @@ static var _boats := {}
 
 static func draw(scene: Control, place: String, t: float) -> void:
 	var k := minf(scene.size.x/288.0,scene.size.y/204.0)
-	Places.backdrop(scene,Rect2(Vector2.ZERO,scene.size),place,0.18)
-	if place in ["xochimilco","alki","kirkland","bainbridge","orcas"]:
+	var water := place in ["xochimilco","alki","kirkland","bainbridge","orcas"]
+	# Crop Xochimilco to its lower reflective canal (1.0) and Bainbridge/coastal
+	# crossings to open sea/sky (0.0) so static background vessels never collide.
+	var bg_place := "orcas" if place == "bainbridge" else place
+	var anchor := 1.0 if place == "xochimilco" else (0.0 if water else 0.18)
+	Places.backdrop(scene,Rect2(Vector2.ZERO,scene.size),bg_place,anchor)
+	if water:
 		cross_water(scene,place,t,k)
 	else:
 		cross_land(scene,place,t,k)
@@ -151,16 +156,24 @@ static func cross_water(scene: Control, place: String, t: float, k: float) -> vo
 	var origin := scene.size*0.5
 	var waterline := origin.y+48*k
 	var width := scene.size.x
-	# Keep the painted canal, lilies and reflected trees under the boat.
-	# The other coast pictures have dry land here, so bring the tide up
-	# over it gradually rather than cutting across the entire horizon.
-	var depth := scene.size.y-waterline
-	var tint := Color("0c5967" if canal else WATER)
-	for strip in 32:
-		var y := waterline+depth*strip/32.0
-		var amount := smoothstep(0,0.45,strip/32.0)
-		tint.a = lerpf(0.03,0.29,amount) if canal else lerpf(0.46,0.94,amount)
-		scene.draw_rect(Rect2(0,floorf(y),width,ceilf(y+depth/32.0)-floorf(y)),tint)
+	# Smoothly blend shimmering water over the lower canal/sound.
+	var horizon := waterline - 16.0*k
+	var depth := scene.size.y-horizon
+	var tint := Color("147b75" if canal else WATER)
+	for strip in 36:
+		var y := horizon+depth*strip/36.0
+		var amount := smoothstep(0,0.40,strip/36.0)
+		tint.a = lerpf(0.0,0.45 if canal else 0.92,amount)
+		scene.draw_rect(Rect2(0,floorf(y),width,ceilf(y+depth/36.0)-floorf(y)),tint)
+	if canal:
+		for i in 10:
+			var lx := fposmod(i*63.0*k-26*k*t,width)
+			var ly := waterline+(18+(i%4)*17)*k
+			if ly < scene.size.y - 6*k:
+				scene.draw_circle(Vector2(lx,ly),5*k,Color("1a6c50"))
+				scene.draw_circle(Vector2(lx-k,ly-k),3.2*k,Color("4aa963"))
+				if i%3==0:
+					scene.draw_circle(Vector2(lx,ly-k),2*k,Color("ffbe38"))
 	# Small moving flecks in the current and a pale wake behind the hull.
 	for i in 72:
 		var x := fposmod(i*71.0*k-55*k*t,width)

@@ -2,7 +2,10 @@ extends "res://game/illustration.gd"
 ## A single virtual width for phone and desktop. Cut-corner buttons, printed
 ## signs and tiny icons are drawn on the same pixel grid as the board art.
 const Places := preload("res://game/places.gd")
+const Icons := preload("res://journey/ui_icons.gd")
 const TITLE := preload("res://art/type/Jersey10-Regular.ttf")
+const SANS := preload("res://art/type/Nunito-SemiBold.ttf")
+const SANS_BOLD := preload("res://art/type/Nunito-Bold.ttf")
 const SPRUCE := Color("103e3b")
 const PARCHMENT := Color("fff4d7")
 const SEAM := Color("e4c48d")
@@ -23,30 +26,7 @@ const BLUE := [Color("285990"),Color("699bbc"),Color("243e69")]
 const CREAM := [PARCHMENT,Color("fffdf0"),Color("d5aa78")]
 const WOOD := [Color("975032"),Color("c78047"),Color("6a3531")]
 const ROSE := [Color("aa3540"),Color("e47566"),Color("772738")]
-const ICONS := {
-	"back":["    ##     ","   ###     ","  ###      "," ###       ","###########","###########"," ###       ","  ###      ","   ###     ","    ##     "],
-	"prev":["     ##","    ###","   ### ","  ###  "," ###   ","###    "," ###   ","  ###  ","   ### ","    ###","     ##"],
-	"next":["##     ","###    "," ###   ","  ###  ","   ### ","    ###","   ### ","  ###  "," ###   ","###    ","##     "],
-	"play":["##       ","####     ","#####    ","#######  ","#########","#########","#######  ","#####    ","####     ","##       "],
-	"pause":["####  ####","####  ####","####  ####","####  ####","####  ####","####  ####","####  ####","####  ####","####  ####","####  ####"],
-	"again":["     ####   ","##  ######  ","## ###  ### ","#####    ###","####      ##","######    ##","          ##","          ##"," ##      ###"," ###    ### ","  ########  ","    ####    "],
-	"sound":["    ##    #  ","   ###     # ","  ####  #   #","######   #  #","######   #  #","######   #  #","  ####  #   #","   ###     # ","    ##    #  "],
-	"quiet":["    ##       ","   ###       ","  ####  #   #","######   # # ","######    #  ","######   # # ","  ####  #   #","   ###       ","    ##       "],
-	"lock":["   #####   ","  ##   ##  "," ##     ## "," ##     ## ","###########","###########","####   ####","##### #####","##### #####","###########"," ######### "],
-	"check":["          ##","         ###","        ### ","       ###  ","##    ###   ","###  ###    "," ######     ","  ####      ","   ##       "],
-	"close":["##      ##","###    ###"," ###  ### ","  ######  ","   ####   ","   ####   ","  ######  "," ###  ### ","###    ###","##      ##"],
-	"home":["     #     ","    ###    ","   #####   ","  #######  "," ######### ","###########"," ######### "," ###   ### "," ###   ### "," ###   ### "],
-	"help":["  ######  "," ######## ","###    ###","       ###","     #### ","    ###   ","    ##    ","          ","    ##    ","    ##    "],
-	"settings":["     ###     ","  ## ### ##  "," ########### "," ########### ","  ###   ###  ","####     ####","####     ####","####     ####","  ###   ###  "," ########### "," ########### ","  ## ### ##  ","     ###     "],
-	"fold":["###########","#         #","#         #","#         #","###########","           ","###########","#         #","#         #","#         #","###########"],
-	"cross":["   ##   ","   ##   ","   ##   ","########","########","   ##   ","   ##   ","   ##   "],
-	"map":["    #       p","  YY#GG   pp#"," YYY#GGG#ppp#","#YYY#GGo#ppp#","#YYo#GoG#ppp#","#YoY#oGG#pWp#","#YYY#GGG#pWp#","#YYY#GGG#ppp#","#YY #GGG#pp #","#   # GG#   #","        #    "],
-	"scarf":["  #########  ","##rrrRRRRRr##","#RrrrrrrrrrR#"," #rrWrWrWrR# "," #RrWWWWWrR# ","  #rRWWWrR#  ","   #rrWrR#   ","    #rrR#    ","     #R#     ","      #      "],
-	"book":["  #########  "," #WWWWWWWWW# ","#bbbbbbbbbb##","#b#bbbbbbbbW#","#b#brrbrrbbW#","#b#brrrrrbbW#","#b#bbrrrbbbW#","#b#bbbrbbbbW#","#b#bbbbbbbbW#","#bbbbbbbbbb# "," ##########  "],
-	"sun":["      Y      ","  Y   Y   Y  ","   Y     Y   ","     YYY     ","    YWWYY    ","   YWWYYYY   ","YY YYYYYYY YY","   YYYYYYY   ","    YYYYY    ","     YYY     ","   Y     Y   ","  Y   Y   Y  ","      Y      "],
-	"heart":["  ###   ###  "," #rrr# #rrr# ","#rWWrr#rrrrr#","#rWrrrrrrrrr#","#rrrrrrrrrrR#"," #rrrrrrrrR# ","  #rrrrrrR#  ","   #rrrrR#   ","    #rrR#    ","     #R#     ","      #      "],
-	"share":["     ##     ","    ####    ","   ######   ","  ###  ###  ","   # ## #   ","     ##     ","##   ##   ##","##   ##   ##","##        ##","############","############"]
-}
+const SLATE := [Color("d9d2c0"),Color("f2ebdb"),Color("a29682")]
 const PALETTE := {"r":CORAL,"R":Color("ac3848"),"G":Color("67c675"),"p":Color("66cfe2"),"o":Color("953b33"),"W":WHITE,"Y":YELLOW,"b":Color("da8644")}
 signal layout_requested
 var extra_pane := Rect2()
@@ -55,6 +35,8 @@ var world_rect := Rect2()
 var tabletop := false
 var ambient_motion := true
 var travel_motion := true
+var music_enabled := true
+var haptics_enabled := true
 
 func spread() -> bool:
 	return extra_pane.has_area()
@@ -106,7 +88,8 @@ func tack(p: Vector2) -> void:
 # retain the much quieter enamel surface.
 func trail_sign(r: Rect2, studs := true) -> void:
 	var lip := Rect2(r.position,r.size+Vector2(0,4))
-	cut(Rect2(lip.position+Vector2(0,4),lip.size),Color("24152e55"),11)
+	cut(Rect2(lip.position+Vector2(0,6),lip.size+Vector2(0,2)),Color("1a10262b"),12)
+	cut(Rect2(lip.position+Vector2(0,3),lip.size),Color("24152e52"),11)
 	cut(lip,NIGHT,11)
 	cut(lip.grow(-3),Color("8f4831"),9)
 	cut(r.grow(-3),Color("e0a254"),9)
@@ -138,7 +121,25 @@ func stamp(rows: Array, center: Vector2, unit: float, ink := NIGHT) -> void:
 	draw_texture_rect(_stamp_cache[key],Rect2((center-span*0.5).round(),span),false)
 
 func glyph(key: String, center: Vector2, unit := 2.0, ink := NIGHT) -> void:
-	stamp(ICONS[key],center,unit,ink)
+	var d := roundf(unit * 11.5)
+	draw_texture_rect(Icons.icon(key, ink), centered(center.round(), Vector2.ONE * d), false)
+
+func haptic(duration_ms := 14, amplitude := 0.35) -> void:
+	if haptics_enabled and OS.has_feature("mobile"):
+		Input.vibrate_handheld(duration_ms, amplitude)
+
+func warm_vignette(rect: Rect2, strength := 0.22) -> void:
+	# Subtle golden top-left light wash + soft edge darkening tying UI/board to scenery.
+	var strip := maxf(18.0, minf(rect.size.x, rect.size.y) * 0.085)
+	for i in 4:
+		var t := (4 - i) / 4.0
+		var inset := strip * i * 0.55
+		var shade := Color(0.08, 0.05, 0.14, strength * 0.22 * t)
+		box(Rect2(rect.position.x, rect.position.y + inset, rect.size.x, strip * 0.55), shade)
+		box(Rect2(rect.position.x, rect.end.y - inset - strip * 0.55, rect.size.x, strip * 0.55), shade)
+		box(Rect2(rect.position.x + inset, rect.position.y, strip * 0.55, rect.size.y), Color(shade.r, shade.g, shade.b, shade.a * 0.65))
+		box(Rect2(rect.end.x - inset - strip * 0.55, rect.position.y, strip * 0.55, rect.size.y), Color(shade.r, shade.g, shade.b, shade.a * 0.65))
+	box(Rect2(rect.position, Vector2(rect.size.x, rect.size.y * 0.22)), Color(1.0, 0.94, 0.72, strength * 0.14))
 
 static var _fit_cache := {}
 
@@ -149,8 +150,8 @@ func _fit_type(font: Font, value: String, pts: int, width: float) -> int:
 	var actual := pts
 	var measured := font.get_string_size(value,HORIZONTAL_ALIGNMENT_LEFT,-1,actual).x
 	if measured > width and width > 0:
-		actual = clampi(floori(actual * width / measured) + 1, 12, pts)
-		while actual > 12 and font.get_string_size(value,HORIZONTAL_ALIGNMENT_LEFT,-1,actual).x > width:
+		actual = clampi(floori(actual * width / measured) + 1, 11, pts)
+		while actual > 11 and font.get_string_size(value,HORIZONTAL_ALIGNMENT_LEFT,-1,actual).x > width:
 			actual -= 1
 	if _fit_cache.size() >= 512:
 		_fit_cache.clear()
@@ -174,12 +175,11 @@ func lettering(value: String, center: Vector2, pts: int, width: float, ink := WH
 	_print_line(font,value,center-Vector2(width*0.5,0),actual,width,ink,HORIZONTAL_ALIGNMENT_CENTER,outline,stroke)
 
 func small(value: String, x: float, y: float, pts := 18, width := 380.0, ink := PLUM) -> void:
-	# Open Sans SemiBold ships in the engine. Aim for 13 physical pixels
-	# on narrow phones whenever the label has enough horizontal space.
-	lettering(value,Vector2(x,y),maxi(pts,mini(18,ceili(13.0/scale.x))),width,ink,0,ThemeDB.fallback_font)
+	# Bundled Nunito SemiBold for warm, humanist legibility alongside Jersey 10.
+	lettering(value,Vector2(x,y),maxi(pts,mini(18,ceili(13.0/scale.x))),width,ink,0,SANS)
 
 func left_text(value: String, x: float, center_y: float, pts: int, width: float, ink := PLUM, font: Font = null) -> void:
-	var face := font if font else ThemeDB.fallback_font
+	var face := font if font else SANS
 	_print_line(face,value,Vector2(x,center_y),_fit_type(face,value,pts,width),width,ink,HORIZONTAL_ALIGNMENT_LEFT)
 
 func cut(rect: Rect2, color: Color, corner := 6.0) -> void:
@@ -195,15 +195,31 @@ func cut(rect: Rect2, color: Color, corner := 6.0) -> void:
 
 func plaque(rect: Rect2, palette: Array = CREAM, lift := 4.0) -> void:
 	var edge := Rect2(rect.position,rect.size+Vector2(0,lift))
-	cut(Rect2(rect.position+Vector2(0,lift+3),rect.size),Color("201c314d"),8)
-	cut(edge,NIGHT,8)
-	cut(edge.grow(-3),palette[2],7)
-	cut(rect.grow(-3),palette[1],7)
+	cut(Rect2(rect.position+Vector2(0,lift+5),rect.size+Vector2(0,2)),Color("1a142a26"),10)
+	cut(Rect2(rect.position+Vector2(0,lift+2),rect.size),Color("201c314a"),9)
+	cut(edge,NIGHT,9)
+	cut(edge.grow(-2.5),palette[2],7.5)
+	cut(rect.grow(-2.5),palette[1],7.5)
 	cut(Rect2(rect.position+Vector2(3,5),rect.size-Vector2(6,8)),palette[0],7)
+	# Subtle top specular glint on hero Gold & Jade action buttons.
+	if palette == GOLD or palette == JADE:
+		box(Rect2(rect.position+Vector2(14,4),Vector2(maxf(0,rect.size.x-28),2)),Color(palette[1],0.75))
+
+## Quieter journal-paper surface for reading/settings/list cards so they step
+## back beneath hero buttons and wooden headings.
+func paper_card(rect: Rect2, lift := 3.0) -> void:
+	var edge := Rect2(rect.position,rect.size+Vector2(0,lift))
+	cut(Rect2(rect.position+Vector2(0,lift+4),rect.size+Vector2(0,2)),Color("16122628"),10)
+	cut(Rect2(rect.position+Vector2(0,lift+2),rect.size),Color("1e182e42"),9)
+	cut(edge,Color("6e4a3a"),9)
+	cut(edge.grow(-2),Color("d5aa78"),8)
+	cut(rect.grow(-2),Color("fffdf0"),8)
+	cut(Rect2(rect.position+Vector2(3,4),rect.size-Vector2(6,7)),PARCHMENT,7)
 
 # Opaque enamel under every caption that sits on a landscape.
 func signboard(r: Rect2) -> void:
-	cut(Rect2(r.position+Vector2(0,4),r.size),Color("1e152966"),8)
+	cut(Rect2(r.position+Vector2(0,5),r.size+Vector2(0,2)),Color("16102630"),9)
+	cut(Rect2(r.position+Vector2(0,3),r.size),Color("1e15295e"),8)
 	cut(r,NIGHT,8)
 	cut(r.grow(-3),Color("4d8370"),7)
 	cut(r.grow(-5),SPRUCE,5)
@@ -242,38 +258,50 @@ func button(rect: Rect2, value: String, id: String, call: Callable, palette: Arr
 	var down := held_id==id
 	r.position.y += 3 if down else 0
 	plaque(r,palette,1 if down else 4)
-	var ink := PLUM if palette in [GOLD,CREAM] else WHITE
+	var ink := PLUM if palette in [GOLD,CREAM,SLATE] else WHITE
 	_button_content(r.grow(-9),value,icon,TITLE,pts,ink,ink)
 	touch(rect.grow(1),id,call)
 
-func quiet_button(rect: Rect2, value: String, id: String, call: Callable, ink := WHITE, icon := "", pts := 20) -> void:
+## Compact square action button with an explicit tiny caption underneath its icon.
+func labeled_button(rect: Rect2, caption: String, id: String, call: Callable, icon: String, palette: Array = CREAM, bounds := Rect2()) -> void:
+	var r := rect
+	var down := held_id==id
+	r.position.y += 2 if down else 0
+	plaque(r,palette,1 if down else 3)
+	var ink := PLUM if palette in [GOLD,CREAM,SLATE] else WHITE
+	var center := r.get_center()
+	glyph(icon,center-Vector2(0,7),1.85,ink)
+	lettering(caption,center+Vector2(0,15),13,r.size.x-6,ink,0,SANS_BOLD)
+	touch(rect,id,call,bounds)
+
+func quiet_button(rect: Rect2, value: String, id: String, call: Callable, ink := WHITE, icon := "", pts := 18) -> void:
 	var r := rect.grow(-4)
 	if held_id==id:
 		r.position.y+=2
 		cut(r,Color(ink,0.13),8)
-	_button_content(r,value,icon,ThemeDB.fallback_font,pts,ink,YELLOW if ink==WHITE else EMERALD)
+	_button_content(r,value,icon,SANS_BOLD,pts,ink,YELLOW if ink==WHITE else EMERALD)
 	touch(rect,id,call)
 
 func _button_content(r: Rect2, value: String, icon: String, font: Font, pts: int, ink: Color, accent: Color) -> void:
 	var center := r.get_center()
 	if value.is_empty():
 		if not icon.is_empty():
-			glyph(icon,center,2,accent)
+			glyph(icon,center,2.1,accent)
 		return
 	if icon.is_empty():
 		lettering(value,center,pts,r.size.x,ink,0,font)
 		return
 	# Fit the label first, then center icon + gap + actual text as a unit.
 	# On a crowded navigation row keep the words before the decoration.
-	var mark: float = ICONS[icon][0].length()*2.0
-	var gap := 9.0
+	var mark: float = 23.0
+	var gap := 8.0
 	var room := r.size.x-mark-gap
 	var actual := _fit_type(font,value,pts,room)
-	if actual<mini(pts,22 if font==TITLE else 17):
+	if actual<mini(pts,22 if font==TITLE else 15):
 		lettering(value,center,pts,r.size.x,ink,0,font)
 		return
 	var span := font.get_string_size(value,HORIZONTAL_ALIGNMENT_LEFT,-1,actual).x
-	glyph(icon,center-Vector2((span+gap)*0.5,0),2,accent)
+	glyph(icon,center-Vector2((span+gap)*0.5,0),1.95,accent)
 	center.x+=(mark+gap)*0.5
 	lettering(value,center,actual,room,ink,0,font)
 

@@ -82,7 +82,7 @@ static func generate_with_limit(day: String) -> Dictionary:
 		level.title = WALKS[0]
 		answer = Solver.solve(level)
 		assert(answer.minimum >= 6 and answer.minimum <= 10)
-	return {"level":level,"limit":answer.limit}
+	return {"level":level,"limit":answer.limit,"minimum":answer.minimum}
 
 ## Search the shuffled grid for a short self-avoiding knight walk. Only
 ## five- and six-wide boards are used and the depth is at most ten jumps.

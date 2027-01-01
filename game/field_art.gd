@@ -65,14 +65,31 @@ const TRUCK := [
 	"  ##########       ",
 	" #yyyyyyyyyy#  ##  ",
 	" #hhhhhhhhhh# #oY# ",
-	" #hhhhWwhhhh#######",
-	"##hhhWWhWhhh#YcccW#",
-	"#ghhWhhhWWhh#YccWW#",
-	"#ghhWWhhhWhh#YTTTT#",
-	"#ghhhwwWwhhh#BBBBY#",
+	" #hhhhWWWhhh#######",
+	"##hhhhWWhhhh#YcccW#",
+	"#ghhhhWWhhhh#YccWW#",
+	"#ghhhhWWhhhh#YTTTT#",
+	"#ghhhWWWWWhh#BBBBY#",
 	"#ghhhhhhhhhh#BoBoo#",
 	"##gggggggggg#BBBYY#",
 	" #G###GGGGGGG###GG#",
+	" ##GgG#######GgG## ",
+	"  #gWg#     #gWg#  ",
+	"  #GgG#     #GgG#  ",
+	"   ###       ###   "]
+# Distinct twin-stripe double-cab silhouette for 2-step Green trucks (colorblind clarity).
+const GREEN_TRUCK := [
+	"  ###########      ",
+	" #yyyyyyyyyyy# ##  ",
+	" #hhWWWhhWWWh##oY# ",
+	" #hhWWWhhWWWh######",
+	"##hhWWWhhWWWh#YccW#",
+	"#ghhhhhhhhhhh#YcWW#",
+	"#ghhWWWhhWWWh#YTTT#",
+	"#ghhWWWhhWWWh#BBBY#",
+	"#ghhhhhhhhhhh#BBoo#",
+	"##ggggggggggg#BBYY#",
+	" #G###GGGGGGGG##GG#",
 	" ##GgG#######GgG## ",
 	"  #gWg#     #gWg#  ",
 	"  #GgG#     #GgG#  ",
@@ -217,7 +234,8 @@ static func sprite(kind: String) -> Texture2D:
 			pixels(img,SHEEP,2,1)
 			pixels(img,PEN.slice(8),2,13)
 		"rock": pixels(img,ROCK,2,5)
-		"blue","green": pixels(img,TRUCK,1,3,kind)
+		"blue": pixels(img,TRUCK,1,3,kind)
+		"green": pixels(img,GREEN_TRUCK,1,3,kind)
 		"gate","gate_open":
 			pixels(img,GATE,0,2)
 			if kind=="gate_open":
@@ -237,9 +255,12 @@ static func sprite(kind: String) -> Texture2D:
 				var strip: String = TUNNEL[row]
 				if kind=="tunnel_b":
 					strip = strip.replace("y","c").replace("o","C").replace("B","T")
-				pixels(img,[strip],0,2+row)
-			var badge := [" W ","W W","WWW","W W","W W"] if kind=="tunnel_a" else ["WW ","W W","WW ","W W","WW "]
-			pixels(img,badge,9,10)
+				pixels(img,[strip],0,3+row)
+			# Bold high-contrast rooftop letter plaque (readable at 8x8 & colorblind-safe).
+			img.fill_rect(Rect2i(5,0,11,9),Color(COLORS["#"]))
+			img.fill_rect(Rect2i(6,1,9,7),Color("d7582c" if kind=="tunnel_a" else "1f6ba3"))
+			var badge := [" WWW ","W   W","WWWWW","W   W","W   W"] if kind=="tunnel_a" else ["WWWW ","W   W","WWWW ","W   W","WWWW "]
+			pixels(img,badge,8,2)
 		"mud": pixels(img,MUD,2,4)
 		"dash","diagonal","bark":
 			var colors: Array = {"dash":["D","t","c"],"diagonal":["V","P","v"],"bark":["b","o","Y"]}[kind]

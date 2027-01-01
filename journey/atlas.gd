@@ -251,25 +251,35 @@ func directory_view() -> void:
 		if held_id=="dest%d"%id:
 			r.position.y+=3
 		var cy := r.get_center().y
-		plaque(r,CREAM if id!=chapter else GOLD,1 if held_id=="dest%d"%id else 4)
-		var photo := Rect2(27,r.position.y+10,107,r.size.y-21)
+		var target := playable_in(c)
+		if id==chapter:
+			plaque(r,GOLD,1 if held_id=="dest%d"%id else 4)
+		elif target<0:
+			plaque(r,SLATE,1 if held_id=="dest%d"%id else 2)
+		else:
+			paper_card(r,1 if held_id=="dest%d"%id else 3)
+		var photo := Rect2(27,r.position.y+10,104,r.size.y-20)
 		box(photo.grow(2),PLUM)
 		Places.backdrop(self,photo,c.place,0.14)
-		lettering(Places.name_of(c.place),Vector2(275,cy-18),32,250,PLUM)
-		small("%d – %d" % [c.start+1,c.last+1],209,cy+12,18,123)
-		var target := playable_in(c)
+		var text_x := 146.0
+		var text_w := 252.0
+		left_text(Places.name_of(c.place),text_x,cy-18,31,text_w,DEEP if target>=0 else PLUM,TITLE)
 		if target<0:
 			box(photo,Color("1d283580"))
-			glyph("lock",photo.get_center(),3,WHITE)
-			small("Locked",341,cy+12,18,93,PLUM)
+			glyph("lock",photo.get_center(),2.4,WHITE)
+			left_text("Walks %d–%d  •  Finish walk %d" % [c.start+1,c.last+1,c.start],text_x,cy+14,15,text_w,PLUM)
+			touch(r,"locked%d"%id,say.bind("Finish walk %d to unlock %s" % [c.start,Places.name_of(c.place)]))
 			continue
-		paw(Vector2(296,cy+12),20,DEEP)
-		small("%d / %d" % [c.count,c.last-c.start+1],354,cy+12,17,85,DEEP)
-		var bar := Rect2(154,cy+31,236,5)
-		if r.size.y>92:
-			box(bar,Color("cc9869"))
-			bar.size.x *= float(c.count)/(c.last-c.start+1)
-			box(bar,EMERALD)
+		left_text("Walks %d–%d" % [c.start+1,c.last+1],text_x,cy+10,16,138,MUTED if id!=chapter else PLUM)
+		paw(Vector2(304,cy+10),18,DEEP)
+		left_text("%d / %d" % [c.count,c.last-c.start+1],320,cy+10,16,80,DEEP,SANS_BOLD)
+		var bar := Rect2(text_x,cy+30,248,6)
+		if r.size.y>90:
+			cut(bar,Color("d0b183"),3)
+			var fill := bar
+			fill.size.x *= float(c.count)/maxi(1,c.last-c.start+1)
+			if fill.size.x>0:
+				cut(fill,EMERALD,3)
 		touch(r,"dest%d"%id,travel.bind(target))
 
 func page_nav(center: Vector2, width: float, pages: int) -> void:
