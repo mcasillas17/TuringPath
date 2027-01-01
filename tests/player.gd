@@ -6,6 +6,7 @@ var app: Player
 var failures := 0
 var folder := "user://journey-test-%d"%Time.get_ticks_usec()
 var clicks := 0
+var exits := 0
 
 func _initialize() -> void:
 	call_deferred("start")
@@ -30,7 +31,7 @@ func render() -> void:
 	await process_frame
 	await process_frame
 
-func click(point: Vector2) -> void:
+func click(point: Vector2, cancel := false) -> void:
 	var motion := InputEventMouseMotion.new()
 	motion.position=point
 	motion.global_position=point
@@ -41,6 +42,7 @@ func click(point: Vector2) -> void:
 		event.global_position=point
 		event.button_index=MOUSE_BUTTON_LEFT
 		event.pressed=down
+		event.canceled=cancel and not down
 		root.push_input(event,true)
 	clicks+=1
 	await render()
@@ -62,65 +64,19 @@ func key(code: Key) -> void:
 	root.push_input(event,true)
 	await render()
 
-func check_jump() -> void:
-	var before := app.selected
-	var resume := app.route_index
-	var focus := app.focus_index
-	await press("jump")
-	expect(app.screen=="jump" and app.jump_index()==-1,"Empty walk lookup")
-	for n in app.book.levels.size():
-		app.jump_digits=str(n+1)
-		expect(app.jump_index()==n,"Number resolves to walk %d"%(n+1))
-	await press("digit_clear")
-	await press("digit_0")
-	await key(KEY_ENTER)
-	expect(app.screen=="jump" and app.jump_index()==-1,"Reject zero")
-	await press("digit_clear")
-	for digit in ["8","4","1"]:
-		await press("digit_"+digit)
-	expect(app.jump_index()==-1 and not app.hits.any(func(h: Dictionary) -> bool: return h.id=="jump_play"),"Reject numbers past the last walk")
-	await press("digit_erase")
-	await press("digit_0")
-	await press("back")
-	expect(app.screen=="map" and app.selected==before and app.focus_index==focus,"Cancel preserves position")
-	expect(app.profile.get_value("walk","next")==resume,"Preview leaves resume untouched")
-	await press("jump")
-	for digit in ["8","4","0"]:
-		await press("digit_"+digit)
-	await press("jump_play")
-	expect(app.screen=="walk" and app.selected==839 and app.board.run.turns==0,"Start final walk without a flight")
-	expect(app.course==app.book.levels[839] and app.limit==app.book.answer.limit,"Use the chosen design and move allowance")
-	expect(app.complete.is_empty() and app.book.unlocked==["home"],"Lookup grants no wins or outfits")
-	expect(app.profile.get_value("walk","last")==839 and app.profile.get_value("walk","next")==resume,"Jump stores a separate pin")
-	await press("back")
-	expect(app.screen=="map" and app.chapter==47 and app.focus_index==839,"Return to the chosen pin")
-	await key(KEY_G)
-	await key(KEY_1)
-	await key(KEY_0)
-	await key(KEY_0)
-	await key(KEY_0)
-	await key(KEY_ENTER)
-	expect(app.screen=="jump" and app.jump_index()==-1,"No accidental start for 1000")
-	await key(KEY_DELETE)
-	await key(KEY_KP_2)
-	await key(KEY_KP_3)
-	await key(KEY_BACKSPACE)
-	await key(KEY_KP_2)
-	await key(KEY_KP_ENTER)
-	expect(app.screen=="walk" and app.selected==21,"Numpad with correction")
-	await press("back")
-	await press("show")
-	await key(KEY_6)
-	await key(KEY_ESCAPE)
-	expect(app.screen=="directory","Cancel to Destinations")
-	await press("back")
-	await press("home")
-	await key(KEY_1)
-	await key(KEY_ENTER)
-	expect(app.screen=="walk" and app.selected==0,"Type directly from title")
-	await press("back")
+func check_no_lookup() -> void:
+	for view in ["title","map","directory"]:
+		app.goto(view)
+		await render()
+		for code in [KEY_G,KEY_6,KEY_KP_2,KEY_ENTER]:
+			await key(code)
+			expect(app.screen==view,"No keyboard walk lookup in "+view)
+	app.goto("map")
+	await render()
+	expect(not app.hits.any(func(h: Dictionary) -> bool: return h.id=="jump"),"Map has no number button")
 
 func check_recovery() -> void:
+	app.route_index=21
 	# This puzzle permits fetching the ball before touching any ring.
 	app.start_level(21)
 	await render()
@@ -157,24 +113,31 @@ func check_recovery() -> void:
 
 func check_detour() -> void:
 	await press("back")
-	await key(KEY_6)
-	await key(KEY_9)
-	await key(KEY_7)
-	expect(app.screen=="jump" and app.jump_index()==696,"697 waits for confirmation")
-	await key(KEY_ENTER)
-	expect(app.screen=="walk" and app.selected==696 and app.route_index==1,"Direct jump protects Continue")
+	app.load_route()
+	app.arrive(0,false)
+	await render()
+	await press("playpin")
+	expect(app.screen=="walk" and app.selected==0 and app.route_index==1,"Replay protects Continue")
 	app.queue_free()
 	await process_frame
 	await boot()
-	expect(app.selected==696 and app.route_index==1,"Both positions survive restart")
+	expect(app.selected==0 and app.route_index==1,"Both positions survive restart")
 	await press("map")
-	await press("route")
+	expect(app.screen=="world" and app.world_stop==0,"The world opens at Continue")
+	await press("place0")
+	app._process(.6)
+	await render()
 	expect(app.screen=="map" and app.selected==1 and app.focus_index==1,"Explicit return to the campaign")
+	await press("home")
+	expect(app.screen=="world","Local trail returns to the world")
 	await press("home")
 	await press("play")
 	expect(app.selected==1 and app.screen=="walk","Continue opens first unsolved campaign walk")
 
 func play_level(index: int) -> void:
+	# Stage the next walk for sparse mechanic and reward fixtures.
+	if index not in app.complete:
+		app.route_index=index
 	app.start_level(index)
 	await render()
 	var route: Array=app.book.answer.route
@@ -197,6 +160,7 @@ func play_level(index: int) -> void:
 	expect(app.screen=="won" and app.complete.has(index),"Won on %d"%[index+1])
 
 func check_inventory() -> void:
+	app.route_index=68
 	app.start_level(68)
 	await render()
 	for pickup in [28,20]:
@@ -221,9 +185,42 @@ func check_inventory() -> void:
 	await press("again")
 	expect(app.board.run.turns==0 and app.board.run.powers().is_empty(),"Restart clears the whole inventory")
 
+func check_system_back() -> void:
+	app.exit_requested.connect(func() -> void: exits+=1)
+	app.system_back()
+	await render()
+	expect(app.screen=="quit" and exits==0,"First Back asks before closing")
+	# Android cancels the emulated pointer at the screen edge before
+	# delivering the Back gesture. It must not act like an outside tap.
+	await click(Vector2(1,420),true)
+	expect(app.screen=="quit" and not app.held and exits==0,"Gesture cancellation leaves the panel open")
+	app._process(10.0)
+	expect(app.screen=="quit","The player can take time to read the question")
+	await press("stay")
+	expect(app.screen=="title" and exits==0,"Stay cancels exit")
+	app.system_back()
+	await render()
+	await click(Vector2(391,41))
+	expect(app.screen=="title" and exits==0,"Outside tap dismisses without opening settings")
+	app.system_back()
+	await render()
+	await key(KEY_ESCAPE)
+	expect(app.screen=="title" and exits==0,"Escape dismisses the question")
+	app.system_back()
+	await render()
+	await press("exit")
+	expect(exits==1,"The exit button confirms")
+	app.goto("title")
+	app.system_back()
+	app.system_back()
+	expect(exits==2,"A second system Back confirms")
+	app.goto("title")
+	await render()
+
 func start() -> void:
 	root.size=Vector2i(432,844)
 	await boot()
+	await check_system_back()
 	await press("settings")
 	expect(app.screen=="settings","Title settings button")
 	await press("ambient")
@@ -231,6 +228,7 @@ func start() -> void:
 	expect(not app.ambient_motion and not app.board.ambient_motion,"Disable decorative motion")
 	expect(not app.travel_motion and not app.board.travel_motion,"Disable both crossings and flights")
 	await press("back")
+	app.route_index=400
 	app.travel(400)
 	await render()
 	expect(app.screen=="map" and app.selected==400,"Travel without flight")
@@ -284,12 +282,15 @@ func start() -> void:
 	expect(app.screen=="map","Back to the trail")
 	await check_inventory()
 	await press("back")
-	await check_jump()
+	app.load_route()
+	await check_no_lookup()
 	await press("show")
 	await press("next")
 	expect(app.directory_page==1,"Next places")
 	await press("next")
 	await press("next")
+	app.route_index=app.chapters[12].start
+	await render()
 	await press("dest12")
 	expect(app.screen=="flight","Trip to Mexico")
 	await press("land")
@@ -301,6 +302,8 @@ func start() -> void:
 	app.release_at(Vector2(208,635))
 	expect(app.camera_at!=initial and app.screen=="map","Drag map without entering level")
 	expect(app.zoom>1.0,"Zoom")
+	await press("home")
+	expect(app.screen=="world","Local trail returns to the world")
 	await press("home")
 	await press("scarf")
 	await press("next")
@@ -323,8 +326,10 @@ func start() -> void:
 		app.board.advance_time(2)
 	expect(app.screen=="won" and app.profile.has_section_key("daily",day) and app.complete.is_empty(),"Daily win independent of story")
 	app.audio.enabled=true
+	app.route_index=29
 	app.start_level(29)
 	expect(not app.audio._last.has("car"),"No car at the park")
+	app.route_index=40
 	app.start_level(40)
 	expect(app.audio._last.has("car"),"Passing car on a city arrival")
 	var cue := app.audio._next
@@ -332,6 +337,13 @@ func start() -> void:
 	expect(app.audio._next==cue,"No street sound on restart")
 	app.audio.enabled=false
 	for index in [0,9,21,29,40,52,54,68,70,74,80,87,90,100,140,200,210,260,537,695,839]:
+		if index==9:
+			# Complete the apartment before testing the first reward.
+			for earlier in range(1,9):
+				app.book.current=earlier
+				app.book.record_completion()
+				app.complete[earlier]=true
+				app.chapters[0].count+=1
 		await play_level(index)
 		if index==0:
 			expect(app.first_memory and app.profile.get_value("memories","home").walk==1,"First place gets a memory")
@@ -344,18 +356,18 @@ func start() -> void:
 			await press("wear")
 			expect(app.book.favorite=="park" and app.board.outfit=="park","Wear directly on the reward")
 			expect(app.profile.get_value("memories","home").style=="home","Original outfit stays on the first memory")
-	expect(app.book.unlocked==["home","park","redmond","orcas"],"Only reached milestones")
+	expect(app.book.unlocked==["home","park"],"Skipping ahead cannot earn later rewards")
 	app.wear("park")
 	app.queue_free()
 	await process_frame
 	await boot()
 	expect(app.author()=="Turing" and app.book.favorite=="park","Profile and outfit survive a restart")
-	expect(app.complete.size()==21 and app.profile.has_section_key("daily",day),"Story and daily survive")
-	expect(app.route_index==1 and app.selected==839,"Out-of-order wins never replace Continue")
+	expect(app.complete.size()==29 and app.profile.has_section_key("daily",day),"Story and daily survive")
+	expect(app.route_index==10 and app.selected==10,"Completed replays never replace the next walk")
 	app.profile.erase_section_key("walk","last")
 	app.profile.set_value("walk","next",696)
 	app.load_route()
-	expect(app.route_index==1 and app.selected==696,"Recover campaign and old map pin from legacy profile")
+	expect(app.route_index==10 and app.selected==10,"Ignore a locked map pin from a legacy profile")
 	app.queue_free()
 	await process_frame
 	for file in DirAccess.get_files_at(folder):

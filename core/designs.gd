@@ -22,6 +22,7 @@ const MILESTONES := {
 # Bound sparse file names while leaving room for custom designs.
 const MAX_LEVELS := 9999
 var unlocked: Array[String] = ["home"]
+var bandana_progress := 0
 var favorite := "auto"
 var wardrobe_error := ""
 var progress_error := ""
@@ -45,7 +46,6 @@ func _init(path: String = "") -> void:
 		folder = "res://levels/edits" if OS.has_feature("editor") else "user://edits"
 	# A source checkout can be replaced on update. Keep recovery data outside it.
 	_draft_folder = "user://edits" if path.is_empty() else path
-	_load_wardrobe()
 	_load_progress()
 	levels = originals.duplicate(true)
 	if path.is_empty() and not OS.has_feature("editor"):
@@ -54,6 +54,8 @@ func _init(path: String = "") -> void:
 		_load_files(_draft_folder, false)
 	_load_files(folder, false)
 	saved = levels.duplicate(true)
+	_advance_bandanas()
+	_load_wardrobe()
 	_load_files(_draft_folder, true)
 	select(maxi(0,latest_draft))
 
@@ -116,8 +118,8 @@ func remember_view(editing: bool) -> void:
 
 ## Keep a win for each version of a puzzle. Scenery, names, and the order
 ## in which equivalent tiles were painted do not change the puzzle.
-func _win_key(index: int) -> String:
-	var level: Dictionary = levels[index]
+func _win_key(index: int, checkpoint := false) -> String:
+	var level: Dictionary = saved[index] if checkpoint else levels[index]
 	var boards: Array = level.boards.duplicate(true)
 	for board: Dictionary in boards:
 		board.balls.sort()
@@ -162,7 +164,21 @@ func record_completion() -> void:
 	if not progress_error.is_empty():
 		push_warning("Couldn’t save level progress. " + progress_error)
 
-## Cosmetics belong to the player, separate from puzzle edits and drafts.
+# Only consecutive wins on saved campaign layouts count. An old playtest
+# may have several later wins waiting behind the same unfinished walk.
+func _advance_bandanas() -> String:
+	var newest := ""
+	while bandana_progress < originals.size() and _won_slots.has(bandana_progress):
+		if not _wins.has(_win_key(bandana_progress,true)):
+			break
+		bandana_progress+=1
+		if MILESTONES.has(bandana_progress):
+			newest=MILESTONES[bandana_progress]
+			unlocked.append(newest)
+	return newest
+
+# Old wardrobe files may list rewards from jumping ahead. The progress
+# file owns the unlocks. Only restore a preference the player can wear.
 func _load_wardrobe() -> void:
 	var path := _draft_folder.path_join("wardrobe.json")
 	if not FileAccess.file_exists(path):
@@ -171,10 +187,6 @@ func _load_wardrobe() -> void:
 	if json.parse(FileAccess.get_file_as_string(path)) != OK or not json.data is Dictionary:
 		return
 	var data: Dictionary = json.data
-	if data.get("unlocked") is Array:
-		for style: String in MILESTONES.values():
-			if style in data.unlocked and style not in unlocked:
-				unlocked.append(style)
 	var choice: Variant = data.get("favorite")
 	if choice is String and (choice == "auto" or choice in unlocked):
 		favorite = choice
@@ -186,28 +198,26 @@ func _save_wardrobe() -> void:
 		push_warning("Couldn’t save Turing’s bandanas. " + wardrobe_error)
 
 func award_bandana() -> String:
-	var style: String = MILESTONES.get(current+1,"")
-	if style.is_empty() or style in unlocked or current >= originals.size():
-		return ""
-	_load_wardrobe()
-	if style in unlocked:
-		return ""
-	unlocked.append(style)
-	_save_wardrobe()
+	var style := _advance_bandanas()
+	if not style.is_empty():
+		_save_wardrobe()
 	return style
 
 func choose_bandana(style: String) -> void:
 	if style != "auto" and style not in unlocked:
 		return
-	_load_wardrobe()
 	favorite = style
 	_save_wardrobe()
 
-func outfit(preview: bool) -> String:
-	if favorite != "auto":
+func outfit_for(theme: String) -> String:
+	if favorite in unlocked:
 		return favorite
-	var theme: String = active().place
-	return theme if preview or theme in unlocked else "home"
+	return theme if theme in unlocked else "home"
+
+func outfit(preview: bool) -> String:
+	if preview and favorite=="auto":
+		return active().place
+	return outfit_for(active().place)
 
 func analyze() -> void:
 	answer = Solver.campaign_answer(current,active())
@@ -479,6 +489,12 @@ func save() -> String:
 		if not issue.is_empty():
 			return "Level saved. Backup failed. " + issue
 	saved[current] = active().duplicate(true)
+	if current<bandana_progress:
+		bandana_progress=0
+		unlocked.assign(["home"])
+		_advance_bandanas()
+		if favorite not in unlocked:
+			favorite="auto"
 	_sync_draft()
 	return draft_error()
 

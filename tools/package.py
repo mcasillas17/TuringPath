@@ -23,7 +23,19 @@ APP_SUPPORT = Path("Library/Application Support/Godot")
 PLAYTEST_ID = "org.turingpath.game.playtest"
 
 
-def stage(src, dest, playtest_build=None):
+def compress_scenery(art):
+    """Use full-resolution WebP for painted scenery in the temporary export only."""
+    backdrops = [art / "marymoor-route.png.import", *art.glob("trails-*.png.import")]
+    for path in [*backdrops, *(art / "worlds").glob("*.png.import")]:
+        config = path.read_text()
+        for key, value in (("compress/mode", "1"), ("compress/lossy_quality", "0.95")):
+            config, count = re.subn(rf"(?m)^{re.escape(key)}=.*$", f"{key}={value}", config)
+            if count != 1:
+                raise SystemExit(f"Missing import option {key} in {path.name}")
+        path.write_text(config)
+
+
+def stage(src, dest, playtest_build=None, android_universal=False):
     # Allow-list only runtime files. Do not copy the editor's .godot data,
     # export credentials, user saves, conflict copies, tests or editor plugins.
     for folder in ("core", "game", "journey", "art"):
@@ -33,6 +45,7 @@ def stage(src, dest, playtest_build=None):
             target = dest / path.relative_to(src)
             target.parent.mkdir(parents=True, exist_ok=True)
             shutil.copyfile(path, target)
+    compress_scenery(dest / "art")
     data = [src / "levels" / name for name in ("opening.json", "journey.json", "routes.json", "examples.json")]
     data += [p for p in (src / "levels/edits").glob("level_*.json") if re.fullmatch(r"level_\d{3,4}\.json", p.name)]
     data += list((src / "art/type").glob("OFL-*.txt"))
@@ -57,7 +70,7 @@ def stage(src, dest, playtest_build=None):
             "package/name": '"Turing Path Playtest"',
             "version/code": str(playtest_build),
             "version/name": f'"1.0.0-playtest.{playtest_build}"',
-            "architectures/armeabi-v7a": "true",
+            "architectures/armeabi-v7a": str(android_universal).lower(),
         }
         for key, value in options.items():
             presets, count = re.subn(rf"(?m)^{re.escape(key)}=.*$", f"{key}={value}", presets)
@@ -156,7 +169,7 @@ def build(args, temp):
     platforms = args.platforms
     settings = home / APP_SUPPORT
     prepare_templates(args.templates, settings / "export_templates" / VERSION, platforms, args.android_playtest)
-    assets = stage(ROOT, project, args.android_playtest)
+    assets = stage(ROOT, project, args.android_playtest, args.android_universal)
 
     def run(*command):
         result = subprocess.run(command, env=env, cwd=temp, capture_output=True, text=True, timeout=180)
@@ -216,6 +229,12 @@ def build(args, temp):
         run(signer, "verify", apk)
         with zipfile.ZipFile(apk) as package:
             check_assets("\n".join(package.namelist()).encode(), assets)
+            abis = {name.split("/")[1] for name in package.namelist()
+                    if name.startswith("lib/") and name.endswith("/libgodot_android.so")}
+            expected = {"arm64-v8a", "armeabi-v7a"} if args.android_universal else {"arm64-v8a"}
+            if abis != expected:
+                raise SystemExit(f"Unexpected Android runtimes in APK: {sorted(abis)}")
+            print(f"APK size {apk.stat().st_size / 1_000_000:.1f} MB ({', '.join(sorted(abis))})")
         shutil.copyfile(apk, output / apk.name)
     if "ios" in platforms:
         ios = temp / "TuringPath-iOS"
@@ -242,7 +261,11 @@ if __name__ == "__main__":
     parser.add_argument("--output", type=Path, default=ROOT / "exports", help="Destination for the finished packages")
     parser.add_argument("--android-playtest", type=int, metavar="BUILD",
                         help="Build an optimized APK with a reusable local test key and this Android version code")
+    parser.add_argument("--android-universal", action="store_true",
+                        help="Include 32-bit ARMv7 in addition to ARM64 in an Android playtest")
     args = parser.parse_args()
+    if args.android_universal and not args.android_playtest:
+        parser.error("--android-universal requires --android-playtest.")
     if args.android_playtest is not None and ("android" not in args.platforms or
                                               not 1 <= args.android_playtest <= 2_100_000_000):
         parser.error("--android-playtest requires android and a build number between 1 and 2100000000.")

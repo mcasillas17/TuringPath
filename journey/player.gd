@@ -42,7 +42,9 @@ func refresh_layout() -> void:
 		page_slide=0.0
 		slide_time=1
 		camera_time=1
+		steps=null
 		zoom=overview_zoom()
+		camera_at=framed(walk_point(focus_index),zoom)
 	layout_board()
 	queue_redraw()
 
@@ -85,7 +87,7 @@ func settings_view() -> void:
 	var rows := [
 		["sound","Sound effects","Paws, barks and passing traffic",audio.enabled],
 		["ambient","Ambient motion","Wags, scenery and menu animations",ambient_motion],
-		["travel","Travel animations","Flights, road trips and crossings",travel_motion],
+		["travel","Travel animations","Map walks, flights and crossings",travel_motion],
 		["fold","Tabletop layout","In portrait, keep the board on top",tabletop]
 	]
 	plaque(area,CREAM)
@@ -110,7 +112,11 @@ func settings_view() -> void:
 		button(Rect2(76,size.y-78,280,54),"Done","done",goto.bind("title"),GOLD,"check",32)
 
 func goto(view: String) -> void:
+	var exit_overlay := view=="quit" or screen=="quit"
 	super.goto(view)
+	if exit_overlay:
+		# The title stays in place behind the question.
+		entering=false
 	focus_id=""
 	board.visible=view in ["walk","lost"]
 	board.frozen=view=="lost"
@@ -147,6 +153,8 @@ func _process(delta: float) -> void:
 	notice_time=maxf(0,notice_time-delta)
 	if screen in ["flight","ride"] and age>=Transit.length(vehicle):
 		finish_trip()
+	if screen=="world":
+		advance_world(delta)
 	if screen=="map":
 		advance_trail(delta,held or multitouch)
 	# Give brief entrances a frame per tick, including their last resting
@@ -168,11 +176,11 @@ func _draw() -> void:
 		return
 	hits.clear()
 	match screen:
-		"title": title_view()
+		"title","quit": title_view()
 		"settings": settings_view()
 		"confirm": confirm_view()
+		"world": world_view()
 		"map": trail_view()
-		"jump": jump_view()
 		"directory": directory_view()
 		"closet": closet_view()
 		"album": album_view()
@@ -182,7 +190,7 @@ func _draw() -> void:
 		"walk": walk_view()
 		"lost","won": result_view()
 		"flight","ride": travel_view()
-	if spread() and not compact() and screen not in ["confirm","walk","lost","won","title","flight","ride","profile","closet","map","jump","card"]:
+	if spread() and not compact() and screen not in ["confirm","walk","lost","won","title","quit","flight","ride","profile","closet","map","world","card"]:
 		companion()
 	if not focus_id.is_empty():
 		for hit: Dictionary in hits:
@@ -190,7 +198,7 @@ func _draw() -> void:
 				draw_rect(hit.surface.grow(4),NIGHT,false,7)
 				draw_rect(hit.surface.grow(4),YELLOW,false,3)
 				break
-	if notice_time>0 and screen!="walk":
+	if notice_time>0 and screen not in ["walk","quit"]:
 		var y := size.y-133.0
 		if screen=="title" and spread():
 			y=size.y-275
@@ -246,7 +254,7 @@ func drag_to(pos: Vector2) -> void:
 	if pressed_at.distance_to(pos)>10:
 		dragging=true
 		held_id=""
-	if dragging and screen=="map" and not page_open and map_area().has_point(pressed_at):
+	if dragging and (screen=="world" or (screen=="map" and not page_open)) and map_area().has_point(pressed_at):
 		var change := pos-last_pointer
 		pan_map(change)
 		velocity=(change*1000/maxi(16,now-ticks)).limit_length(2100) if ambient_motion else Vector2.ZERO
@@ -255,6 +263,7 @@ func drag_to(pos: Vector2) -> void:
 
 func swipe(direction: int) -> void:
 	match screen:
+		"world": turn_chart(direction)
 		"map": open_section(section_id+direction)
 		"directory": turn_page(direction)
 		"album":
@@ -273,7 +282,12 @@ func release_at(pos: Vector2) -> void:
 	var displacement := pressed_at-pos
 	var key := held_id
 	held_id=""
-	if screen=="map" and dragging:
+	if screen=="quit" and not dragging and key.is_empty() and not exit_panel.has_point(pressed_at) and not exit_panel.has_point(pos):
+		goto("title")
+	elif screen=="world" and dragging:
+		if world_zoom==1.0 and absf(displacement.x)>65 and absf(displacement.x)>1.5*absf(displacement.y) and map_area().has_point(pressed_at):
+			turn_chart(signi(int(displacement.x)))
+	elif screen=="map" and dragging:
 		if page_open and -displacement.y>46 and absf(displacement.x)<absf(displacement.y):
 			close_page()
 		elif (page_open or (spread() and not map_area().has_point(pressed_at))) and absf(displacement.x)>61 and absf(displacement.x)>absf(displacement.y):
@@ -293,14 +307,21 @@ func _gui_input(event: InputEvent) -> void:
 		return
 	if event is InputEventMouseButton:
 		if event.button_index==MOUSE_BUTTON_LEFT:
-			if event.pressed:
+			# Android takes the pointer away when an edge swipe becomes
+			# a Back gesture. A cancelled press must never activate a tap.
+			if event.canceled:
+				held=false
+				held_id=""
+				velocity=Vector2.ZERO
+				queue_redraw()
+			elif event.pressed:
 				begin(event.position)
 			else:
 				release_at(event.position)
 			accept_event()
 		elif event.pressed and event.button_index in [MOUSE_BUTTON_WHEEL_UP,MOUSE_BUTTON_WHEEL_DOWN]:
 			var direction := 1 if event.button_index==MOUSE_BUTTON_WHEEL_DOWN else -1
-			if screen=="map":
+			if screen in ["map","world"]:
 				if event.ctrl_pressed or event.meta_pressed:
 					magnify(1.15 if direction<0 else 0.87,event.position)
 				else:
@@ -311,23 +332,31 @@ func _gui_input(event: InputEvent) -> void:
 	elif event is InputEventMouseMotion:
 		drag_to(event.position)
 		mouse_default_cursor_shape=Control.CURSOR_POINTING_HAND if not pick(event.position).is_empty() else Control.CURSOR_ARROW
-	elif event is InputEventMagnifyGesture and screen=="map":
+	elif event is InputEventMagnifyGesture and screen in ["map","world"]:
 		magnify(event.factor,event.position)
 		accept_event()
-	elif event is InputEventPanGesture and screen=="map":
+	elif event is InputEventPanGesture and screen in ["map","world"]:
 		pan_map(-event.delta*13)
 		accept_event()
+
+# Android's Back button and completed edge gestures share one notification.
+# Escape still dismisses the question without closing the desktop game.
+func system_back() -> void:
+	match screen:
+		"title": goto("quit")
+		"quit": exit_requested.emit()
+		_: back()
 
 func back() -> void:
 	match screen:
 		"title": return
+		"world": world_back()
 		"map":
 			if page_open:
 				close_page()
 			else:
-				goto("title")
-		"directory": goto("map")
-		"jump": goto(jump_from)
+				goto("world")
+		"directory": goto(directory_from)
 		"flight","ride": finish_trip()
 		"confirm": goto("walk")
 		"walk":
@@ -344,25 +373,6 @@ func back() -> void:
 # Tab cycles through the same actions a finger can reach. Never leave
 # focus on a disappearing map pin, and keep keyboard use out of name entry.
 func menu_key(event: InputEventKey) -> bool:
-	if screen in ["map","directory","title","jump"] and not (event.ctrl_pressed or event.meta_pressed or event.alt_pressed):
-		var code := event.keycode
-		var number := -1
-		if code>=KEY_0 and code<=KEY_9:
-			number=code-KEY_0
-		elif code>=KEY_KP_0 and code<=KEY_KP_9:
-			number=code-KEY_KP_0
-		if screen!="jump" and (number>=0 or code==KEY_G):
-			open_jump()
-			if code==KEY_G:
-				return true
-		if screen=="jump":
-			if number>=0 or code in [KEY_BACKSPACE,KEY_DELETE]:
-				focus_id=""
-				edit_jump(str(number) if number>=0 else ("erase" if code==KEY_BACKSPACE else "clear"))
-				return true
-			if code in [KEY_ENTER,KEY_KP_ENTER] and focus_id.is_empty():
-				play_jump()
-				return true
 	if event.keycode==KEY_TAB:
 		if hits.is_empty():
 			return false
@@ -389,7 +399,7 @@ func _input(event: InputEvent) -> void:
 			fingers[event.index]=event.position
 		else:
 			fingers.erase(event.index)
-		if fingers.size()>=2 and screen=="map":
+		if fingers.size()>=2 and screen in ["map","world"]:
 			multitouch=true
 			velocity=Vector2.ZERO
 			held=false
@@ -399,7 +409,7 @@ func _input(event: InputEvent) -> void:
 	elif event is InputEventScreenDrag:
 		var points := fingers.values()
 		fingers[event.index]=event.position
-		if multitouch and points.size()==2 and fingers.size()==2 and screen=="map":
+		if multitouch and points.size()==2 and fingers.size()==2 and screen in ["map","world"]:
 			var new_points := fingers.values()
 			var distance: float = points[0].distance_to(points[1])
 			var center: Vector2 = (new_points[0]+new_points[1])*0.5

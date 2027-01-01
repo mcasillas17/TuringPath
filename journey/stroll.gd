@@ -1,0 +1,133 @@
+extends RefCounted
+
+## Distances are measured on the original painting. The feet stay on the
+## road through a resize, even when the camera is still zooming in.
+var points := PackedVector2Array()
+var lengths := PackedFloat64Array()
+var crossings: Array[Vector2] = []
+var length := 0.0
+var distance := 0.0
+var duration := 0.0
+var time := 0.0
+var position := Vector2.ZERO
+var direction := Vector2.ZERO
+var focus := Vector2.ZERO
+var stride := 0.0
+var size: Vector2
+var lead: float
+var settle: float
+
+func _init(extent: Vector2) -> void:
+	size=extent
+
+func append(point: Vector2) -> void:
+	if not points.is_empty():
+		var gap := points[-1].distance_to(point)
+		if gap<.001:
+			return
+		length+=gap
+	points.append(point)
+	lengths.append(length)
+
+func start(reverse: bool, local: bool) -> void:
+	if reverse:
+		points.reverse()
+		lengths.reverse()
+		for i in lengths.size():
+			lengths[i]=length-lengths[i]
+		for i in crossings.size():
+			crossings[i]=Vector2(length-crossings[i].y,length-crossings[i].x)
+	lead=.14 if local else .42
+	settle=.16 if local else .25
+	duration=clampf(length/260,.44,3.6) if local else clampf(length/395,1.4,5.8)
+	# Keep the gait legible when shortening a long replay trip.
+	stride=maxf(92 if local else 148,length/duration*.33)
+	advance(0)
+
+func sample(at: float) -> Vector2:
+	if at<=0:
+		return points[0]
+	if at>=length:
+		return points[-1]
+	var i := lengths.bsearch(at)
+	return points[i-1].lerp(points[i],inverse_lerp(lengths[i-1],lengths[i],at))
+
+func progress() -> float:
+	return minf(1.0,time/(lead+duration+settle))
+
+func departure() -> float:
+	return smoothstep(0,lead,time)
+
+func arrival() -> float:
+	return smoothstep(lead+duration,lead+duration+settle,time)
+
+func afloat() -> bool:
+	for span in crossings:
+		if distance>=span.x and distance<=span.y:
+			return true
+	return false
+
+func advance(delta: float) -> void:
+	time+=delta
+	# Short acceleration ramps, then a constant pace regardless of how
+	# densely the artist marked the bends on this stretch.
+	var t := clampf((time-lead)/duration,0,1)
+	var ramp := minf(.2,.17/duration)
+	var u := minf(t,1-t)
+	var portion := u*u/(2*ramp) if u<ramp else u-ramp*.5
+	distance=length*(portion/(1-ramp) if t<.5 else 1-portion/(1-ramp))
+	var foot := sample(distance)
+	position=foot/size
+	# Look through sharp corners without cutting them with the paws.
+	var look := minf(stride*.33,52)
+	var tangent := sample(distance+look)-sample(distance-look)
+	if not tangent.is_zero_approx():
+		direction=tangent.normalized()
+	focus=(sample(distance-look*1.8)+foot*2+sample(distance+look*2.5))*.25/size
+
+func draw(canvas: Control, foot: Vector2, height: float, theme: String) -> void:
+	if afloat():
+		var hull := Boats.boat("bainbridge")
+		var k := height/86.0
+		var deck := foot-Vector2(0,(14+2*sin(time*6))*k)
+		for i in 4:
+			var wake := foot-direction*(15+fposmod(time*60+i*10,40))*k
+			canvas.draw_line(wake-Vector2(4,0),wake+Vector2(4,0),Color("d8ffff"),2)
+		canvas.draw_texture_rect(hull,Rect2((deck-Vector2(56,83)*k).round(),hull.get_size()*k),false)
+		canvas.sitting(deck-Vector2(0,24*k),54*k,0)
+	elif time<lead or time>=lead+duration:
+		canvas.sitting(foot-Vector2(0,height*.5),height/.89,0)
+	else:
+		var row := 0
+		if absf(direction.y)>absf(direction.x)*1.22:
+			row=1 if direction.y>0 else 2
+		var frame := floori(distance*4/stride)%4
+		var cel: Rect2=CELS[row*4+frame]
+		var factor := height/cel.size.y
+		var anchor := Vector2(cel.size.x*.5,cel.size.y-5)
+		if row==0:
+			# Register the shoulder and hips, ignoring the moving tail.
+			anchor.x=EYES[frame]-cel.position.x-88
+		var target := Rect2((-anchor*factor).round(),cel.size*factor)
+		canvas.shadow(foot,height*(.48 if row==0 else .34))
+		var left := row==0 and direction.x<0
+		canvas.draw_set_transform(foot.round(),0,Vector2(-1 if left else 1,1))
+		canvas.draw_texture_rect_region(SHEET,target,cel)
+		if left:
+			# In profile the visible iris changes from blue to brown.
+			var eye := Rect2(EYES[frame]-11,81,21,29)
+			var patch := Rect2(target.position+(eye.position-cel.position)*factor,eye.size*factor)
+			canvas.draw_texture_rect_region(SHEET,patch,eye,Color(1,.6,.29))
+		Bandana.draw(canvas,SHEET,cel,target,theme)
+		canvas.draw_set_transform(Vector2.ZERO)
+
+const SHEET := preload("res://art/turing-map-walk.png")
+const Bandana := preload("res://game/bandana.gd")
+const Boats := preload("res://game/journey_art.gd")
+const EYES := [305,651,1011,1360]
+# Full drawings with a common ground line for each orientation.
+const CELS := [
+	Rect2(40,25,332,282),Rect2(403,25,310,282),Rect2(748,25,327,282),Rect2(1111,25,313,282),
+	Rect2(87,358,216,301),Rect2(439,358,216,301),Rect2(791,358,216,301),Rect2(1143,358,216,301),
+	Rect2(93,711,216,322),Rect2(439,711,216,322),Rect2(790,711,216,322),Rect2(1139,711,216,322)
+]

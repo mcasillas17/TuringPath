@@ -67,7 +67,7 @@ func start() -> void:
 	expect(app.screen=="closet","Wardrobe opened")
 	await press("next")
 	await press("unlock")
-	expect(app.screen=="map" and app.selected==9,"Locked outfit leads to its walk on the map")
+	expect(app.screen=="map" and app.selected==0,"Locked outfit points to the current walk")
 	app.goto("title")
 	app.book.unlocked.assign(app.Designs.BANDANAS.keys())
 	for shape in [Vector2i(432,700),Vector2i(390,924),Vector2i(1000,733),Vector2i(844,390),Vector2i(432,844)]:
@@ -108,6 +108,7 @@ func start() -> void:
 		await press("switch")
 		await press("next")
 		expect(app.album_page==1,"Turn to the next page")
+		expect(not app.hits.any(func(h: Dictionary) -> bool: return h.id=="visit"),"Album cannot skip to Marymoor")
 		await press("back")
 		expect(app.screen=="title","Back to title")
 	shell.queue_free()

@@ -23,3 +23,24 @@ static func butterfly(frame: int, blue: bool) -> Texture2D:
 		art.box(9,5,3,9,INK)
 		_cache[key]=ImageTexture.create_from_image(art.image)
 	return _cache[key]
+
+# Enamel trail buttons share the same stepped edge at every zoom level.
+static func button(state: String) -> Texture2D:
+	if not _cache.has(state):
+		var art := new()
+		art.image=Image.create_empty(29,29,false,Image.FORMAT_RGBA8)
+		var palette: Array={
+			"here":["cd6927","fff8bd","ffce4a","f19a29"],
+			"done":["103d3e","83e5bb","136052","0d5149"],
+			"later":["795441","fff2cc","e7d7b6","ceb996"]
+		}[state]
+		art.oval(14,15,14,13,INK)
+		art.oval(14,14,14,13,INK)
+		art.oval(14,15,12,12,palette[0])
+		art.oval(14,13,12,11,palette[1])
+		art.oval(14,14,11,10,palette[3])
+		art.oval(14,13,11,10,palette[2])
+		art.box(8,5,3,1,palette[1])
+		art.box(7,6,2,1,palette[1])
+		_cache[state]=ImageTexture.create_from_image(art.image)
+	return _cache[state]

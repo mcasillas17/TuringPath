@@ -56,6 +56,8 @@ func _play_board_effect(event: String) -> void:
 		audio.play(event)
 
 func start_level(index: int) -> void:
+	if not walk_unlocked(index):
+		return
 	day=""
 	chapter=find_chapter(index)
 	last_chapter=chapter
@@ -86,7 +88,7 @@ func begin_attempt(arriving: bool) -> void:
 	reward=""
 	first_memory=false
 	board.setup(course,limit)
-	board.outfit=book.favorite if book.favorite!="auto" else (course.place if course.place in book.unlocked else "home")
+	board.outfit=book.outfit_for(course.place)
 	collect_feedback()
 	goto("walk")
 	entering=arriving

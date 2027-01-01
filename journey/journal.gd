@@ -24,6 +24,8 @@ var album_page := 0
 var medals := false
 var name_box: LineEdit
 var selected_avatar := 0
+var exit_panel := Rect2()
+signal exit_requested
 
 # The two parts of the park sign land separately. Letters have independent
 # spacing so the dark keylines never close the counters on a narrow cover.
@@ -150,7 +152,7 @@ func title_tabs(top: float) -> void:
 	var dock := Rect2(22,top,388,75)
 	plaque(dock,CREAM,2)
 	var tabs := [
-		["Map","map",goto.bind("map")],
+		["Map","map",goto.bind("world")],
 		["Bandanas","scarf",closet],
 		["Journal","book",album]
 	]
@@ -207,8 +209,25 @@ func title_view() -> void:
 			middle=extra_pane.get_center()+Vector2(0,extra_pane.size.y*0.09)
 			note_sign("%d / %d walks"%[complete.size(),book.levels.size()],Vector2(216,(logo_y+120+start)/2),284,31)
 	title_portrait(middle,diameter)
+	if screen=="quit":
+		# Keep the controls in the same thumb area, clear of the fold.
+		hits.clear()
+		box(view_rect(),Color("17132e60"))
+		exit_panel=Rect2(26,start+5,380,235)
+		plaque(exit_panel)
+		var center := exit_panel.get_center()
+		lettering("Exit Turing Path?",center-Vector2(0,67),42,331,DEEP)
+		small("Tap Exit or use Back again.",216,center.y-25,19,330,PLUM)
+		for side in [-1,1]:
+			box(Rect2(216+side*86-64,center.y+10,128,2),SEAM)
+		glyph("heart",center+Vector2(0,11),2.0,PLUM)
+		button(centered(center+Vector2(-86,63),Vector2(158,60)),"Stay","stay",goto.bind("title"),GOLD,"play",34)
+		button(centered(center+Vector2(86,63),Vector2(158,60)),"Exit","exit",exit_requested.emit,JADE,"",34)
+		return
 	var first := complete.is_empty() and not profile.has_section_key("walk","next")
 	var label := "Start walking" if first else "Continue · Walk %d" % (route_index+1)
+	if route_index in complete:
+		label="Replay · Walk %d"%(route_index+1)
 	var place := Places.name_of(book.levels[route_index].place)
 	title_action(Rect2(34,start,364,80),label,place,"play",travel.bind(route_index,true),GOLD,"play")
 	var best := int(profile.get_value("daily",Time.get_date_string_from_system(true),0))
@@ -229,6 +248,8 @@ func change_style(direction: int) -> void:
 	queue_redraw()
 
 func wear(style: String) -> void:
+	if style!="auto" and style not in book.unlocked:
+		return
 	book.choose_bandana(style)
 	outfit=book.outfit(false)
 	view_requested.emit("dress")
@@ -252,12 +273,50 @@ func portrait_pane(style: String, caption: String) -> void:
 	outfit=previous
 	note_sign(caption,center+Vector2(0,d*0.49+52),extra_pane.size.x-36,33)
 
+func scarf_patch(center: Vector2, style: String) -> void:
+	var colors: Array=Bandana.FABRIC.get(style,[Color("2597b1"),Color("1d6688"),Color("69d4e0")])
+	var pattern: Array=Bandana.PRINTS.get(style,["  RRR  ","  WWW  ","  K K  ","   C   ","  RRR  "," WWKWW ","  WWW  "])
+	for row in 15:
+		var half := 11-maxi(0,row-4)
+		box(Rect2(center.x-3*half-3,center.y-25+3*row,6*half+6,6),INK)
+	for row in 15:
+		var half := 11-maxi(0,row-4)
+		box(Rect2(center.x-3*half,center.y-23+3*row,6*half,3),colors[2] if row<2 else (colors[1] if row>=12 else colors[0]))
+	for j in pattern.size():
+		for i in pattern[j].length():
+			var key: String=pattern[j][i]
+			if Bandana.INK.has(key):
+				box(Rect2(center+Vector2((i-3)*3-1,(j-3)*3-5),Vector2(3,3)),Bandana.INK[key])
+
+# Display the collectible itself until it is earned. The badge stays
+# separate from the cloth so the embroidered motif remains visible.
+func locked_print(style: String, center: Vector2, diameter: float) -> void:
+	var d := minf(diameter,244)
+	var pos := center.round()
+	var radius := d*.46
+	draw_circle(pos+Vector2(0,6),radius+4,NIGHT)
+	draw_circle(pos,radius+3,NIGHT)
+	draw_circle(pos,radius,Color("cf8547"))
+	draw_circle(pos,radius-5,PARCHMENT)
+	for i in 40:
+		var a := Vector2.from_angle(i*TAU/40)
+		var b := Vector2.from_angle((i+.52)*TAU/40)
+		draw_line(pos+a*(radius-12),pos+b*(radius-12),Color("bd865c"),2)
+	draw_set_transform(pos+Vector2(0,5),0,Vector2.ONE*(d/110.0))
+	scarf_patch(Vector2.ZERO,style)
+	draw_set_transform(Vector2.ZERO)
+	var lock := pos+Vector2(.66,.66)*radius
+	cut(centered(lock,Vector2(58,58)),NIGHT,11)
+	cut(centered(lock,Vector2(52,52)),GOLD[2],9)
+	cut(centered(lock-Vector2(0,2),Vector2(50,46)),GOLD[0],8)
+	glyph("lock",lock-Vector2(0,3),2.7,PLUM)
+
 func closet_view() -> void:
 	var h := size.y
 	var style: String = Designs.BANDANAS.keys()[wardrobe_index]
 	var unlocked := style in book.unlocked
 	var wearing := style==book.outfit(false)
-	var status := "Wearing" if wearing else "Preview"
+	var status := "Wearing" if wearing else ("Preview" if unlocked else "Locked")
 	scenery(style)
 	flecks(style=="snow")
 	var y := h-305
@@ -266,10 +325,19 @@ func closet_view() -> void:
 		var gap := minf(57,(h-375)/3)
 		top=(h-375-gap)/2
 		y=top+95+gap
-		portrait_pane(style,status)
+		if unlocked:
+			portrait_pane(style,status)
+		else:
+			var d := minf(extra_pane.size.x*.74,extra_pane.size.y*.62)
+			var center := extra_pane.get_center()-Vector2(0,34)
+			locked_print(style,center,d)
+			note_sign(status,center+Vector2(0,minf(d,244)*.5+43),225,32)
 	else:
 		var diameter := minf(y-188,351)
-		preview_dog(style,Vector2(216,y-75-diameter*0.445),diameter)
+		if unlocked:
+			preview_dog(style,Vector2(216,y-75-diameter*0.445),diameter)
+		else:
+			locked_print(style,Vector2(216,(top+110+y-66)*.5),diameter)
 		note_sign(status,Vector2(216,y-36),225,32)
 	square(41,top+45,"back",view_requested.emit.bind("title"))
 	var sign_top := top-roundf(13.0*(1.0-settle(0.19)))
@@ -296,8 +364,17 @@ func closet_view() -> void:
 		button(target,"Always worn" if equipped else "Always wear this","equip",wear.bind(style),JADE if equipped else GOLD,"check" if equipped else "scarf")
 	else:
 		var walk: int = Designs.MILESTONES.find_key(style)
-		small("Finish walk %d to unlock" % walk,216,y+104,19,341)
-		button(target,"View walk %d" % walk,"unlock",travel.bind(walk-1,false),GOLD,"map",31)
+		small("Complete walks 1–%d to unlock" % walk,216,y+104,19,341)
+		var bar := Rect2(53,y+145,208,20)
+		cut(bar,PLUM,5)
+		cut(bar.grow(-2),Color("e5caa3"),4)
+		var fill := bar.grow(-3)
+		fill.size.x=roundf(fill.size.x*book.bandana_progress/walk)
+		if fill.size.x>0:
+			box(fill,EMERALD)
+		lettering("%d / %d"%[book.bandana_progress,walk],Vector2(323,y+155),28,111,DEEP)
+		button(Rect2(49,y+199,334,56),"View trail","unlock",travel.bind(route_index,false),GOLD,"map",31)
+		return
 	var auto := book.favorite=="auto"
 	button(Rect2(49,y+199,334,56),"Match the location","auto",wear.bind("auto"),JADE if auto else CREAM,"check" if auto else "",30)
 
@@ -337,16 +414,15 @@ func next_bandana() -> String:
 	for number: int in Designs.MILESTONES:
 		var style: String = Designs.MILESTONES[number]
 		if style not in book.unlocked:
-			return "%s bandana · Finish walk %d" % [Designs.BANDANAS[style],number]
+			return "%s bandana · Walks 1–%d" % [Designs.BANDANAS[style],number]
 	return "All bandanas collected!"
 
 func portrait_index() -> int:
-	# Detours can unlock bandanas out of order. Older profiles saved the
-	# index alone, which can change when the wardrobe is reloaded.
-	var saved := book.unlocked.find(profile.get_value("player","portrait",""))
-	if saved>=0:
-		return saved
-	return clampi(int(profile.get_value("player","avatar",0)),0,book.unlocked.size()-1)
+	# Keep the saved print ID so its portrait returns when earned.
+	if profile.has_section_key("player","portrait"):
+		return maxi(0,book.unlocked.find(profile.get_value("player","portrait")))
+	var index := int(profile.get_value("player","avatar",0))
+	return index if index>=0 and index<book.unlocked.size() else 0
 
 func album_header() -> void:
 	square(41,45,"back",view_requested.emit.bind("title"))
@@ -437,10 +513,9 @@ func album_view() -> void:
 			var count: int = c.last-c.start+1
 			total+=count
 			done+=c.count
-			if c.count<count and destination<0:
-				destination=first_unplayed(id)
-	if destination<0:
-		destination=chapters[album_page].start
+			var available := playable_in(c)
+			if destination<0 or available==route_index:
+				destination=available
 	scenery(place)
 	box(view_rect(),Color("2019366d"))
 	album_header()
@@ -473,7 +548,11 @@ func album_view() -> void:
 		lettering("All visits · %d / %d walks"%[done,total],Vector2(216,bottom-(98 if short else 113)),30,333,EMERALD)
 		var nav := bottom-(47 if short else 56)
 		square(69,nav,"prev",album_turn.bind(-1))
-		button(Rect2(107,nav-28,218,56),"View walk %d"%(destination+1),"visit",travel.bind(destination),GOLD,"map",30)
+		if destination>=0:
+			button(Rect2(107,nav-28,218,56),"View walk %d"%(destination+1),"visit",travel.bind(destination),GOLD,"map",30)
+		else:
+			glyph("lock",Vector2(129,nav),1.6,PLUM)
+			lettering("Opens at walk %d"%(chapters[album_page].start+1),Vector2(230,nav),26,169,PLUM)
 		square(363,nav,"next",album_turn.bind(1))
 	button(Rect2(61,h-82,310,57),"Scrapbook" if medals else "Keepsakes","switch",switch_album,JADE,"book" if medals else "heart",32)
 
@@ -566,6 +645,6 @@ func profile_view() -> void:
 	if book.unlocked.size()>1:
 		square(76,mid,"prev",change_avatar.bind(-1))
 		square(356,mid,"next",change_avatar.bind(1))
-	var hint := "Finish walk 10 for a new portrait." if book.unlocked.size()==1 else "Portrait %d of %d"%[selected_avatar+1,book.unlocked.size()]
+	var hint := "Finish walks 1–10 for a new portrait." if book.unlocked.size()==1 else "Portrait %d of %d"%[selected_avatar+1,book.unlocked.size()]
 	small(hint,216,top+h-123,17,337)
 	button(Rect2(57,top+h-91,318,60),"Save","save",save_name,GOLD,"check")

@@ -136,12 +136,25 @@ func start() -> void:
 	app.board.set_process(false)
 	shell.apply_layout(Rect2(0,146,864,1727),[])
 	var book := app.book
+	var earned: Array[String]=["home"]
 	for i in book.originals.size():
+		if app.route_index!=i or not app.walk_unlocked(i) or app.walk_unlocked(i+1):
+			printerr("FAIL unexpected access before walk ",i+1)
+			failed+=1
+			break
 		await replay(i,app.Solver.campaign_answer(i,book.originals[i]).route)
+		var expected: String=app.Designs.MILESTONES.get(i+1,"")
+		if not expected.is_empty():
+			earned.append(expected)
+		if app.reward!=expected or app.book.unlocked!=earned:
+			fail("Unexpected bandana collection or reward")
 		if (i+1)%100==0:
 			print("Walk ",i+1," / ",failed," failures")
 		if failed>=12:
 			break
+	if app.complete.size()!=840 or app.next_walk()!=-1:
+		printerr("FAIL campaign did not end at the final walk")
+		failed+=1
 	print("Campaign: ",moves," turns, ",taps," taps, ",uses," on ",powered_walks," walks, ",multi," used a power while holding several.")
 	var edited := 0
 	for file in DirAccess.get_files_at("res://levels/edits"):

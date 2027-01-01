@@ -17,12 +17,14 @@ List only the targets you need. If the standard templates are already installed,
 To keep progress between builds, use the dedicated **Turing Path Playtest** app. Build it on the same Mac and increase the build number for each update.
 
 ```sh
-python3 tools/package.py android --android-playtest 4 \
+python3 tools/package.py android --android-playtest 10 \
   --templates "$HOME/Downloads/Godot_v4.7.2-stable_export_templates.tpz" \
   --output exports/phone
 ```
 
-Transfer `exports/phone/TuringPath-playtest.apk` to the phone, open it with the phone’s file manager and choose **Install** or **Update**. Leave the existing playtest installed when updating. The optimized APK supports ARM64 and ARMv7. Its app ID is `org.turingpath.game.playtest`. It can coexist with the debug app and starts with separate saves.
+Transfer `exports/phone/TuringPath-playtest.apk` to the phone, open it with the phone’s file manager and choose **Install** or **Update**. Leave the existing playtest installed when updating. Its app ID is `org.turingpath.game.playtest`. It can coexist with the debug app and starts with separate saves.
+
+The default APK targets ARM64. Add `--android-universal` to the playtest command to also support 32-bit ARMv7 devices. Build 10 with the walking animation measured 57.1 MB for ARM64. Build 8 measured 48.9 MB. Build 6 measured 46.7 MB for ARM64 and 72.6 MB for both architectures. Build 5 used 100.0 MB for both. These figures measure the APK file. Installed storage can differ.
 
 The first playtest build creates a dedicated test key under `~/Library/Application Support/Turing Path/Android Playtest/`. Keep that folder private and back up both files together. Subsequent builds reuse the key. A different key cannot update the installed app. Neither file belongs in Git, the APK or the transfer folder.
 
@@ -41,6 +43,8 @@ For Android, the defaults are `~/Library/Android/sdk` and Homebrew's OpenJDK 17 
 Each package starts at `game/main.tscn`. The script stages only runtime code, artwork, sound effects, fonts, the opening and journey layouts, solver routes, examples and checked-in `levels/edits/level_NNN.json` checkpoints. The packages include both font licenses and Godot's engine and third-party notices. Keep the adjacent `Licenses` directory with redistributed builds.
 
 The build runs in a temporary home and project. It leaves the source import cache, editor settings, player progress, drafts, signing profiles and user keystores alone. It performs no installation or deployment. The iOS exporter requires a nonempty team field during project generation, so the script uses a temporary placeholder and clears it in the output.
+
+For all packaged platforms, the script imports painted scenery at full resolution with lossy WebP quality set to 0.95 in the temporary project. This covers `art/worlds/`, `art/trails-*.png` and `art/marymoor-route.png`. Turing, board sprites and interface art keep their original import settings. The source PNGs stay unchanged.
 
 To refresh the launcher portrait after editing Turing's resting pose or Red Heart bandana, run the following from the project root.
 

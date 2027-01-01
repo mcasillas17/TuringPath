@@ -52,6 +52,7 @@ func check_inset(view: SubViewport) -> void:
 	shell.size=view.size
 	var safe := Rect2(0,146,864,1727)
 	shell.apply_layout(safe,[])
+	app.route_index=3
 	app.start_level(3)
 	app.age=1
 	await inspect()
@@ -98,6 +99,7 @@ func check_walk() -> void:
 		app.tabletop=shape==Vector2i(400,840)
 		shell.size=Vector2(shape)
 		shell.fit_screen()
+		app.route_index=0
 		app.start_level(0)
 		await inspect()
 		check(app.captions.any(func(s: String) -> bool: return s.contains("Tap Turing")),"First jump cue")
@@ -105,6 +107,7 @@ func check_walk() -> void:
 		app.board.tap(app.board.run.state.y)
 		await inspect()
 		check("Two, then one across" in app.captions,"Explain the first jump in the sign")
+		app.route_index=68
 		app.start_level(68)
 		await inspect()
 		check(app.FIRST_JUMP[69] not in app.captions,"Tip waits for selection")
@@ -116,9 +119,11 @@ func check_walk() -> void:
 		app.board.tap(app.board.run.state.y)
 		await inspect()
 		check(app.FIRST_JUMP[69] not in app.captions,"Regular guidance after the first move")
+		app.route_index=94
 		app.start_level(94)
 		await inspect()
 		check(app.goal_items().size()==3,"All task counters")
+		app.route_index=321
 		app.start_level(321)
 		await inspect()
 		check(app.captions.any(func(s: String) -> bool: return s.contains("Board 1/2")),"Separate the walk and board numbers")
@@ -136,6 +141,7 @@ func check_walk() -> void:
 		if app.compact():
 			for hit: Dictionary in app.hits:
 				check(hit.surface.end.y<app.size.y-121,"Confirmation stays below controls")
+	app.route_index=50
 	app.start_level(50)
 	for action: int in app.book.answer.route:
 		app.board.take_off(action)
