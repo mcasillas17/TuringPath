@@ -4,7 +4,7 @@
 // verified Player ID via Play Games Services REST API, and stores it on
 // `public.user_profiles.pgs_player_id` (Play Games Quality Checklist 1.4).
 
-import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { createClient } from "npm:@supabase/supabase-js@2.121.0";
 
 const JSON_HEADERS = { "Content-Type": "application/json" };
 
@@ -25,7 +25,7 @@ Deno.serve(async (req: Request): Promise<Response> => {
 
   const supabaseUrl = Deno.env.get("SUPABASE_URL") ?? "";
   const secretKey =
-    Deno.env.get("SUPABASE_SECRET_KEY") ??
+    Deno.env.get("TURING_SERVICE_KEY") ??
     Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ??
     "";
   const webClientId = Deno.env.get("GOOGLE_WEB_CLIENT_ID") ?? "";

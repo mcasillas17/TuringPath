@@ -36,6 +36,7 @@ curve = SubResource("Curve2D_default")
 
 [node name="Follower" type="PathFollow2D" parent="RoutePath"]
 rotates = false
+cubic_interp = false
 loop = false
 
 [node name="Camera2D" type="Camera2D" parent="."]

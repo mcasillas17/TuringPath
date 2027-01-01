@@ -36,6 +36,21 @@ func listen() -> void:
 	var capture_slot := AudioServer.get_bus_effect_count(0)
 	AudioServer.add_bus_effect(0,capture)
 	await create_timer(0.1).timeout
+	# Exercise the real music decoder across every end point, with SFX enabled.
+	sound.music_enabled = true
+	for place in ["park", "home", "snow", "xochimilco"]:
+		sound.set_place(place)
+		var stream := sound._bgm.stream as AudioStreamOggVorbis
+		check(stream != null and stream.loop and stream.get_length() > 30, "Looping music for " + place)
+		if stream != null:
+			sound._bgm.seek(stream.get_length() - 0.15)
+			capture.clear_buffer()
+			await create_timer(.5).timeout
+			check(sound._bgm.playing and sound._bgm.get_playback_position() < 2.0, "Loop " + place)
+			check(capture.get_frames_available() > 0, "Mix music " + place)
+	sound.music_enabled = false
+	check(not sound._bgm.playing and sound.enabled, "Independent music mute")
+	await create_timer(0.1).timeout
 	var bark_rand := sound.randomizer_for("bark")
 	check(bark_rand is AudioStreamRandomizer and bark_rand.streams_count == 3, "Bark uses AudioStreamRandomizer with 3 takes")
 	check(bark_rand.get_stream(0) != bark_rand.get_stream(1) and bark_rand.get_stream(1) != bark_rand.get_stream(2) and bark_rand.get_stream(0) != bark_rand.get_stream(2), "Three distinct bark takes")

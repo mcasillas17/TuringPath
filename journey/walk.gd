@@ -36,7 +36,8 @@ const FIRST_JUMP := {
 	261:"Board two changes size",
 	538:"Save a power for board two"
 }
-var board := Board.new()
+const BoardView := preload("res://game/board_view.tscn")
+var board := BoardView.instantiate() as PuzzleBoard
 var audio := Foley.new()
 var course: Dictionary
 var limit := 0
@@ -178,6 +179,8 @@ func finish_walk() -> void:
 	if not day.is_empty():
 		var best := int(profile.get_value("daily",day,limit+1))
 		profile.set_value("daily",day,mini(best,board.run.turns))
+		if book != null:
+			book.save_repo.record_daily(day, board.run.turns, course, limit)
 	else:
 		first_memory=not chapters.any(func(c: Dictionary) -> bool: return c.place==course.place and c.count>0)
 		book.record_completion(board.run.turns)
@@ -363,7 +366,7 @@ func walk_heading(height: float) -> void:
 	if course.boards.size()>1:
 		tag+="   •   Board %d/2"%(board.floor_id+1)
 	elif day.is_empty():
-		tag+="   •   "+Places.name_of(course.place)
+		tag+="   •   "+walk_place_name()
 	var panel_h := minf(81,height-9)
 	var panel_w := 244.0
 	var x := 187.0
@@ -620,7 +623,7 @@ func spread_playfield(goals: Array, loss: bool) -> void:
 		# Give single-board book/wide walks a helpful rule card inside the clipboard.
 		var tip_y := base+space*0.5
 		box(Rect2(34,base+2,364,2),SEAM)
-		small(Places.name_of(course.place),216,tip_y-16,17,340,MUTED)
+		small(walk_place_name(),216,tip_y-16,17,340,MUTED)
 		lettering(course.title,Vector2(216,tip_y+14),34,352,DEEP)
 	play_actions(roundf(footer))
 
@@ -655,7 +658,7 @@ func crossing_view() -> void:
 		var side := Rules.side(course,1)
 		lettering("%d × %d"%[side,side],mid,61,260,PLUM)
 		small(move_count(board.run.limit-board.run.turns)+" left",mid.x,mid.y+52,20,270)
-	title_sign(Places.name_of(course.place),Vector2(216,76),358,36)
+	title_sign(walk_place_name(),Vector2(216,76),358,36)
 	note_sign("Tap to skip",Vector2(216,size.y-64),248)
 	touch(view_rect(),"skip",board.skip_ride)
 
@@ -688,3 +691,8 @@ func retry_panel(top: float, height: float, goals: Array, paper := false) -> voi
 	var button_h := clampf(room*0.31,51,65)
 	var center_y := minf((start+room+y+14)*0.5,start+room-button_h*0.5-12)
 	button(centered(Vector2(216,center_y),Vector2(306,button_h)),"Try again","nextwalk",retry,GOLD,"again",34)
+
+
+func walk_place_name() -> String:
+	var catalog := get_node_or_null("/root/AppCatalog") if is_inside_tree() else null
+	return catalog.place_name(course.place) if catalog else Places.name_of(course.place)

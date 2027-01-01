@@ -335,9 +335,8 @@ static func merge(local_snap: Dictionary, remote_snap: Dictionary, max_slots: in
 		"route": _merge_route(local_snap.get("route", {}), remote_snap.get("route", {}), max_slots),
 	}
 
-## Apply merged cloud state back into Designs, ConfigFile, and sync_state.
-## Unlocked bandanas and bandana_progress are strictly derived from merged
-## progress.json; locked player portraits are preserved per journal.gd rules.
+## Apply the merged state before announcing a successful sync. Unlocked
+## bandanas come from completed layouts. Gold Paws stay local to the device.
 static func apply_merged_snapshot(book: Designs, profile: ConfigFile, sync_state: Dictionary, merged: Dictionary) -> Dictionary:
 	var progress_result := book.merge_completed(merged.get("completed", []))
 
@@ -392,4 +391,7 @@ static func apply_merged_snapshot(book: Designs, profile: ConfigFile, sync_state
 	profile.set_value("walk", "playing", bool(r.get("playing", false)))
 	profile.set_value("walk", "updated_at", maxi(0, int(r.get("updated_at", 0))))
 
+	var issue := book.save_repo.save_trail(profile)
+	if not issue.is_empty():
+		book.progress_error = issue
 	return progress_result

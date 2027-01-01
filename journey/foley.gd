@@ -63,7 +63,14 @@ var music_enabled := false:
 
 var _voices: Array[AudioStreamPlayer] = []
 var _bgm: AudioStreamPlayer
-var _bgm_loops: Dictionary[String, AudioStreamWAV] = {}
+# Imported compressed streams have decoder-managed loop boundaries. Never
+# feed the Android AudioTrack mixer an unpadded looping PCM buffer.
+const REGIONS := {
+	"home": preload("res://art/music/home.ogg"),
+	"pnw": preload("res://art/music/pnw.ogg"),
+	"mexico": preload("res://art/music/mexico.ogg"),
+	"snow": preload("res://art/music/snow.ogg")
+}
 var _mood := ""
 var _samples: Dictionary[String, AudioStreamWAV] = {}
 var _randomizers: Dictionary[String, AudioStreamRandomizer] = {}
@@ -85,7 +92,7 @@ func _ready() -> void:
 	_bgm.bus = _resolved_bus(BUS_MUSIC)
 	add_child(_bgm)
 
-## Cozy procedural regional acoustic loops (warm acoustic guitar/kalimba for PNW,
+## Regional arrangements (warm acoustic guitar/kalimba for PNW,
 ## gentle marimba/nylon pluck for México, crystalline chimes for Cascade Pass).
 func set_place(place: String) -> void:
 	var mood := "pnw"
@@ -100,67 +107,14 @@ func set_place(place: String) -> void:
 	_mood = mood
 	if not music_enabled or not is_node_ready() or _bgm == null:
 		return
-	if not _bgm_loops.has(mood):
-		_bgm_loops[mood] = _render_music(mood)
-	_bgm.stream = _bgm_loops[mood]
+	_bgm.stream = REGIONS[mood]
 	_bgm.play()
-
-static func _render_music(mood: String) -> AudioStreamWAV:
-	# Seamless 8-second gentle pentatonic arpeggio loop with soft warm harmonics.
-	var seconds := 8.0
-	var total := roundi(seconds * RATE)
-	var mix := PackedFloat32Array()
-	mix.resize(total)
-	var notes: Array
-	var decay := 2.6
-	match mood:
-		"home":
-			# Cozy C-major acoustic guitar fingerpicking (C4, E4, G4, A4, D4, B3)
-			notes = [261.63, 329.63, 392.00, 440.00, 392.00, 329.63, 293.66, 392.00,
-				261.63, 329.63, 523.25, 440.00, 392.00, 329.63, 293.66, 246.94]
-			decay = 2.8
-		"mexico":
-			# Warm sunlit wooden marimba & nylon guitar in F-major / D-minor pentatonic
-			notes = [349.23, 440.00, 523.25, 587.33, 523.25, 440.00, 392.00, 440.00,
-				293.66, 349.23, 440.00, 523.25, 440.00, 392.00, 349.23, 261.63]
-			decay = 3.8
-		"snow":
-			# Soft crystalline winter chimes in G-major pentatonic
-			notes = [392.00, 493.88, 587.33, 783.99, 659.25, 587.33, 493.88, 587.33,
-				392.00, 587.33, 659.25, 783.99, 659.25, 493.88, 440.00, 392.00]
-			decay = 2.2
-		_:
-			# Airy PNW kalimba/folk harp in G-major / E-minor
-			notes = [392.00, 440.00, 493.88, 587.33, 493.88, 440.00, 329.63, 392.00,
-				293.66, 392.00, 493.88, 659.25, 587.33, 493.88, 440.00, 329.63]
-			decay = 3.0
-	var step := total / notes.size()
-	for n in notes.size():
-		var hz: float = notes[n]
-		var start := n * step
-		var length := mini(roundi(1.35 * RATE), total)
-		for i in length:
-			var t := float(i) / RATE
-			var env := minf(1.0, i / 180.0) * exp(-t * decay)
-			var sample := (sin(TAU * hz * t) * 0.68 + sin(TAU * hz * 2.0 * t) * 0.22 * exp(-t * 2.5) + sin(TAU * hz * 0.5 * t) * 0.14) * env * 0.28
-			var idx := (start + i) % total
-			mix[idx] += sample
-	var bytes := PackedByteArray()
-	bytes.resize(total * 2)
-	for i in total:
-		bytes.encode_s16(i * 2, roundi(clampf(mix[i], -0.95, 0.95) * 32767))
-	var stream := AudioStreamWAV.new()
-	stream.format = AudioStreamWAV.FORMAT_16_BITS
-	stream.mix_rate = RATE
-	stream.loop_mode = AudioStreamWAV.LOOP_FORWARD
-	stream.loop_end = total
-	stream.data = bytes
-	return stream
 
 func _exit_tree() -> void:
 	_randomizers.clear()
 	_samples.clear()
-	_bgm_loops.clear()
+	if _bgm:
+		_bgm.stop()
 
 func _build_randomizers() -> void:
 	if not _randomizers.is_empty():

@@ -13,12 +13,47 @@ const FieldArt := preload("res://game/field_art.gd")
 var board: PuzzleBoard = null
 var redraw_count := 0
 
+# A single actor wears this material. Keep it off the layer itself so the
+# shader cannot recolor obstacles, the dog's coat or the landing halo.
+var _cloth: Sprite2D
+var _cloth_theme := ""
+var _pose_transform := Transform2D.IDENTITY
+
+func draw_cloth(sheet: Texture2D, src: Rect2, target: Rect2) -> void:
+	if _cloth == null:
+		super.draw_cloth(sheet, src, target)
+		return
+	if not Bandana.PRINTS.has(outfit):
+		return
+	var mask := Bandana.cloth_mask(sheet, src)
+	if mask.is_empty():
+		return
+	if _cloth_theme != outfit:
+		_cloth.material = Bandana.create_shader_material(outfit)
+		_cloth_theme = outfit
+	var mat := _cloth.material as ShaderMaterial
+	mat.set_shader_parameter("cloth_center_uv", mask.center_uv)
+	mat.set_shader_parameter("motif_scale", mask.motif_scale)
+	var factor := target.size / src.size
+	var corner := target.position + (Vector2(mask.window.position) - src.position) * factor
+	_cloth.texture = mask.texture
+	_cloth.transform = _pose_transform * Transform2D(0, factor, 0, corner)
+	_cloth.show()
+
 func _ready() -> void:
+	if DisplayServer.get_name() != "headless":
+		_cloth = Sprite2D.new()
+		_cloth.centered = false
+		_cloth.name = "Bandana"
+		_cloth.hide()
+		add_child(_cloth)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 
 func _draw() -> void:
+	if _cloth:
+		_cloth.hide()
 	if board == null or board.design.is_empty() or size.x < 4 or size.y < 4 or board.riding:
 		return
 	redraw_count += 1
@@ -61,6 +96,7 @@ func _draw() -> void:
 	var stacked := 0 if static_view else board.run.stacked()
 	var flying := false if static_view else board._ring_in_flight
 	var shake := board.current_shake()
+	_pose_transform = Transform2D(0, shake)
 	if shake != Vector2.ZERO:
 		draw_set_transform(shake)
 	var tile_count := side * side
@@ -201,7 +237,8 @@ func _draw() -> void:
 			if bounce_y > 0.5:
 				var pivot := (at + Vector2(0, d * 0.445)).round()
 				var s := sin((board._land_bounce / 0.18) * PI)
-				draw_set_transform(pivot + shake, 0.0, Vector2(1.0 + 0.07 * s, 1.0 - 0.08 * s))
+				_pose_transform = Transform2D(0, Vector2(1.0 + 0.07 * s, 1.0 - 0.08 * s), 0, pivot + shake)
+				draw_set_transform_matrix(_pose_transform)
 				on_ground(Vector2(0, -d * 0.445), d, board.facing, board._facing_age, 3 if listening else board.idle_frame)
 				draw_set_transform(shake)
 			else:

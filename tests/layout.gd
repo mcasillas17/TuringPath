@@ -58,6 +58,10 @@ func check_shapes() -> void:
 	player.board.set_process(false)
 	player.route_index=21
 	player.start_level(21)
+	check(shell.shell.router.active_screen() == player, "Production shell keeps its player")
+	check(shell.shell.router.active_screen_id() == "walk", "ScreenRouter follows gameplay navigation")
+	check(player.board.scene_file_path == "res://game/board_view.tscn", "Use layered board scene")
+	check(root.get_node("AudioService").foley == player.audio, "Only one active mixer")
 	var ref := player.board.run
 	var shapes := [Vector2i(320,740),Vector2i(393,852),Vector2i(768,1024),Vector2i(1280,800),Vector2i(844,390),Vector2i(690,829),Vector2i(850,880),Vector2i(1040,810),Vector2i(1536,2048),Vector2i(344,882)]
 	for size: Vector2i in shapes:

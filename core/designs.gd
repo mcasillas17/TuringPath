@@ -9,6 +9,7 @@ const Items := preload("res://core/items.gd")
 const Campaign := preload("res://core/campaign_catalog.gd")
 const EditorStore := preload("res://core/workbench_store.gd")
 const PlayerSave := preload("res://core/save_store.gd")
+const LegacyLayouts := preload("res://core/legacy_layouts.gd")
 
 const BANDANAS := {
 	"home":"Red Heart", "park":"Tennis Ball", "snow":"Snowman",
@@ -32,9 +33,6 @@ var favorite := "auto"
 var favorite_updated_at := 0
 var wardrobe_error := ""
 var progress_error := ""
-var _wins := {}
-var _optimal := {}
-var _won_slots := {}
 
 var current := 0
 var answer: Dictionary
@@ -51,7 +49,9 @@ var latest_draft := -1
 var _errors := {}
 var _win_keys := {}
 
-func _init(path: String = "", readonly := false) -> void:
+func _init(path: String = "", readonly := false, repository: SaveRepository = null) -> void:
+	if repository != null and repository.edits_folder != "user://edits":
+		path = repository.edits_folder
 	_readonly = readonly
 	folder = path
 	if path.is_empty():
@@ -61,8 +61,13 @@ func _init(path: String = "", readonly := false) -> void:
 	catalog = Campaign.shared()
 	originals = catalog.originals
 	store = EditorStore.new(folder, _draft_folder)
-	save_repo = PlayerSave.new(_draft_folder)
-	_load_progress()
+	save_repo = repository
+	if save_repo == null:
+		save_repo = PlayerSave.new("user://" if path.is_empty() else path)
+		save_repo.load_or_migrate(_draft_folder)
+	else:
+		save_repo.refresh()
+	progress_error = save_repo.last_error
 	levels = originals.duplicate(false)
 	if path.is_empty() and not OS.has_feature("editor"):
 		_load_files("res://levels/edits",false)
@@ -70,6 +75,8 @@ func _init(path: String = "", readonly := false) -> void:
 		_load_files(_draft_folder, false)
 	_load_files(folder, false)
 	saved = levels.duplicate(false)
+	if _credit_previous_layouts():
+		progress_error = save_repo.save()
 	_advance_bandanas()
 	_load_wardrobe()
 	if not _readonly:
@@ -117,6 +124,11 @@ func _win_key(index: int, checkpoint := false) -> String:
 	var key := [index, same_saved]
 	if _win_keys.has(key):
 		return _win_keys[key]
+	var digest := _layout_key(index, level)
+	_win_keys[key] = digest
+	return digest
+
+static func _layout_key(index: int, level: Dictionary) -> String:
 	var boards: Array = level.boards.duplicate(true)
 	for board: Dictionary in boards:
 		board.balls.sort()
@@ -124,62 +136,56 @@ func _win_key(index: int, checkpoint := false) -> String:
 		if board.get("size") == level["size"]:
 			board.erase("size")
 	var layout := JSON.stringify([level["size"],level.extra,boards])
-	var digest := "%d:%s" % [index+1,layout.sha256_text()]
-	_win_keys[key] = digest
-	return digest
+	return "%d:%s" % [index+1,layout.sha256_text()]
 
 func completed(index: int) -> bool:
 	# Skip layout copies and hashing for puzzles the player has never solved.
-	return _won_slots.has(index) and _wins.has(_win_key(index))
+	return save_repo.has_slot(index) and save_repo.has_win(_win_key(index))
 
 func is_optimal(index: int) -> bool:
-	return _won_slots.has(index) and _optimal.has(_win_key(index))
+	return save_repo.has_slot(index) and save_repo.optimal.has(_win_key(index))
 
-func _load_progress() -> void:
-	var path := _draft_folder.path_join("progress.json")
-	if not FileAccess.file_exists(path):
-		return
-	var json := JSON.new()
-	if json.parse(FileAccess.get_file_as_string(path)) != OK or not json.data is Dictionary or not json.data.get("completed") is Array:
-		progress_error = "Couldn’t read saved progress."
-		return
-	for key: Variant in json.data.completed:
-		if key is String:
-			_wins[key] = true
-			_won_slots[key.get_slice(":",0).to_int()-1] = true
-	if json.data.get("optimal") is Array:
-		for key: Variant in json.data.optimal:
-			if key is String:
-				_optimal[key] = true
+## Grandfather only a known shipped pair, never a slot alone. Keep the old key
+## and its Gold Paw intact. The replacement needs its own shortest-path solve.
+func _credit_previous_layouts() -> bool:
+	var changed := false
+	for old_key: String in LegacyLayouts.UPGRADES:
+		if not save_repo.has_win(old_key):
+			continue
+		var target: String = LegacyLayouts.UPGRADES[old_key]
+		var slot := target.get_slice(":", 0).to_int() - 1
+		if slot < originals.size() and not save_repo.has_win(target) and _win_key(slot, true) == target:
+			save_repo.record_win(slot, target)
+			changed = true
+	return changed
+
+func _save_progress() -> void:
+	progress_error = save_repo.save()
+	if progress_error.is_empty():
+		# Compatibility mirror for older builds. Every write, including a
+		# cloud union, retains the device's local shortest-path seals.
+		progress_error = _write(_draft_folder.path_join("progress.json"), {
+			"completed": save_repo.completed_layouts.keys(), "optimal": save_repo.optimal.keys()
+		})
+	if not progress_error.is_empty():
+		push_warning("Couldn’t save level progress. " + progress_error)
 
 func record_completion(turns := -1) -> void:
 	var key := _win_key(current)
 	var minimum: int = int(answer.get("minimum", -1))
 	var optimal := turns > 0 and minimum > 0 and turns <= minimum
-	if _wins.has(key) and (not optimal or _optimal.has(key)) and progress_error.is_empty():
+	if save_repo.has_win(key) and (not optimal or save_repo.optimal.has(key)) and progress_error.is_empty():
 		return
-	# Merge wins from another playtest before replacing the local file.
-	progress_error = ""
-	_load_progress()
-	_wins[key] = true
-	_won_slots[current] = true
-	if optimal:
-		_optimal[key] = true
-	var path := _draft_folder.path_join("progress.json")
-	if not progress_error.is_empty():
-		var backup := path + ".%d.bak" % Time.get_unix_time_from_system()
-		if DirAccess.copy_absolute(path,backup) != OK:
-			return
-	progress_error = _write(path,{"completed":_wins.keys(),"optimal":_optimal.keys()})
-	if not progress_error.is_empty():
-		push_warning("Couldn’t save level progress. " + progress_error)
+	save_repo.refresh()
+	save_repo.record_win(current, key, optimal)
+	_save_progress()
 
 # Only consecutive wins on saved campaign layouts count. An old playtest
 # may have several later wins waiting behind the same unfinished walk.
 func _advance_bandanas() -> Array[String]:
 	var earned: Array[String] = []
-	while bandana_progress < originals.size() and _won_slots.has(bandana_progress):
-		if not _wins.has(_win_key(bandana_progress,true)):
+	while bandana_progress < originals.size() and save_repo.has_slot(bandana_progress):
+		if not save_repo.has_win(_win_key(bandana_progress,true)):
 			break
 		bandana_progress+=1
 		if MILESTONES.has(bandana_progress):
@@ -191,26 +197,19 @@ func _advance_bandanas() -> Array[String]:
 # Old wardrobe files may list rewards from jumping ahead. The progress
 # file owns the unlocks. Only restore a preference the player can wear.
 func _load_wardrobe() -> void:
-	var path := _draft_folder.path_join("wardrobe.json")
-	if not FileAccess.file_exists(path):
-		return
-	var json := JSON.new()
-	if json.parse(FileAccess.get_file_as_string(path)) != OK or not json.data is Dictionary:
-		return
-	var data: Dictionary = json.data
-	var choice: Variant = data.get("favorite")
-	if choice is String and (choice == "auto" or choice in unlocked):
+	var choice: String = save_repo.profile_data.favorite_bandana
+	if choice == "auto" or choice in unlocked:
 		favorite = choice
-	var stamp: Variant = data.get("favorite_updated_at")
-	if Catalog.whole(stamp) and int(stamp) >= 0:
-		favorite_updated_at = int(stamp)
+	favorite_updated_at = save_repo.profile_data.favorite_updated_at
 
 func _save_wardrobe() -> void:
-	var path := _draft_folder.path_join("wardrobe.json")
-	var payload := {"unlocked": unlocked, "favorite": favorite}
-	if favorite_updated_at > 0:
-		payload["favorite_updated_at"] = favorite_updated_at
-	wardrobe_error = _write(path, payload)
+	save_repo.refresh()
+	save_repo.set_favorite_bandana(favorite, favorite_updated_at)
+	wardrobe_error = save_repo.save()
+	if wardrobe_error.is_empty():
+		wardrobe_error = _write(_draft_folder.path_join("wardrobe.json"), {
+			"unlocked": unlocked, "favorite": favorite, "favorite_updated_at": favorite_updated_at
+		})
 	if not wardrobe_error.is_empty():
 		push_warning("Couldn’t save Turing’s bandanas. " + wardrobe_error)
 
@@ -228,17 +227,20 @@ func choose_bandana(style: String) -> void:
 	favorite_updated_at = int(Time.get_unix_time_from_system())
 	_save_wardrobe()
 
+func _is_shipped_key(key: String) -> bool:
+	var slot := key.get_slice(":", 0).to_int() - 1
+	if slot < 0 or slot >= originals.size():
+		return false
+	if LegacyLayouts.UPGRADES.has(key):
+		return true
+	if is_same(saved[slot], originals[slot]):
+		return key == _win_key(slot, true)
+	return key == _layout_key(slot, originals[slot])
+
 func campaign_wins() -> Array[String]:
 	var result: Array[String] = []
-	for raw_key: Variant in _wins.keys():
-		if not (raw_key is String):
-			continue
-		var key: String = raw_key
-		var slot_str: String = key.get_slice(":", 0)
-		if not slot_str.is_valid_int():
-			continue
-		var slot: int = slot_str.to_int()
-		if slot >= 1 and slot <= originals.size():
+	for key: String in save_repo.completed_layouts:
+		if _is_shipped_key(key):
 			result.append(key)
 	result.sort()
 	return result
@@ -259,31 +261,14 @@ func recompute_bandanas() -> Array[String]:
 	return added
 
 func merge_completed(remote_keys: Array) -> Dictionary:
-	progress_error = ""
-	_load_progress()
+	save_repo.refresh()
 	var added := 0
-	for raw_item: Variant in remote_keys:
-		if not (raw_item is String):
-			continue
-		var item: String = raw_item
-		if item.get_slice_count(":") != 2:
-			continue
-		var slot_str: String = item.get_slice(":", 0)
-		var digest: String = item.get_slice(":", 1)
-		if not slot_str.is_valid_int() or str(slot_str.to_int()) != slot_str:
-			continue
-		var slot: int = slot_str.to_int()
-		if slot < 1 or slot > originals.size() or digest.length() != 64 or not digest.is_valid_hex_number(false):
-			continue
-		if not _wins.has(item):
-			_wins[item] = true
-			_won_slots[slot - 1] = true
+	for item: Variant in remote_keys:
+		if item is String and not save_repo.has_win(item) and _is_shipped_key(item):
+			save_repo.record_win(item.get_slice(":", 0).to_int() - 1, item)
 			added += 1
-	if added > 0:
-		var path := _draft_folder.path_join("progress.json")
-		progress_error = _write(path, {"completed": _wins.keys()})
-		if not progress_error.is_empty():
-			push_warning("Couldn’t save merged progress. " + progress_error)
+	if _credit_previous_layouts() or added > 0 or not progress_error.is_empty():
+		_save_progress()
 	var newly_unlocked := recompute_bandanas()
 	return {
 		"added": added,

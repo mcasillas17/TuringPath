@@ -43,7 +43,7 @@ func provider_name() -> String:
 	return "android"
 
 func is_available() -> bool:
-	return _plugin != null
+	return _plugin != null and _plugin.has_method("signIn") and _plugin.has_method("showAchievements")
 
 func is_signed_in() -> bool:
 	return _signed_in
@@ -108,7 +108,7 @@ func request_server_auth_code(web_client_id: String, force_refresh: bool = false
 		server_auth_code_received.emit("", "Plugin does not expose requestServerSideAccess.")
 
 func supports_google_id_token() -> bool:
-	return _plugin != null and _plugin.has_method("signInWithGoogle")
+	return _plugin != null and _plugin.has_method("signInWithGoogle") and _plugin.has_signal("google_id_token_result")
 
 func request_google_id_token(web_client_id: String, hashed_nonce: String) -> void:
 	if not supports_google_id_token() or web_client_id.is_empty():
@@ -117,7 +117,7 @@ func request_google_id_token(web_client_id: String, hashed_nonce: String) -> voi
 	_plugin.call("signInWithGoogle", web_client_id, hashed_nonce)
 
 func supports_secure_storage() -> bool:
-	return _plugin != null and _plugin.has_method("readSecret") and _plugin.has_method("writeSecret")
+	return _plugin != null and _plugin.has_method("readSecret") and _plugin.has_method("writeSecret") and _plugin.has_method("deleteSecret")
 
 func read_secret(key: String) -> String:
 	if not supports_secure_storage() or key.is_empty():

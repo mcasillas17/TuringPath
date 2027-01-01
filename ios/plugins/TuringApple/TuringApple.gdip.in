@@ -1,0 +1,8 @@
+[config]
+name="TuringApple"
+binary="TuringApple.a"
+initialization="init_turing_apple"
+deinitialization="deinit_turing_apple"
+
+[dependencies]
+system=["GameKit.framework", "AuthenticationServices.framework", "Security.framework", "UIKit.framework"]

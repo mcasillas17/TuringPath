@@ -171,7 +171,7 @@ static func default_provider_ids() -> Dictionary:
 	for entry: Dictionary in ROSTER:
 		var key: String = entry.id
 		android[key] = ""
-		ios[key] = "org.turingpath.ach." + key
+		ios[key] = ""
 	return {"android": android, "ios": ios}
 
 static func max_board_size(level: Dictionary) -> int:

@@ -350,6 +350,29 @@ static func _bandana_texture(style: String) -> Texture2D:
 func bandana_badge(center: Vector2, diameter: float, style: String) -> void:
 	draw_texture_rect(_bandana_texture(style), centered(center.round(), Vector2.ONE * roundf(diameter)), false)
 
+const GRID_FONT_SIZE := 13
+
+func wardrobe_cell_layout(cell: Rect2, label: String) -> Dictionary:
+	var icon := centered(Vector2(cell.end.x-13,cell.position.y+12).round(),Vector2.ONE*16)
+	var width := cell.size.x-8
+	var lines := PackedStringArray([label])
+	if SANS_BOLD.get_string_size(label,HORIZONTAL_ALIGNMENT_LEFT,-1,GRID_FONT_SIZE).x>width:
+		lines=label.split(" ",false,1)
+	# Reserve two full rows under every swatch so long names never share
+	# space with the status mark, even on a short landscape screen.
+	var line_height := ceilf(SANS_BOLD.get_height(GRID_FONT_SIZE))
+	var center := Vector2(cell.get_center().x,cell.end.y-4-line_height)
+	var labels: Array[Rect2]=[]
+	for i in lines.size():
+		var offset := (i-(lines.size()-1)*.5)*line_height
+		labels.append(centered(center+Vector2(0,offset),Vector2(width,line_height)))
+	var room := center.y-line_height-cell.position.y
+	var d := floorf(minf(room-2,cell.size.x-28))
+	var badge := centered(Vector2(center.x,cell.position.y+room*.5).round(),Vector2.ONE*d)
+	if badge.intersects(icon.grow(2)):
+		badge.position.x=icon.position.x-2-d
+	return {"icon":icon,"badge":badge,"lines":lines,"labels":labels}
+
 func scarf_patch(center: Vector2, style: String) -> void:
 	bandana_badge(center, 66.0, style)
 
@@ -399,13 +422,15 @@ func closet_view() -> void:
 			var is_open := k in book.unlocked
 			cut(cell.grow(1), GOLD[2] if is_sel else (EMERALD if is_open else Color("c9b08e")), 8)
 			cut(cell, GOLD[0] if is_sel else (PARCHMENT if is_open else Color("ebe1cb")), 7)
-			var cc := cell.get_center()
-			bandana_badge(cc-Vector2(0,10), minf(cell.size.x,cell.size.y)*0.68, k)
+			var layout := wardrobe_cell_layout(cell,Designs.BANDANAS[k])
+			bandana_badge(layout.badge.get_center(),layout.badge.size.x,k)
 			if not is_open:
-				glyph("lock", cell.end-Vector2(14,15), 1.2, PLUM)
+				glyph("lock",layout.icon.get_center(),1.4,PLUM)
 			elif k==book.outfit(false):
-				glyph("check", cell.end-Vector2(14,15), 1.3, EMERALD)
-			lettering(Designs.BANDANAS[k], Vector2(cc.x, cell.end.y-16), 13, cell.size.x-8, PLUM, 0, SANS_BOLD)
+				glyph("check",layout.icon.get_center(),1.4,EMERALD)
+			for row in layout.lines.size():
+				var text_rect: Rect2=layout.labels[row]
+				lettering(layout.lines[row],text_rect.get_center(),GRID_FONT_SIZE,text_rect.size.x,PLUM,0,SANS_BOLD)
 			touch(cell, "grid_%d"%i, pick_wardrobe_style.bind(i))
 		return
 	var y := h-305
@@ -658,7 +683,7 @@ func album_view() -> void:
 		square(363,nav,"next",album_turn.bind(1))
 	if medals and connected != null and connected.has_method("has_platform_games") and bool(connected.call("has_platform_games")):
 		button(Rect2(20,h-82,188,57),"Scrapbook","switch",switch_album,JADE,"book",28)
-		button(Rect2(224,h-82,188,57),"Play Games","play_games",func() -> void: connected.call("show_platform_achievements"),GOLD,"heart",28)
+		button(Rect2(224,h-82,188,57),str(connected.call("platform_games_name")),"play_games",func() -> void: connected.call("show_platform_achievements"),GOLD,"heart",28)
 	else:
 		button(Rect2(61,h-82,310,57),"Scrapbook" if medals else "Keepsakes","switch",switch_album,JADE,"book" if medals else "heart",32)
 

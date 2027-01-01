@@ -23,11 +23,13 @@
     <p>You can play Turing Path completely offline without creating an account. When playing offline, your walk progress, bandanas, Daily Walk bests, journal memories, and settings are stored only on your device.</p>
 
     <h2>2. Optional cloud account &amp; sync data</h2>
-    <p>If you choose to sign in with Google or Apple to sync progress across devices, we process only the data needed to run cloud sync:</p>
+    <p>On a connected build, if you choose to sign in with Google on Android or Apple on iOS to sync progress across devices, we process only the data needed to run cloud sync:</p>
     <ul>
       <li><strong>Account identifier &amp; optional email / trail name</strong> from your chosen sign-in provider (Supabase Auth).</li>
       <li><strong>Gameplay state</strong>: completed campaign walk hashes (walks 1–840), Daily Walk best move counts, journal first-visit memories, trail map cloud discoveries, favorite bandana/portrait choice, replay bookmark, and cumulative walk stats per device. Unfinished level-editor drafts stay local on your device and are never uploaded.</li>
       <li><strong>Sync device identifier</strong>: a random per-install UUID used to merge cumulative walk stats across devices without double-counting.</li>
+      <li><strong>Apple authorization</strong> is stored on the server so the app can revoke access when you delete your account. Your session refresh token is stored securely on the device.</li>
+      <li><strong>Optional Game Center achievements</strong> on iOS send achievement progress to Apple when you connect Game Center. Turing Path keeps the Game Center player identifier in memory during that session.</li>
       <li><strong>Optional Play Games Services Player ID</strong>: on Android, if you sign in to Google Play Games Services and link a cloud account, your verified Play Games ID may be associated with your cloud save so progress stays recoverable.</li>
     </ul>
 
@@ -40,7 +42,7 @@
       <li><strong>Inside the app:</strong> Open <em>Settings &rarr; Account &amp; sync &rarr; Delete account</em>.</li>
       <li><strong>Outside the app:</strong> Visit the <a href="./account-deletion.html">Turing Path Account Deletion page</a>.</li>
     </ul>
-    <p>Deleting your cloud account immediately removes your authentication record and cascades deletion across all synced tables. Local progress saved on your device remains intact unless you uninstall the app or clear its storage.</p>
+    <p>Once deletion succeeds, the cloud account and synced progress are removed. If Apple revocation fails, retry deletion after signing in with Apple again. Local progress saved on your device remains intact unless you uninstall the app or clear its storage.</p>
 
     <h2>5. Contact</h2>
     <p>For privacy questions, contact <a href="mailto:privacy@turingpath.org">privacy@turingpath.org</a>.</p>

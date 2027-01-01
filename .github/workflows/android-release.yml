@@ -350,6 +350,13 @@ jobs:
           echo "GODOT_TEMPLATES_DIR=$TEMPLATES_DIR" >> "$GITHUB_ENV"
           "$GODOT_BIN" --version
 
+      - name: Check packaging policy, boot and 26 headless suites
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 -m unittest tools.test_package
+          python3 tools/verify.py
+
       - name: Build and verify Android APK
         shell: bash
         env:

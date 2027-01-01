@@ -18,19 +18,28 @@ const SUN := "ffd569"
 const LANDINGS := [-108,-36,36,108]
 const ROOFS := ["redmond","seattle","san_angel","coyoacan"]
 static var _boats := {}
+static var _crossings: Texture2D
 
 static func draw(scene: Control, place: String, t: float) -> void:
 	var k := minf(scene.size.x/288.0,scene.size.y/204.0)
 	var water := place in ["xochimilco","alki","kirkland","bainbridge","orcas"]
-	# Crop Xochimilco to its lower reflective canal (1.0) and Bainbridge/coastal
-	# crossings to open sea/sky (0.0) so static background vessels never collide.
-	var bg_place := "orcas" if place == "bainbridge" else place
-	var anchor := 1.0 if place == "xochimilco" else (0.0 if water else 0.18)
-	Places.backdrop(scene,Rect2(Vector2.ZERO,scene.size),bg_place,anchor)
 	if water:
+		water_backdrop(scene, Rect2(Vector2.ZERO, scene.size), place == "xochimilco")
 		cross_water(scene,place,t,k)
 	else:
+		Places.backdrop(scene,Rect2(Vector2.ZERO,scene.size),place,0.18)
 		cross_land(scene,place,t,k)
+
+static func water_backdrop(canvas: CanvasItem, bounds: Rect2, canal: bool) -> void:
+	# Hold a reference until the deferred canvas command has rendered.
+	if _crossings == null:
+		_crossings = load("res://art/crossings.png")
+	var panel := _crossings.get_size() / Vector2(2, 1)
+	var available := panel - Vector2(8, 4)
+	var crop := bounds.size / maxf(bounds.size.x / available.x, bounds.size.y / available.y)
+	var origin := Vector2(panel.x if canal else 0.0, 0) + Vector2(4, 2)
+	origin += (available - crop) * Vector2(0.5, 0.13)
+	canvas.draw_texture_rect_region(_crossings, bounds, Rect2(origin, crop))
 
 static func boat(place: String) -> Texture2D:
 	var kind := "trajinera" if place=="xochimilco" else ("sailboat" if place=="kirkland" else "ferry")
@@ -164,7 +173,7 @@ static func cross_water(scene: Control, place: String, t: float, k: float) -> vo
 	for strip in 36:
 		var y := horizon+depth*strip/36.0
 		var amount := smoothstep(0,0.40,strip/36.0)
-		tint.a = lerpf(0.0,0.45 if canal else 0.92,amount)
+		tint.a = lerpf(0.0,0.18 if canal else 0.28,amount)
 		scene.draw_rect(Rect2(0,floorf(y),width,ceilf(y+depth/36.0)-floorf(y)),tint)
 	if canal:
 		for i in 10:

@@ -117,6 +117,9 @@ static func prepare_idle() -> void:
 		at.region = Rect2((i%4)*SEATED.size.x,floori(i/4.0)*SEATED.size.y,SEATED.size.x,SEATED.size.y)
 		_seated.append(at)
 
+func draw_cloth(sheet: Texture2D, src: Rect2, target: Rect2) -> void:
+	Bandana.draw(self, sheet, src, target, outfit)
+
 func sitting(c: Vector2, d: float, frame: int) -> void:
 	if _seated.is_empty():
 		prepare_idle()
@@ -125,7 +128,7 @@ func sitting(c: Vector2, d: float, frame: int) -> void:
 	shadow(foot,d*0.34)
 	var target := Rect2((foot-Vector2(PAWS)*scale_factor).round(),Vector2(SEATED.size)*scale_factor)
 	draw_texture_rect(_seated[frame],target,false)
-	Bandana.draw(self,_seated[0],Rect2(SEATED),target,outfit)
+	draw_cloth(_seated[0],Rect2(SEATED),target)
 
 func item(kind: String, c: Vector2, d: float, style := 0, phase := 0) -> void:
 	if kind=="ball":
@@ -182,7 +185,7 @@ func hop_pose(delta: Vector2, foot: Vector2, d: float, phase: int, view := View.
 	var margin := Vector2.ONE*3
 	var target := Rect2((paws-(anchor+margin)*k).round(),src.grow(3).size*k)
 	draw_texture_rect_region(sheet,target,src.grow(3))
-	Bandana.draw(self,sheet,src,target.grow(-3*k),outfit)
+	draw_cloth(sheet,src,target.grow(-3*k))
 
 func on_ground(c: Vector2, d: float, direction: Vector2i, age: float, idle: int = 0) -> void:
 	if direction == Vector2i.ZERO or age >= LOOK_SECONDS + TURN_SECONDS:

@@ -23,7 +23,7 @@ Measurements below compare the pre-optimization baseline (`9e74148`, post-PR #2)
 | `Player[title]` draw calls / CPU | `1,252` / `1.24 ms` | **`406` / `0.50 ms`** | **-67.6% calls / 2.5× faster** |
 | `tests/journey.gd` (840-walk solve) | `28,729 ms` (longest `1,770 ms`) | **`18,657 ms` (longest `827 ms`)** | **-35.1% total / -53.3% longest** |
 
-> On current `main` (`23342ca`, after PR #8 increased `MAX_STATES` to `120,000`, added two-board decomposition + `_lower_bound()` pruning, and updated campaign layouts to 15,096 moves / 71 power transfers), `tests/journey.gd` completes all 840 solves and replays in `~24.4 s`.
+> At commit `23342ca` ( after PR #8 increased `MAX_STATES` to `120,000`, added two-board decomposition + `_lower_bound()` pruning, and updated campaign layouts to 15,096 moves / 71 power transfers), `tests/journey.gd` completes all 840 solves and replays in `~24.4 s`.
 
 ---
 
@@ -31,7 +31,7 @@ Measurements below compare the pre-optimization baseline (`9e74148`, post-PR #2)
 
 ### Checked-in hardware VRAM compression (`compress/mode=2`)
 
-All 29 shipped runtime PNGs — the 19 world/area/regional maps under `art/worlds/`, `art/trails-0..3.png`, `art/marymoor-route.png`, and the 5 Turing character sheets (`art/turing-idle.png`, `art/turing-hop-right.png`, `art/turing-hop-left.png`, `art/turing-hop-down.png`, `art/turing-map-walk.png`) — use checked-in hardware VRAM compression:
+The 30 compressed gameplay PNGs — the 19 world/area/regional maps under `art/worlds/`, `art/trails-0..3.png`, `art/marymoor-route.png`, `art/crossings.png`, and the 5 Turing character sheets (`art/turing-idle.png`, `art/turing-hop-right.png`, `art/turing-hop-left.png`, `art/turing-hop-down.png`, `art/turing-map-walk.png`) — use checked-in hardware VRAM compression:
 
 - `project.godot` enables both `textures/vram_compression/import_etc2_astc=true` (Android/iOS ETC2) and `textures/vram_compression/import_s3tc_bptc=true` (macOS S3TC).
 - Every shipped runtime `.png.import` sets `compress/mode=2` and `compress/high_quality=false` (`4 bpp` RGB / `8 bpp` RGBA hardware blocks).
@@ -47,6 +47,7 @@ All 29 shipped runtime PNGs — the 19 world/area/regional maps under `art/world
 ### Audio, fonts, and scripts
 
 - **Audio (`art/foley/*.wav`)**: All 13 mono 24 kHz sound effects use Godot's Quite OK Audio codec (`compress/mode=2` in `.wav.import`), compressing `474.7 KiB` of raw PCM WAV down to **`97.1 KiB`** of `.sample` files (80% reduction). Procedural effects in `journey/foley.gd` synthesize lazily on demand into ~`121 KiB` of RAM.
+- **Music** uses four imported 32-second mono Vorbis loops in `art/music/` (about 251 KiB total). This removes runtime music synthesis and the looping PCM buffer from the Android audio path.
 - **Fonts (`art/type/*.ttf`)**: Dynamic font files (`Jersey10-Regular`, `PixelifySans`, `Nunito-Bold`, `Nunito-SemiBold`) ship with `compress=true` inside `.fontdata`.
 - **Scripts**: All export presets use `script_export_mode=2` (tokenized GDScript bytecode).
 
@@ -128,7 +129,7 @@ Current architecture:
 - **Board rendering (`game/pixel_art.gd`, `game/board.gd`, `game/fetch_art.gd`, `game/*_art.gd`)**:
   - All small board props (`FetchArt`, `GardenArt`, `FieldArt`, `TrailArt`, `FinishArt`, `RingArt`, `Waymark`), UI bitmap stamps (`canvas.gd`, `journal.gd`), and a pre-rendered `64 × 16` oval shadow (`PixelArt.shadow_sprite()`) pack into `PixelArt._atlas`.
   - `Illustration.shadow()` draws `PixelArt.shadow_sprite()` instead of calling `draw_set_transform()` + `draw_circle()`, eliminating all 44 matrix-transform batch breaks on an 8×8 board.
-  - `Board._draw()` runs in batched passes (Pass 1: untextured tile fills/bevels/borders + single icy sub-pass; Pass 2: all shadows, terrain, props, goals, and paws sharing `PixelArt._atlas`; Pass 3: petals, moving actors, Turing + Bandana, overlays), collapsing 8×8 idle GL batch breaks from **`119 → 6` (-95.0%)**.
+  - BoardView separates grid, actors, highlights, effects and crossing layers. Each redraws only when needed. The older draw-call benchmarks above predate the layered renderer and shader overlays.
   - `Board` caches `Items.traffic()` into `_plans` (`_plans_dirty`), recomputing only on `setup()`, `land()`, `skip_ride()`, or while `editing`.
   - `FetchArt.draw_basket()` composites the basket from **12 fixed sprites** (`_basket_back`, 6 seated ball icons, 5 `_basket_fronts`, and glint) on `PixelArt._atlas`, replacing unbounded per-`(bitmask, total, swing)` GPU textures.
 - **Map, world, and UI batching**:

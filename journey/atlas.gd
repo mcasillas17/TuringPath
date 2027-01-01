@@ -22,7 +22,14 @@ var directory_from := "map"
 var zoom := 1.0
 var focus_index := 0
 var velocity := Vector2.ZERO
-var screen := "title"
+var screen_router: ScreenRouter
+var screen := "title":
+	get:
+		return screen_router.active_screen_id() if screen_router != null else screen
+	set(value):
+		screen = value
+		if screen_router != null:
+			screen_router.navigate_canvas(value)
 var destination := -1
 var play_on_arrival := false
 var vehicle := ""
@@ -55,24 +62,28 @@ func say(message: String) -> void:
 	queue_redraw()
 
 func save_profile() -> void:
-	var temp := profile_path+".tmp.cfg"
-	var code := DirAccess.make_dir_recursive_absolute(profile_path.get_base_dir())
-	if code==OK:
-		code=profile.save(temp)
-	if code==OK:
-		code=DirAccess.rename_absolute(temp,profile_path)
-	if code!=OK:
+	if screen_router:
+		get_node("/root/SettingsStore").apply_from_config(profile)
+	if not book.save_repo.save_trail(profile).is_empty():
 		say("Couldn’t save this change.")
 
 func load_campaign() -> void:
 	if not book:
-		book=Designs.new("", true)
+		var service := get_node_or_null("/root/SaveStore") if is_inside_tree() else null
+		if profile_path != "user://trail.cfg":
+			book=Designs.new(profile_path.get_base_dir(), true)
+		elif service != null:
+			book=Designs.new("", true, service.repository())
+		else:
+			book=Designs.new("", true)
 	# The game follows the last valid checkpoint. In-progress experiments
 	# remain on disk, and are loaded only by the independent workbench.
 	book.levels = book.saved.slice(0,book.originals.size(),1,false)
-	if FileAccess.file_exists(profile_path):
-		if profile.load(profile_path)!=OK:
-			say("Couldn’t load your travel journal.")
+	if profile_path == "user://trail.cfg":
+		profile_path = book.save_repo.trail_path
+	book.save_repo.restore_trail(profile, profile_path)
+	if not book.save_repo.last_error.is_empty():
+		say("Couldn’t load your travel journal.")
 	chapters.clear()
 	complete.clear()
 	for i in book.levels.size():
@@ -146,7 +157,6 @@ func remember_walk(index: int, won: bool = false) -> void:
 		profile.set_value("replays",str(find_chapter(index)),index)
 
 func apply_cloud_refresh() -> void:
-	save_profile()
 	complete.clear()
 	for c: Dictionary in chapters:
 		c.count = 0

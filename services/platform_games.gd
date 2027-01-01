@@ -5,6 +5,7 @@ const Achievements := preload("res://core/achievements.gd")
 signal auth_changed(signed_in: bool)
 signal server_auth_code_received(auth_code: String, error: String)
 signal achievements_loaded(items: Array)
+signal apple_id_token_received(id_token: String, code: String, error: String)
 signal google_id_token_received(id_token: String, error: String)
 
 func provider_name() -> String:
@@ -46,6 +47,12 @@ func supports_google_id_token() -> bool:
 func request_google_id_token(_web_client_id: String, _hashed_nonce: String) -> void:
 	google_id_token_received.emit("", "Native Google Sign-In unavailable on this platform.")
 
+func supports_apple_id_token() -> bool:
+	return false
+
+func request_apple_id_token(_hashed_nonce: String) -> void:
+	apple_id_token_received.emit("", "", "Sign in with Apple unavailable.")
+
 func supports_secure_storage() -> bool:
 	return false
 
@@ -63,6 +70,9 @@ static func create_default() -> RefCounted:
 	var NullBackend := load("res://services/null_platform_games.gd")
 	if OS.get_name() == "Android" and (Engine.has_singleton("TuringAndroid") or Engine.has_singleton("GodotPlayGameServices")):
 		return AndroidBackend.new()
+	if OS.get_name() == "iOS" and Engine.has_singleton("TuringApple"):
+		var AppleBackend := load("res://services/apple_sign_in.gd")
+		return AppleBackend.new(Engine.get_singleton("TuringApple"))
 	return NullBackend.new()
 
 static func load_sync_cache(cache_path: String) -> Dictionary:

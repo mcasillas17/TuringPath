@@ -65,7 +65,7 @@ class TuringAndroidPlugin(godot: Godot) : GodotPlugin(godot) {
                 PlayGamesSdk.initialize(activity.applicationContext)
                 pgsInitialized = true
             } catch (t: Throwable) {
-                Log.w(TAG, "PlayGamesSdk.initialize failed: ${t.message}")
+                Log.w(TAG, "PlayGamesSdk.initialize failed.")
             }
         }
         return super.onMainCreate(activity)
@@ -84,7 +84,7 @@ class TuringAndroidPlugin(godot: Godot) : GodotPlugin(godot) {
                 PlayGamesSdk.initialize(act.applicationContext)
                 pgsInitialized = true
             } catch (t: Throwable) {
-                Log.w(TAG, "PlayGamesSdk.initialize failed: ${t.message}")
+                Log.w(TAG, "PlayGamesSdk.initialize failed.")
             }
         }
     }
@@ -102,7 +102,7 @@ class TuringAndroidPlugin(godot: Godot) : GodotPlugin(godot) {
                     emitSignal("pgs_auth_changed", authed)
                 }
             } catch (t: Throwable) {
-                Log.w(TAG, "isAuthenticated failed: ${t.message}")
+                Log.w(TAG, "isAuthenticated failed.")
                 emitSignal("pgs_auth_changed", false)
             }
         }
@@ -121,7 +121,7 @@ class TuringAndroidPlugin(godot: Godot) : GodotPlugin(godot) {
                     emitSignal("pgs_auth_changed", authed)
                 }
             } catch (t: Throwable) {
-                Log.w(TAG, "signIn failed: ${t.message}")
+                Log.w(TAG, "signIn failed.")
                 emitSignal("pgs_auth_changed", false)
             }
         }
@@ -145,12 +145,12 @@ class TuringAndroidPlugin(godot: Godot) : GodotPlugin(godot) {
                             emitSignal(
                                 "pgs_server_auth_code",
                                 "",
-                                task.exception?.message ?: "Server auth code unavailable."
+                                "Server auth code unavailable."
                             )
                         }
                     }
             } catch (t: Throwable) {
-                emitSignal("pgs_server_auth_code", "", t.message ?: "requestServerSideAccess error.")
+                emitSignal("pgs_server_auth_code", "", "requestServerSideAccess error.")
             }
         }
     }
@@ -163,7 +163,7 @@ class TuringAndroidPlugin(godot: Godot) : GodotPlugin(godot) {
             try {
                 PlayGames.getAchievementsClient(act).unlock(achievementId)
             } catch (t: Throwable) {
-                Log.w(TAG, "unlockAchievement($achievementId) failed: ${t.message}")
+                Log.w(TAG, "unlockAchievement($achievementId) failed.")
             }
         }
     }
@@ -176,7 +176,7 @@ class TuringAndroidPlugin(godot: Godot) : GodotPlugin(godot) {
             try {
                 PlayGames.getAchievementsClient(act).setSteps(achievementId, numSteps)
             } catch (t: Throwable) {
-                Log.w(TAG, "setAchievementSteps($achievementId, $numSteps) failed: ${t.message}")
+                Log.w(TAG, "setAchievementSteps($achievementId, $numSteps) failed.")
             }
         }
     }
@@ -217,7 +217,7 @@ class TuringAndroidPlugin(godot: Godot) : GodotPlugin(godot) {
                     emitSignal("pgs_achievements_loaded", array.toString())
                 }
             } catch (t: Throwable) {
-                Log.w(TAG, "loadAchievements failed: ${t.message}")
+                Log.w(TAG, "loadAchievements failed.")
                 emitSignal("pgs_achievements_loaded", "[]")
             }
         }
@@ -232,11 +232,11 @@ class TuringAndroidPlugin(godot: Godot) : GodotPlugin(godot) {
                     try {
                         act.startActivityForResult(intent, RC_ACHIEVEMENTS_UI)
                     } catch (t: Throwable) {
-                        Log.w(TAG, "startActivityForResult(achievements) failed: ${t.message}")
+                        Log.w(TAG, "startActivityForResult(achievements) failed.")
                     }
                 }
             } catch (t: Throwable) {
-                Log.w(TAG, "showAchievements failed: ${t.message}")
+                Log.w(TAG, "showAchievements failed.")
             }
         }
     }
@@ -279,8 +279,8 @@ class TuringAndroidPlugin(godot: Godot) : GodotPlugin(godot) {
             } catch (_: GetCredentialCancellationException) {
                 emitSignal("google_id_token_result", "", "Sign-in cancelled.")
             } catch (t: Throwable) {
-                Log.w(TAG, "signInWithGoogle failed: ${t.message}")
-                emitSignal("google_id_token_result", "", t.message ?: "Google Sign-In failed.")
+                Log.w(TAG, "Google Sign-In unavailable.")
+                emitSignal("google_id_token_result", "", "Google Sign-In failed.")
             }
         }
     }
@@ -303,10 +303,9 @@ class TuringAndroidPlugin(godot: Godot) : GodotPlugin(godot) {
                 .getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
                 .edit()
                 .putString(key, encoded)
-                .apply()
-            true
+                .commit()
         } catch (t: Throwable) {
-            Log.w(TAG, "writeSecret failed: ${t.message}")
+            Log.w(TAG, "writeSecret failed.")
             false
         }
     }
@@ -327,7 +326,7 @@ class TuringAndroidPlugin(godot: Godot) : GodotPlugin(godot) {
             cipher.init(Cipher.DECRYPT_MODE, getOrCreateAesKey(), GCMParameterSpec(GCM_TAG_BITS, iv))
             String(cipher.doFinal(ciphertext), Charsets.UTF_8)
         } catch (t: Throwable) {
-            Log.w(TAG, "readSecret failed: ${t.message}")
+            Log.w(TAG, "readSecret failed.")
             ""
         }
     }
@@ -340,7 +339,7 @@ class TuringAndroidPlugin(godot: Godot) : GodotPlugin(godot) {
             .getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
             .edit()
             .remove(key)
-            .apply()
+            .commit()
     }
 
     private fun getOrCreateAesKey(): SecretKey {

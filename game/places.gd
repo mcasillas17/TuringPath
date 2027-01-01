@@ -27,7 +27,10 @@ static func atlas_path_for(place: String) -> String:
 	return "res://art/trails-%d.png" % (i >> 2)
 
 static func preload_async(path: String) -> void:
-	if path.is_empty() or _pending_loads.has(path) or not ResourceLoader.exists(path):
+	# The dummy texture backend gains nothing from parallel GPU uploads.
+	if DisplayServer.get_name() == "headless" or path.is_empty() or _pending_loads.has(path):
+		return
+	if ResourceLoader.has_cached(path) or not ResourceLoader.exists(path):
 		return
 	if ResourceLoader.load_threaded_request(path, "Texture2D") == OK:
 		_pending_loads[path] = true
@@ -39,14 +42,17 @@ static func load_texture(path: String) -> Texture2D:
 	if path.is_empty() or not ResourceLoader.exists(path):
 		return null
 	if _pending_loads.has(path):
-		var status := ResourceLoader.load_threaded_get_status(path)
-		if status == ResourceLoader.THREAD_LOAD_LOADED or status == ResourceLoader.THREAD_LOAD_IN_PROGRESS:
-			_pending_loads.erase(path)
-			return ResourceLoader.load_threaded_get(path) as Texture2D
 		_pending_loads.erase(path)
+		var loaded := ResourceLoader.load_threaded_get(path) as Texture2D
+		if loaded != null:
+			return loaded
 	return load(path) as Texture2D
 
 static func clear_cache() -> void:
+	# Godot keeps each successful request alive until it is collected, even
+	# when the player never visits that chart. Drain these only at teardown.
+	for path: String in _pending_loads:
+		ResourceLoader.load_threaded_get(path)
 	sheets.clear()
 	_order.clear()
 	_pending_loads.clear()

@@ -1,9 +1,8 @@
 class_name MapStage
 extends Node2D
 
-## Unified Godot 2D map stage replacing duplicated manual camera/road/path
-## code across world & trail maps using Camera2D, Path2D/Curve2D, PathFollow2D,
-## GPU-batched Line2D roads, and Tween easing with deterministic custom_step(dt).
+## Paints the chart under the player's markers and HUD. The camera stores
+## coordinates on the original painting, independent of the screen layout.
 signal focus_finished
 signal stroll_finished
 
@@ -22,6 +21,9 @@ var map_bounds := Rect2(Vector2.ZERO, Vector2(1024, 1536))
 var ambient_motion := true
 var _camera_tween: Tween = null
 var _stroll_tween: Tween = null
+var _view := Rect2()
+var _field := Rect2()
+var _chart := Rect2()
 
 func _ready() -> void:
 	_ensure_nodes()
@@ -53,6 +55,7 @@ func _ensure_nodes() -> void:
 			follower = PathFollow2D.new()
 			follower.name = "Follower"
 			follower.rotates = false
+			follower.cubic_interp = false
 			follower.loop = false
 			route_path.add_child(follower)
 	if camera == null:
@@ -62,6 +65,41 @@ func _ensure_nodes() -> void:
 			camera.name = "Camera2D"
 			camera.position_smoothing_enabled = false
 			add_child(camera)
+
+func embed() -> void:
+	# A viewport-wide camera would move the HUD and the other book pane.
+	# Project its transform onto the map sprite only, before entering the tree.
+	_ensure_nodes()
+	camera.enabled = false
+	show_behind_parent = true
+
+func project_chart(view: Rect2, field: Rect2, extent: Vector2) -> Rect2:
+	var center := camera.position / map_bounds.size
+	var chart := Rect2((field.get_center() - center * extent).round(), extent.round())
+	if view != _view or field != _field or chart != _chart:
+		_view = view
+		_field = field
+		_chart = chart
+		map_sprite.position = chart.position
+		map_sprite.scale = chart.size / map_bounds.size
+		queue_redraw()
+	return chart
+
+func _draw() -> void:
+	if not _view.has_area():
+		return
+	draw_rect(_view, Color("09576d"))
+	if _chart.size.x >= _field.size.x - 2 and _chart.size.y >= _field.size.y - 2:
+		return
+	# Wide displays leave room for an ocean margin and the gold paper edge.
+	for y in range(int(_field.position.y) + 11, int(_field.end.y), 31):
+		for x in range(int(_field.position.x) + (y % 3) * 25, int(_field.end.x), 79):
+			if not _chart.grow(20).has_point(Vector2(x, y)):
+				draw_rect(Rect2(x, y, 11, 2), Color("1a7183"))
+				draw_rect(Rect2(x + 11, y - 2, 8, 2), Color("1a7183"))
+	draw_rect(_chart.grow(7), Color("282132"))
+	draw_rect(_chart.grow(5), Color("ffcc50"))
+	draw_rect(_chart.grow(2), Color("282132"))
 
 func _ensure_line(node_name: String, width: float, color: Color) -> Line2D:
 	var line := get_node_or_null(node_name) as Line2D
@@ -86,16 +124,19 @@ func load_map_texture(texture: Texture2D) -> void:
 		camera.limit_right = int(map_bounds.size.x)
 		camera.limit_bottom = int(map_bounds.size.y)
 
-func set_road_curve(curve: Curve2D, open := true) -> void:
+func bind_path(curve: Curve2D) -> void:
 	_ensure_nodes()
 	route_path.curve = curve if curve != null else Curve2D.new()
+	follower.progress = 0.0
+
+func set_road_curve(curve: Curve2D, open := true) -> void:
+	bind_path(curve)
 	var baked := route_path.curve.get_baked_points()
 	road_shadow.points = baked
 	road_border.points = baked
 	road_fill.points = baked
 	road_border.default_color = Color("b56435") if open else Color("92705c")
 	road_fill.default_color = Color("ffce68") if open else Color("e6c797")
-	follower.progress_ratio = 0.0
 
 func load_area_road(area: AreaMapData, origin: String, destination: String, open := true) -> void:
 	if area == null:
