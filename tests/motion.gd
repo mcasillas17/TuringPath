@@ -34,8 +34,8 @@ func control(id: String) -> Rect2:
 
 func capture(label: String, ms: int) -> Image:
 	app.age=ms/1000.0
-	app.queue_redraw()
 	await process_frame
+	app.queue_redraw()
 	await RenderingServer.frame_post_draw
 	var img := viewport.get_texture().get_image()
 	samples+=1

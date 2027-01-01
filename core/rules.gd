@@ -140,56 +140,80 @@ static func action_code(tile: int, kind: String) -> int:
 	var slot := Items.POWERS.find(kind)
 	return tile + (slot+1)*USE if slot>=0 else -1
 
+const _EMPTY_MOTION := {}
+
 ## Enumerate every usable power independently so the solver sees the same
 ## alternatives as the player. Multiple charges of one kind share targets.
-static func options(design: Dictionary, at: Vector3i, field: Dictionary, motion: Dictionary = {}) -> Dictionary:
+static func options(design: Dictionary, at: Vector3i, field: Dictionary, motion: Dictionary = {}, track_motion := true) -> Dictionary:
 	var choices := {}
 	if complete(design,at,field):
 		return choices
 	var side: int = side(design,at.x)
-	var here := Vector2i(at.y%side,floori(float(at.y)/side))
+	@warning_ignore("integer_division")
+	var here := Vector2i(at.y%side,at.y/side)
 	var board: Dictionary = design.boards[at.x]
-	var held := Items.inventory(field)
-	var plans := Items.traffic(board,field,side)
+	var has_items := not field.is_empty()
+	var held: Array[String] = []
+	if has_items:
+		held = Items.inventory(field)
+	var reserved := {}
+	var plans: Dictionary = Items.traffic(board,field,side,reserved) if has_items else {}
 	var actions: Array[int] = []
 	for offset: Vector2i in STEPS:
-		var p := here + offset
-		if p.x>=0 and p.y>=0 and p.x<side and p.y<side:
-			actions.append(p.x + p.y*side)
-	if "bark" in held:
-		# A truck can prevent a stationary bark without blocking other powers.
-		var safe := true
-		for plan: Array in plans.values():
-			if plan[0]==at.y:
-				safe=false
-		if safe:
-			for pos: int in field:
-				if field[pos]=="rock":
-					actions.append(action_code(pos,"bark"))
-			if field.values().any(Items.sheep):
-				actions.append(action_code(at.y,"bark"))
-	if "dash" in held or "diagonal" in held:
-		for pos in side*side:
-			if pos==at.y:
-				continue
-			var dx := absi(pos%side-here.x)
-			var dy := absi(floori(float(pos)/side)-here.y)
-			if (dx==0 or dy==0) and "dash" in held:
-				actions.append(action_code(pos,"dash"))
-			elif dx==dy and "diagonal" in held:
-				actions.append(action_code(pos,"diagonal"))
+		var px := here.x + offset.x
+		var py := here.y + offset.y
+		if px>=0 and py>=0 and px<side and py<side:
+			actions.append(px + py*side)
+	if not held.is_empty():
+		if "bark" in held:
+			# A truck can prevent a stationary bark without blocking other powers.
+			if not reserved.has(at.y):
+				var any_sheep := false
+				for pos: int in field:
+					if pos < 0:
+						continue
+					var fk: String = field[pos]
+					if fk=="rock":
+						actions.append(action_code(pos,"bark"))
+					elif Items.sheep(fk):
+						any_sheep = true
+				if any_sheep:
+					actions.append(action_code(at.y,"bark"))
+		var has_dash := "dash" in held
+		var has_diag := "diagonal" in held
+		if has_dash or has_diag:
+			# Emit row-major tile order so BFS tie-breaking matches cached campaign routes.
+			const DIAG_OFFSET := 2 * USE
+			for y in side:
+				var row_base := y * side
+				var dy := absi(y - here.y)
+				if dy == 0:
+					if has_dash:
+						for x in side:
+							if x != here.x:
+								actions.append(row_base + x + USE)
+				else:
+					var left_x := here.x - dy
+					var right_x := here.x + dy
+					if has_diag and left_x >= 0:
+						actions.append(row_base + left_x + DIAG_OFFSET)
+					if has_dash:
+						actions.append(row_base + here.x + USE)
+					if has_diag and right_x < side:
+						actions.append(row_base + right_x + DIAG_OFFSET)
+	const _NO_PATH := []
 	for action in actions:
 		var tile := action%USE
 		var spent := action_power(action) if action>=USE else ""
 		var bark := spent=="bark"
-		var dest := at.y if bark else Items.slide(board,field,plans,tile,side)
+		var dest := at.y if bark else Items.slide(board,field,plans,tile,side,_NO_PATH,reserved,false)
 		if dest < 0:
 			continue
 		var next_items := field
-		if not field.is_empty():
-			var moves := {}
-			next_items = Items.after(board,field,plans,side,at.y,dest,spent,tile if bark else -1,moves)
-			if not moves.is_empty():
+		if has_items:
+			var moves: Dictionary = {} if track_motion else _EMPTY_MOTION
+			next_items = Items.after(board,field,plans,side,at.y,dest,spent,tile if bark else -1,moves,track_motion)
+			if track_motion and not moves.is_empty():
 				motion[action] = moves
 			if next_items.has("invalid"):
 				continue

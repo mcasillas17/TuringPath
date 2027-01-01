@@ -3,7 +3,6 @@ extends "res://game/illustration.gd"
 ## signs and tiny icons are drawn on the same pixel grid as the board art.
 const Places := preload("res://game/places.gd")
 const TITLE := preload("res://art/type/Jersey10-Regular.ttf")
-const BODY := preload("res://art/type/PixelifySans.ttf")
 const SPRUCE := Color("103e3b")
 const PARCHMENT := Color("fff4d7")
 const SEAM := Color("e4c48d")
@@ -120,27 +119,49 @@ func trail_sign(r: Rect2, studs := true) -> void:
 			tack(r.get_center()+Vector2(side*(r.size.x*0.5-15),0))
 
 
+static var _stamp_cache := {}
+
 func stamp(rows: Array, center: Vector2, unit: float, ink := NIGHT) -> void:
-	var p := (center-Vector2(rows[0].length(),rows.size())*unit*0.5).round()
-	for y in rows.size():
-		for x in rows[y].length():
-			var key: String = rows[y][x]
-			if key!=" ":
-				box(Rect2(p+Vector2(x,y)*unit,Vector2.ONE*unit),PALETTE.get(key,ink))
+	var key := [rows,ink]
+	if not _stamp_cache.has(key):
+		var h := rows.size()
+		var w: int = rows[0].length()
+		var img := Image.create_empty(w,h,false,Image.FORMAT_RGBA8)
+		for y in h:
+			var row: String = rows[y]
+			for x in w:
+				var ch := row[x]
+				if ch!=" ":
+					img.set_pixel(x,y,PALETTE.get(ch,ink))
+		_stamp_cache[key] = PixelArt.pack(img)
+	var span := Vector2(rows[0].length(),rows.size())*unit
+	draw_texture_rect(_stamp_cache[key],Rect2((center-span*0.5).round(),span),false)
 
 func glyph(key: String, center: Vector2, unit := 2.0, ink := NIGHT) -> void:
 	stamp(ICONS[key],center,unit,ink)
 
+static var _fit_cache := {}
+
 func _fit_type(font: Font, value: String, pts: int, width: float) -> int:
+	var key := [font.get_instance_id(),value,pts,int(width)]
+	if _fit_cache.has(key):
+		return _fit_cache[key]
 	var actual := pts
-	while actual>12 and font.get_string_size(value,HORIZONTAL_ALIGNMENT_LEFT,-1,actual).x > width:
-		actual -= 1
+	var measured := font.get_string_size(value,HORIZONTAL_ALIGNMENT_LEFT,-1,actual).x
+	if measured > width and width > 0:
+		actual = clampi(floori(actual * width / measured) + 1, 12, pts)
+		while actual > 12 and font.get_string_size(value,HORIZONTAL_ALIGNMENT_LEFT,-1,actual).x > width:
+			actual -= 1
+	if _fit_cache.size() >= 512:
+		_fit_cache.clear()
+	_fit_cache[key] = actual
 	return actual
 
 func _print_line(font: Font, value: String, left: Vector2, pts: int, width: float, ink: Color, align: HorizontalAlignment, outline := 0, stroke := NIGHT) -> void:
 	# Keep nearest-neighbor sampling for the sprites. Rasterize the letters
-	# at the final pixel density so fine strokes survive a 320px cover screen.
-	var density := scale.x
+	# at quantized pixel density so fine strokes survive 320px cover screens
+	# without churning glyph atlases on fractional window resizes.
+	var density := maxf(0.5,snappedf(scale.x,0.25))
 	var baseline := left + Vector2(0,(font.get_ascent(pts)-font.get_descent(pts))*0.5)
 	var p := (baseline*density).round()/density
 	const JUSTIFY := TextServer.JUSTIFICATION_KASHIDA | TextServer.JUSTIFICATION_WORD_BOUND

@@ -115,16 +115,10 @@ def release_signing_from_env():
     return values, distinct_key_password
 
 
-def compress_scenery(art):
-    """Use full-resolution WebP for painted scenery in the temporary export only."""
-    backdrops = [art / "marymoor-route.png.import", *art.glob("trails-*.png.import")]
-    for path in [*backdrops, *(art / "worlds").glob("*.png.import")]:
-        config = path.read_text()
-        for key, value in (("compress/mode", "1"), ("compress/lossy_quality", "0.95")):
-            config, count = re.subn(rf"(?m)^{re.escape(key)}=.*$", f"{key}={value}", config)
-            if count != 1:
-                raise SystemExit(f"Missing import option {key} in {path.name}")
-        path.write_text(config)
+EXCLUDED_ART = {
+    "turing-sit.png", "sprites.png", "turing-leap-frames.png", "turing-walk-frames.png",
+    "turing-hop.png", "blanket.svg", "exit.svg", "flag.svg", "plant.svg",
+}
 
 
 def _replace_section_options(presets, section_header, options):
@@ -149,6 +143,8 @@ def stage(src, dest, playtest_build=None, android_universal=False,
         for path in (src / folder).rglob("*"):
             if path.suffix not in {".gd", ".uid", ".tscn", ".import", ".svg", ".png", ".ttf", ".wav"}:
                 continue
+            if folder == "art" and (path.name in EXCLUDED_ART or path.name.removesuffix(".import") in EXCLUDED_ART):
+                continue
             target = dest / path.relative_to(src)
             target.parent.mkdir(parents=True, exist_ok=True)
             shutil.copyfile(path, target)
@@ -162,7 +158,6 @@ def stage(src, dest, playtest_build=None, android_universal=False,
                 target = dest / "addons/turing_android" / rel
                 target.parent.mkdir(parents=True, exist_ok=True)
                 shutil.copyfile(item, target)
-    compress_scenery(dest / "art")
     data = [src / "levels" / name for name in ("opening.json", "journey.json", "routes.json", "examples.json")]
     data += [p for p in (src / "levels/edits").glob("level_*.json") if re.fullmatch(r"level_\d{3,4}\.json", p.name)]
     data += list((src / "art/type").glob("OFL-*.txt"))

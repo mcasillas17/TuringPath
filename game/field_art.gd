@@ -2,6 +2,7 @@
 extends RefCounted
 
 ## Small pixel drawings used by both the board and the brush palette.
+const PixelArt := preload("res://game/pixel_art.gd")
 const TrailArt := preload("res://game/trail_art.gd")
 const Items := preload("res://core/items.gd")
 const COLORS := {
@@ -200,7 +201,7 @@ static func obstacle(kind: String, style: int, phase: int) -> Texture2D:
 			if phase==2:
 				img.set_pixelv(spot+Vector2i.RIGHT,Color(COLORS.W))
 				img.set_pixelv(spot+Vector2i.UP,Color(COLORS.W))
-		cache[key] = ImageTexture.create_from_image(img)
+		cache[key] = PixelArt.pack(img)
 	return cache[key]
 
 static func sprite(kind: String) -> Texture2D:
@@ -253,7 +254,7 @@ static func sprite(kind: String) -> Texture2D:
 					img.set_pixel(x,y,Color(COLORS[code]))
 			pixels(img,CHARMS[kind],6 if kind=="bark" else 5,7 if kind=="bark" else 5)
 			img.set_pixel(4,6,Color(COLORS.W))
-	cache[kind] = ImageTexture.create_from_image(img)
+	cache[kind] = PixelArt.pack(img)
 	return cache[kind]
 
 static func icon(kind: String, phase := 0) -> Texture2D:
@@ -311,7 +312,7 @@ static func ice(kind: String) -> Texture2D:
 			var edge := absi(12-y)/2.0
 			for x in range(2+floori(edge)+y%3,22-floori(edge)-(y*2)%3):
 				img.set_pixel(x,y,Color("203855" if y<10 else "294b6a"))
-	cache[kind] = ImageTexture.create_from_image(img)
+	cache[kind] = PixelArt.pack(img)
 	return cache[kind]
 
 ## A single outlined pixel silhouette avoids frayed line joins on small
@@ -330,5 +331,5 @@ static func arrow(heading: Vector2i) -> Texture2D:
 					var head := absf(along+across-6)<1.8+rim and along>=-rim and across<6+rim
 					if stem or head:
 						img.set_pixel(x,y,Color(COLORS["#"] if rim else COLORS.W))
-		cache[heading] = ImageTexture.create_from_image(img)
+		cache[heading] = PixelArt.pack(img)
 	return cache[heading]

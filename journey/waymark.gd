@@ -21,7 +21,7 @@ static func butterfly(frame: int, blue: bool) -> Texture2D:
 			art.oval(10+side*floori(wide/2.0),10,ceili(wide/3.0),3,INK)
 			art.oval(10+side*floori(wide/2.0),10,ceili(wide/3.0)-1,2,"628cfc" if blue else "ff6141")
 		art.box(9,5,3,9,INK)
-		_cache[key]=ImageTexture.create_from_image(art.image)
+		_cache[key]=pack(art.image)
 	return _cache[key]
 
 # Enamel trail buttons share the same stepped edge at every zoom level.
@@ -42,5 +42,5 @@ static func button(state: String) -> Texture2D:
 		art.oval(14,13,11,10,palette[2])
 		art.box(8,5,3,1,palette[1])
 		art.box(7,6,2,1,palette[1])
-		_cache[state]=ImageTexture.create_from_image(art.image)
+		_cache[state]=pack(art.image)
 	return _cache[state]

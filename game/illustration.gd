@@ -4,11 +4,11 @@ extends Control
 ## Complete, independently illustrated poses. Coordinates register each cel by its paws.
 const Bandana := preload("res://game/bandana.gd")
 var outfit := "snow"
-const IDLE := preload("res://art/turing-idle.png")
-const HOP_RIGHT := preload("res://art/turing-hop-right.png")
-const HOP_LEFT := preload("res://art/turing-hop-left.png")
-const HOP_DOWN := preload("res://art/turing-hop-down.png")
-const BG := preload("res://art/marymoor-route.png")
+static var _hop_right: Texture2D
+static var _hop_left: Texture2D
+static var _hop_down: Texture2D
+static var _bg: Texture2D
+const PixelArt := preload("res://game/pixel_art.gd")
 const FetchArt := preload("res://game/fetch_art.gd")
 const GardenArt := preload("res://game/garden_art.gd")
 const FinishArt := preload("res://game/finish_art.gd")
@@ -23,6 +23,7 @@ const IDLE_ROOTS := [
 	Vector2i(165,1211), Vector2i(478,1211), Vector2i(789,1211), Vector2i(1105,1211)]
 # Pass behind the haunches before swinging out to the other side.
 const WAG_SWEEP := [7,6,5,4,5,6,7,9,10,11,10,9,8]
+static var _idle_atlas: ImageTexture
 static var _seated: Array[Texture2D] = []
 # Each row follows one heading through crouch, push off, tuck and reach.
 # Rectangles measure the visible drawings, excluding the transparent gutters.
@@ -60,26 +61,38 @@ func box(r: Rect2, color: Color) -> void:
 func centered(c: Vector2, span: Vector2) -> Rect2:
 	return Rect2(c - span * 0.5, span)
 
+static var _paw_cache := {}
+
 func paw(c: Vector2, w: float, tint: Color) -> void:
 	var d := maxf(1.0, floorf(w/9.0))
-	for y in PAW.size():
-		for x in PAW[y].length():
-			if PAW[y][x] == "#":
-				box(Rect2((c + Vector2(x-4.5,y-3.5)*d).round(),Vector2.ONE*d),tint)
+	if not _paw_cache.has("paw"):
+		var img := Image.create_empty(9,7,false,Image.FORMAT_RGBA8)
+		for y in PAW.size():
+			for x in PAW[y].length():
+				if PAW[y][x] == "#":
+					img.set_pixel(x,y,Color.WHITE)
+		_paw_cache["paw"] = PixelArt.pack(img)
+	var span := Vector2(9,7)*d
+	draw_texture_rect(_paw_cache["paw"],Rect2((c-span*0.5).round(),span),false,tint)
 
 func shadow(foot: Vector2, radius: float, alpha: float = 0.25) -> void:
-	draw_set_transform(foot, 0, Vector2(1,0.23))
-	draw_circle(Vector2.ZERO,radius,Color(0.16,0.10,0.16,alpha))
-	draw_set_transform(Vector2.ZERO)
+	var span := Vector2(radius*2.0,radius*0.46)
+	draw_texture_rect(PixelArt.shadow_sprite(),Rect2(foot-span*0.5,span),false,Color(0.16,0.10,0.16,alpha))
 
 static func prepare_idle() -> void:
-	var atlas := IDLE.get_image()
+	var idle_tex: Texture2D = load("res://art/turing-idle.png")
+	var atlas := idle_tex.get_image()
+	if atlas.is_compressed():
+		atlas.decompress()
 	var rest := atlas.get_region(SEATED)
 	# The tail starts curled around his left side. Cel 7 shows the same
 	# haunch with the tail behind him, ready for the right-hand sweep.
 	var wag := rest.duplicate() as Image
 	var tucked := Rect2i(32,175,64,207)
 	wag.blit_rect(atlas,Rect2i(tucked.position+IDLE_ROOTS[7]-PAWS,tucked.size),tucked.position)
+	# Pack all 12 registered cels into one shared ImageTexture so turing-idle.png
+	# does not stay resident in VRAM and portrait/button frames share 1 texture bind.
+	var packed := Image.create_empty(SEATED.size.x*4,SEATED.size.y*3,false,Image.FORMAT_RGBA8)
 	for i in IDLE_ROOTS.size():
 		var cel := (wag if i >= 4 else rest).duplicate() as Image
 		var offset: Vector2i = IDLE_ROOTS[i]-PAWS
@@ -94,7 +107,14 @@ static func prepare_idle() -> void:
 			changes = [Rect2i(0,175,96,207)]
 		for area in changes:
 			cel.blit_rect(atlas,Rect2i(area.position+offset,area.size),area.position)
-		_seated.append(ImageTexture.create_from_image(cel))
+		var dst := Vector2i((i%4)*SEATED.size.x,floori(i/4.0)*SEATED.size.y)
+		packed.blit_rect(cel,SEATED,dst)
+	_idle_atlas = ImageTexture.create_from_image(packed)
+	for i in IDLE_ROOTS.size():
+		var at := AtlasTexture.new()
+		at.atlas = _idle_atlas
+		at.region = Rect2((i%4)*SEATED.size.x,floori(i/4.0)*SEATED.size.y,SEATED.size.x,SEATED.size.y)
+		_seated.append(at)
 
 func sitting(c: Vector2, d: float, frame: int) -> void:
 	if _seated.is_empty():
@@ -120,22 +140,35 @@ func item(kind: String, c: Vector2, d: float, style := 0, phase := 0) -> void:
 		FinishArt.draw_entrance(self,kind,centered(c,Vector2.ONE*d*0.83),phase)
 
 func landscape(pane: int) -> void:
+	if _bg == null:
+		_bg = load("res://art/marymoor-route.png")
 	var region := Vector2(508,1020)
 	var src := size/maxf(size.x/region.x,size.y/region.y)
 	var corner := Vector2(512*pane+2,2)+(region-src)*Vector2(0.5,0.36)
-	draw_texture_rect_region(BG,Rect2(Vector2.ZERO,size),Rect2(corner,src))
+	draw_texture_rect_region(_bg,Rect2(Vector2.ZERO,size),Rect2(corner,src))
 
 func hop_pose(delta: Vector2, foot: Vector2, d: float, phase: int, view := View.HEADING) -> void:
 	var steep := absf(delta.y) > absf(delta.x)
 	var right := delta.x > 0
-	var sheet := HOP_RIGHT if right else HOP_LEFT
+	var sheet: Texture2D
+	if delta.y > 0 and view != View.THREE_QUARTER and not (delta.y == 0 and right):
+		if _hop_down == null:
+			_hop_down = load("res://art/turing-hop-down.png")
+		sheet = _hop_down
+	elif right:
+		if _hop_right == null:
+			_hop_right = load("res://art/turing-hop-right.png")
+		sheet = _hop_right
+	else:
+		if _hop_left == null:
+			_hop_left = load("res://art/turing-hop-left.png")
+		sheet = _hop_left
 	var src: Rect2
 	if view == View.THREE_QUARTER:
 		src = TURN_RIGHT if right else TURN_LEFT
 	elif delta.y == 0 and right:
 		src = ACROSS_POSES[phase]
 	elif delta.y > 0:
-		sheet = HOP_DOWN
 		var row := 1 if steep else 0
 		src = DOWN_POSES[row if right else 3-row][phase]
 	else:

@@ -111,17 +111,22 @@ func draw(canvas: Control, foot: Vector2, height: float, theme: String) -> void:
 		var target := Rect2((-anchor*factor).round(),cel.size*factor)
 		canvas.shadow(foot,height*(.48 if row==0 else .34))
 		var left := row==0 and direction.x<0
+		var tex := sheet()
 		canvas.draw_set_transform(foot.round(),0,Vector2(-1 if left else 1,1))
-		canvas.draw_texture_rect_region(SHEET,target,cel)
+		canvas.draw_texture_rect_region(tex,target,cel)
 		if left:
 			# In profile the visible iris changes from blue to brown.
 			var eye := Rect2(EYES[frame]-11,81,21,29)
 			var patch := Rect2(target.position+(eye.position-cel.position)*factor,eye.size*factor)
-			canvas.draw_texture_rect_region(SHEET,patch,eye,Color(1,.6,.29))
-		Bandana.draw(canvas,SHEET,cel,target,theme)
+			canvas.draw_texture_rect_region(tex,patch,eye,Color(1,.6,.29))
+		Bandana.draw(canvas,tex,cel,target,theme)
 		canvas.draw_set_transform(Vector2.ZERO)
 
-const SHEET := preload("res://art/turing-map-walk.png")
+static var _sheet: Texture2D
+static func sheet() -> Texture2D:
+	if _sheet == null:
+		_sheet = load("res://art/turing-map-walk.png")
+	return _sheet
 const Bandana := preload("res://game/bandana.gd")
 const Boats := preload("res://game/journey_art.gd")
 const EYES := [305,651,1011,1360]

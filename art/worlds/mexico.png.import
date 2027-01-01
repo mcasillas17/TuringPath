@@ -3,19 +3,21 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://nli86hqnmw4t"
-path="res://.godot/imported/mexico.png-44558b46dab930011eccbdd8117df9d4.ctex"
+path.s3tc="res://.godot/imported/mexico.png-44558b46dab930011eccbdd8117df9d4.s3tc.ctex"
+path.etc2="res://.godot/imported/mexico.png-44558b46dab930011eccbdd8117df9d4.etc2.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 
 [deps]
 
 source_file="res://art/worlds/mexico.png"
-dest_files=["res://.godot/imported/mexico.png-44558b46dab930011eccbdd8117df9d4.ctex"]
+dest_files=["res://.godot/imported/mexico.png-44558b46dab930011eccbdd8117df9d4.s3tc.ctex", "res://.godot/imported/mexico.png-44558b46dab930011eccbdd8117df9d4.etc2.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

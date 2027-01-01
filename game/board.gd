@@ -69,6 +69,8 @@ var _bark := false
 var _tunnel_exit := -1
 var _slide := []
 var _motion := {}
+var _plans := {}
+var _plans_dirty := true
 var riding := false
 var floor_id := 0
 var replaying := false
@@ -135,6 +137,7 @@ func setup(level: Dictionary, budget: int, edit_floor: int = -1, replay: Array =
 	_tunnel_exit = -1
 	_slide.clear()
 	_motion.clear()
+	_plans_dirty = true
 	elapsed = 0
 	_spark = 0
 	_picked_ball = -1
@@ -235,6 +238,7 @@ func land() -> void:
 		return
 	riding = floor_id != run.state.x
 	_motion = {} if riding else run.last_motion.duplicate()
+	_plans_dirty = true
 	if _slide.size()>0:
 		origin = dest if _slide.size()==1 else _slide[-2]
 		dest = _slide.back()
@@ -313,6 +317,7 @@ func skip_ride() -> void:
 	floor_id = run.state.x
 	_next_actor_turn = 0
 	riding = false
+	_plans_dirty = true
 	elapsed = 0
 	selected = false
 	attention_tile = -1
@@ -343,15 +348,20 @@ func schedule_sway(plant: PlantSway, first: bool) -> void:
 	plant.duration = roundi(_random.randf_range(1.5,2.25)*SCENERY_FPS)
 	plant.pose = 0
 
-func advance_plants() -> void:
-	if _scenery_tick-_petal_start>=3*SCENERY_FPS:
-		_petal_tile = -1
+func advance_plants() -> bool:
+	var changed_any := false
+	if _petal_tile>=0:
+		changed_any = true
+		if _scenery_tick-_petal_start>=3*SCENERY_FPS:
+			_petal_tile = -1
 	for tile: int in _plants:
 		var plant := _plants[tile]
 		var age := _scenery_tick-plant.start
 		if age<0:
 			continue
 		if age>=plant.duration:
+			if plant.pose!=0:
+				changed_any = true
 			schedule_sway(plant,false)
 			continue
 		var frame := floori(float(age)*SWAY.size()/plant.duration)
@@ -360,17 +370,63 @@ func advance_plants() -> void:
 		if design.place=="park" and pose==3 and plant.pose!=3 and _petal_tile<0:
 			_petal_tile = tile
 			_petal_start = _scenery_tick
+			changed_any = true
+		if pose!=plant.pose:
+			changed_any = true
 		plant.pose = pose
+	return changed_any
 
 func wind_pose(tile: int) -> int:
 	return _plants[tile].pose if _plants.has(tile) else 0
 
 # Glints on toys and rocks are less frequent than the passing breeze.
 func ambient_phase(tile: int) -> int:
-	if editing or _scenery_tick == 0:
+	return _ambient_phase_at(tile,_scenery_tick)
+
+func _ambient_phase_at(tile: int, tick: int) -> int:
+	if editing or tick == 0:
 		return 0
-	var offset := (floori(_scenery_tick*0.5)+tile*17+floor_id*11)%47
+	var offset := (floori(tick*0.5)+tile*17+floor_id*11)%47
 	return [1,1,2,2,1,1][offset] if offset<6 else 0
+
+func _finish_frame_at(finish: String, tick: int) -> int:
+	match finish:
+		"flag": return tick%FinishArt.FLAG_FRAMES
+		"sign": return floori(tick/5.0)%2
+		"basket":
+			var f := tick%45-15
+			return FetchArt.BADGE_SWING[f] if f>=0 and f<FetchArt.BADGE_SWING.size() else 0
+		_:
+			var f := tick%40-9
+			return FinishArt.PULSE[f] if f>=0 and f<FinishArt.PULSE.size() else 0
+
+func _scenery_tick_changed(prev_tick: int, tick: int) -> bool:
+	if editing or run == null:
+		return false
+	var board: Dictionary = design.boards[floor_id]
+	var park: bool = design.place != "home"
+	var finish := "flag" if park else "exit"
+	if floor_id+1 < design.boards.size():
+		finish = "sign" if park else "lift"
+	elif not board.balls.is_empty():
+		finish = "basket"
+	if _finish_frame_at(finish,prev_tick) != _finish_frame_at(finish,tick):
+		return true
+	if floori(prev_tick*0.5) != floori(tick*0.5):
+		var mask: int = run.state.z
+		for i in board.balls.size():
+			if mask & (1 << i):
+				var tile: int = board.balls[i]
+				if _ambient_phase_at(tile,prev_tick) != _ambient_phase_at(tile,tick):
+					return true
+		if design.place == "snow":
+			for tile: int in board.blocked:
+				if _ambient_phase_at(tile,prev_tick) != _ambient_phase_at(tile,tick):
+					return true
+		for tile: int in run.items:
+			if tile >= 0 and _ambient_phase_at(tile,prev_tick) != _ambient_phase_at(tile,tick):
+				return true
+	return false
 
 func advance_time(delta: float) -> void:
 	if frozen:
@@ -382,9 +438,10 @@ func advance_time(delta: float) -> void:
 		_scenery_time += delta
 		var tick := floori(_scenery_time*SCENERY_FPS)
 		if tick!=_scenery_tick:
+			var prev_tick := _scenery_tick
 			_scenery_tick = tick
-			advance_plants()
-			queue_redraw()
+			if advance_plants() or _scenery_tick_changed(prev_tick,tick):
+				queue_redraw()
 	if riding:
 		elapsed += delta
 		if not travel_motion or elapsed >= RIDE_SECONDS:
@@ -493,7 +550,10 @@ func _draw() -> void:
 	var side := Rules.side(design,floor_id)
 	var board: Dictionary = design.boards[floor_id]
 	var items: Dictionary = board.get("items",{}) if editing else run.items
-	var plans := Items.traffic(board,items,side)
+	if editing or _plans_dirty:
+		_plans = Items.traffic(board,items,side)
+		_plans_dirty = false
+	var plans := _plans
 	var open := Items.gate_open(board,items)
 	var plate: Variant = board.get("items",{}).find_key("plate")
 	if plate != null and _facing_age < 0.10:
@@ -522,6 +582,9 @@ func _draw() -> void:
 	if immersive:
 		edge = clampf(roundf(g.size.x*0.016),3,12)
 	var legal := highlights()
+	var legal_set := {}
+	for t_id: int in legal:
+		legal_set[t_id] = true
 	var dog: int = board.start if editing else run.state.y
 	var mask: int = -1 if editing else run.state.z
 	var total := mini(board.balls.size(),Rules.MAX_BALLS)
@@ -532,28 +595,41 @@ func _draw() -> void:
 	var flying := _ring_in_flight
 	var line := maxf(1.0,floorf(d/46.0))
 	var colors: Array = SURFACES.get(design.place,SURFACES.park)
+	var tile_count := side*side
+	var cell_size := Vector2.ONE*d
+	var half_line := line*0.5
+	# Pass 1: Frame & tile surfaces (batched untextured fills, optional icy batch, then bevels/borders).
 	draw_frame(g,edge,colors)
-	for tile in side*side:
-		var c := cell_center(tile)
-		var r := centered(c,Vector2.ONE*d).grow(-line*0.5)
-		var alt := (tile%side + floori(float(tile)/side))%2 == 1
-		var fill: Color = colors[int(alt)]
-		var swapping := editing and tile == swap_from
-		if tile in legal or swapping:
-			fill = Color("#89e6f4")
+	var icy_tiles: Array[int] = []
+	for tile in tile_count:
+		var c := g.position+Vector2((tile%side)+0.5,floori(float(tile)/side)+0.5)*d
+		var r := centered(c,cell_size).grow(-half_line)
 		var kind: String = items.get(tile,"")
-		var icy := kind in ["ice1","ice2","ice3","hole"]
-		if icy:
-			draw_texture_rect(FieldArt.icon(kind),r,false)
-			if tile in legal or swapping:
-				box(r,Color("18fcea47"))
-		else:
-			box(r,fill)
-			if kind.is_empty() and not reserved.has(tile) and tile not in legal and not swapping:
-				draw_ground_detail(r,tile+seed,design.place)
+		if kind in ["ice1","ice2","ice3","hole"]:
+			icy_tiles.append(tile)
+			continue
+		var alt := (tile%side + floori(float(tile)/side))%2 == 1
+		var swapping := editing and tile == swap_from
+		var is_legal := legal_set.has(tile)
+		var fill: Color = Color("#89e6f4") if (is_legal or swapping) else colors[int(alt)]
+		box(r,fill)
+		if kind.is_empty() and not reserved.has(tile) and not is_legal and not swapping:
+			draw_ground_detail(r,tile+seed,design.place)
+	if not icy_tiles.is_empty():
+		for tile: int in icy_tiles:
+			var c := g.position+Vector2((tile%side)+0.5,floori(float(tile)/side)+0.5)*d
+			var r := centered(c,cell_size).grow(-half_line)
+			draw_texture_rect(FieldArt.icon(items[tile]),r,false)
+	for tile in tile_count:
+		var c := g.position+Vector2((tile%side)+0.5,floori(float(tile)/side)+0.5)*d
+		var r := centered(c,cell_size).grow(-half_line)
+		var swapping := editing and tile == swap_from
+		var is_legal := legal_set.has(tile)
+		if (is_legal or swapping) and items.get(tile,"") in ["ice1","ice2","ice3","hole"]:
+			box(r,Color("18fcea47"))
 		box(Rect2(r.position,Vector2(r.size.x,line*1.5)),Color("#ffffff57"))
 		box(Rect2(r.position+Vector2.DOWN*(r.size.y-line*1.5),Vector2(r.size.x,line*1.5)),Color("#65422125"))
-		if tile in legal or swapping or (selected and dog==tile and not immersive) or (editing and tile == _hover):
+		if is_legal or swapping or (selected and dog==tile and not immersive) or (editing and tile == _hover):
 			var border := Color("#e47535") if editing and not swapping else Color("#124c64")
 			draw_rect(r.grow(-line),border,false,2*line)
 			draw_rect(r.grow(-line*2.5),Color("#e0ffff"),false,line)
@@ -563,6 +639,18 @@ func _draw() -> void:
 				var b := Vector2(minf(4,4+i),minf(4,4-i))/4.0
 				draw_line(r.position+a*r.size,r.position+b*r.size,Color("a336258c"),d*0.070)
 			draw_rect(r.grow(-line),Color("a23f30"),false,2*line)
+	# Pass 2: All shadows, terrain features, obstacles, goals, rings, balls & paws
+	# share PixelArt._atlas so Godot batches the entire board into ~1–2 GL draw calls.
+	var petal_pos := Vector2.ZERO
+	var petal_style := -1
+	var blocked_set := {}
+	for bi in board.blocked.size():
+		blocked_set[board.blocked[bi]] = bi
+	var finish_tick := 0 if editing else _scenery_tick
+	for tile in tile_count:
+		var c := g.position+Vector2((tile%side)+0.5,floori(float(tile)/side)+0.5)*d
+		var kind: String = items.get(tile,"")
+		var icy := kind in ["ice1","ice2","ice3","hole"]
 		if tile == plate:
 			draw_feature("plate_on" if open else "plate",c+Vector2.DOWN*d*0.11 if open else c,d)
 		if kind=="gate" and open:
@@ -584,20 +672,18 @@ func _draw() -> void:
 		var piece: Variant = tower.find_key(tile)
 		var rank := Rules.RINGS.find(piece)
 		if tile == board.goal:
-			var finish_tick := 0 if editing else _scenery_tick
 			if finish=="basket":
 				var seated := collected & ~(1<<incoming) if incoming>=0 else collected
-				var basket := FetchArt.basket(seated,total,finish_tick)
 				shadow(c+Vector2.DOWN*d*0.36,d*0.35,0.21)
-				draw_texture_rect(basket,centered(c,Vector2.ONE*d*FetchArt.BASKET_SCALE),false)
+				FetchArt.draw_basket(self,centered(c,Vector2.ONE*d*FetchArt.BASKET_SCALE),seated,total,finish_tick)
 			elif finish=="sign":
 				shadow(c+Vector2.DOWN*d*0.37,d*0.29,0.18)
 				var sign_texture := FieldArt.icon("sign",floori(finish_tick/5.0)%2)
 				draw_texture_rect(sign_texture,centered(c,Vector2.ONE*d*0.91),false)
 			else:
 				item(finish,c,d,0,finish_tick)
-		elif tile in board.blocked:
-			var style: int = board.blocked.find(tile)+seed
+		elif blocked_set.has(tile):
+			var style: int = blocked_set[tile]+seed
 			if snow:
 				draw_obstacle("fir",c,d,style%3,ambient_phase(tile))
 			elif design.place in ["orchard","alki","ajusco","marquesa","bainbridge","orcas"]:
@@ -608,7 +694,8 @@ func _draw() -> void:
 				var potted: bool = design.place in ["home","san_angel","coyoacan","seattle","redmond","museo"]
 				item("block" if potted else "bush",c,d,style%4,wind_pose(tile))
 				if tile==_petal_tile:
-					draw_petals(c,style%4,d)
+					petal_pos = c
+					petal_style = style%4
 		elif piece == "peg":
 			shadow(c+Vector2.DOWN*d*0.39,d*0.40)
 			draw_texture_rect(RingArt.tower(stacked-int(flying)),centered(c,Vector2.ONE*d*0.91),false)
@@ -616,8 +703,10 @@ func _draw() -> void:
 			draw_ring(c,d,rank)
 		elif ball_idx >= 0 and mask & (1 << ball_idx):
 			item("ball",c,d,(ball_idx+ball_offset)%Rules.MAX_BALLS,ambient_phase(tile))
-		elif tile in legal and kind.is_empty():
+		elif legal_set.has(tile) and kind.is_empty():
 			paw(c,d*0.41,Color("#15536c"))
+	if petal_style >= 0:
+		draw_petals(petal_pos,petal_style,d)
 	for dest: int in _motion:
 		if hop_target < 0:
 			var progress := smoothstep(0,0.21,_facing_age)

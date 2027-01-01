@@ -11,6 +11,9 @@ const WALKS := [
 ## A calendar date in UTC is the entire seed. Use a private generator so
 ## starting a daily walk never depends on prior games or cosmetic animation.
 static func generate(day: String) -> Dictionary:
+	return generate_with_limit(day).level
+
+static func generate_with_limit(day: String) -> Dictionary:
 	var ordinal := floori(Time.get_unix_time_from_datetime_string(day+"T00:00:00")/86400.0)
 	var variant := posmod(ordinal,WALKS.size())
 	var rng := RandomNumberGenerator.new()
@@ -79,7 +82,7 @@ static func generate(day: String) -> Dictionary:
 		level.title = WALKS[0]
 		answer = Solver.solve(level)
 		assert(answer.minimum >= 6 and answer.minimum <= 10)
-	return level
+	return {"level":level,"limit":answer.limit}
 
 ## Search the shuffled grid for a short self-avoiding knight walk. Only
 ## five- and six-wide boards are used and the depth is at most ten jumps.

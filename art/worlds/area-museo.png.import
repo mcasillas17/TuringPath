@@ -3,19 +3,21 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://ddvssacoll6i6"
-path="res://.godot/imported/area-museo.png-d697a3641735c3eb39a0852e5f46f636.ctex"
+path.s3tc="res://.godot/imported/area-museo.png-d697a3641735c3eb39a0852e5f46f636.s3tc.ctex"
+path.etc2="res://.godot/imported/area-museo.png-d697a3641735c3eb39a0852e5f46f636.etc2.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 
 [deps]
 
 source_file="res://art/worlds/area-museo.png"
-dest_files=["res://.godot/imported/area-museo.png-d697a3641735c3eb39a0852e5f46f636.ctex"]
+dest_files=["res://.godot/imported/area-museo.png-d697a3641735c3eb39a0852e5f46f636.s3tc.ctex", "res://.godot/imported/area-museo.png-d697a3641735c3eb39a0852e5f46f636.etc2.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

@@ -15,7 +15,7 @@ static func flag(tick: int) -> Texture2D:
 	if not _flags.has(frame):
 		var art := new()
 		art.paint_flag(TAU*frame/FLAG_FRAMES)
-		_flags[frame] = ImageTexture.create_from_image(art.image)
+		_flags[frame] = pack(art.image)
 	return _flags[frame]
 
 func paint_flag(phase: float) -> void:
@@ -77,7 +77,7 @@ static func draw_entrance(canvas: CanvasItem, kind: String, rect: Rect2, tick: i
 			art.door_light(strength)
 		else:
 			art.lift_light(strength)
-		_lights[key] = ImageTexture.create_from_image(art.image)
+		_lights[key] = pack(art.image)
 	canvas.draw_texture_rect(_lights[key],rect,false)
 
 func door_light(strength: int) -> void:

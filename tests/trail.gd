@@ -28,8 +28,8 @@ func check(ok: bool, message: String) -> void:
 		failures+=1
 
 func frame(name: String) -> void:
-	app.queue_redraw()
 	await process_frame
+	app.queue_redraw()
 	await RenderingServer.frame_post_draw
 	samples+=1
 	if not output.is_empty() and not name.is_empty():

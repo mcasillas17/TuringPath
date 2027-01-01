@@ -30,7 +30,7 @@ static func sprite(kind: String, style: int, phase: int) -> Texture2D:
 			art.shrub(style,phase)
 		else:
 			art.houseplant(style,phase)
-		_cache[key] = ImageTexture.create_from_image(art.image)
+		_cache[key] = pack(art.image)
 	return _cache[key]
 
 func flower(x: int, y: int, style: int, small := false) -> void:

@@ -3,19 +3,21 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://cp8uxk44ffoam"
-path="res://.godot/imported/washington.png-16b7e3bf1b7b68f29e358c40d678647b.ctex"
+path.s3tc="res://.godot/imported/washington.png-16b7e3bf1b7b68f29e358c40d678647b.s3tc.ctex"
+path.etc2="res://.godot/imported/washington.png-16b7e3bf1b7b68f29e358c40d678647b.etc2.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 
 [deps]
 
 source_file="res://art/worlds/washington.png"
-dest_files=["res://.godot/imported/washington.png-16b7e3bf1b7b68f29e358c40d678647b.ctex"]
+dest_files=["res://.godot/imported/washington.png-16b7e3bf1b7b68f29e358c40d678647b.s3tc.ctex", "res://.godot/imported/washington.png-16b7e3bf1b7b68f29e358c40d678647b.etc2.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

@@ -61,6 +61,44 @@ func journal_paper(r: Rect2) -> void:
 		box(Rect2(tag+Vector2(0,18+i),Vector2(9-i,1)),CORAL)
 		box(Rect2(tag+Vector2(9+i,18+i),Vector2(10-i,1)),CORAL)
 
+static var _stamp_frames := {}
+
+static func _stamp_frame(w: int, h: int, state: String) -> Texture2D:
+	var key := [w,h,state]
+	if _stamp_frames.has(key):
+		return _stamp_frames[key]
+	if _stamp_frames.size() >= 32:
+		_stamp_frames.clear()
+	var paper := Color("ffcf52") if state=="cur" else (Color("e4f3d6") if state=="won" else (Color("e8deca") if state=="lock" else Color("fffcef")))
+	var edge := Color("af592d") if state=="cur" else (EMERALD if state=="won" else (Color("bb9e7d") if state=="lock" else Color("b78661")))
+	var pad := 4
+	var iw := w+pad*2
+	var ih := h+pad*2
+	var img := Image.create_empty(iw,ih,false,Image.FORMAT_RGBA8)
+	img.fill_rect(Rect2i(pad-1,pad-1,w+2,h+2),edge)
+	img.fill_rect(Rect2i(pad+1,pad+1,w-2,h-2),paper)
+	for u in range(6,w-3,10):
+		for y in [pad,pad+h]:
+			img.fill_rect(Rect2i(pad+u-1,y-3,6,6),edge)
+			img.fill_rect(Rect2i(pad+u,y-2,4,4),PARCHMENT)
+	for v in range(7,h-4,10):
+		for x in [pad,pad+w]:
+			img.fill_rect(Rect2i(x-3,pad+v-1,6,6),edge)
+			img.fill_rect(Rect2i(x-2,pad+v,4,4),PARCHMENT)
+	var inner := Color(edge,0.45)
+	img.fill_rect(Rect2i(pad+6,pad+6,w-12,2),inner)
+	img.fill_rect(Rect2i(pad+6,pad+h-8,w-12,2),inner)
+	img.fill_rect(Rect2i(pad+6,pad+6,2,h-12),inner)
+	img.fill_rect(Rect2i(pad+w-8,pad+6,2,h-12),inner)
+	if state=="cur":
+		for i in 18:
+			var cx := pad+w-17+i
+			var cy := pad+i
+			img.fill_rect(Rect2i(cx-3,cy,9,2),Color("9e3430"))
+			img.fill_rect(Rect2i(cx-1,cy,6,2),CORAL)
+	_stamp_frames[key] = ImageTexture.create_from_image(img)
+	return _stamp_frames[key]
+
 func walk_stamp(r: Rect2, index: int, preview: Callable, ready_to_tap: bool) -> void:
 	var locked := not walk_unlocked(index)
 	var current := focus_index==index
@@ -69,23 +107,10 @@ func walk_stamp(r: Rect2, index: int, preview: Callable, ready_to_tap: bool) -> 
 	var face := r
 	if held_id==id:
 		face.position.y+=2
-	var paper := Color("ffcf52") if current else (Color("e4f3d6") if won else Color("fffcef"))
-	var edge := Color("af592d") if current else (EMERALD if won else Color("b78661"))
-	if locked:
-		paper=Color("e8deca")
-		edge=Color("bb9e7d")
-	cut(face.grow(1),edge,5)
-	cut(face.grow(-1),paper,4)
-	# Register both sides of the perforation on the same grid as the page.
-	for u in range(6,int(r.size.x)-3,10):
-		for y in [face.position.y,face.end.y]:
-			box(Rect2(face.position.x+u-1,y-3,6,6),edge)
-			box(Rect2(face.position.x+u,y-2,4,4),PARCHMENT)
-	for v in range(7,int(r.size.y)-4,10):
-		for x in [face.position.x,face.end.x]:
-			box(Rect2(x-3,face.position.y+v-1,6,6),edge)
-			box(Rect2(x-2,face.position.y+v,4,4),PARCHMENT)
-	draw_rect(face.grow(-6),Color(edge,.45),false,1.5)
+	var state := "lock" if locked else ("cur" if current else ("won" if won else "open"))
+	var fw := maxi(16,int(face.size.x))
+	var fh := maxi(16,int(face.size.y))
+	draw_texture_rect(_stamp_frame(fw,fh,state),Rect2(face.position.round()-Vector2(4,4),Vector2(fw+8,fh+8)),false)
 	var mid := face.get_center()
 	if locked:
 		var ink := Color("70594c")
@@ -95,11 +120,6 @@ func walk_stamp(r: Rect2, index: int, preview: Callable, ready_to_tap: bool) -> 
 	lettering(str(index+1),mid-Vector2(3 if won else 0,2 if won else 0),mini(45,int(r.size.y*.76)),r.size.x-22,DEEP if won and not current else PLUM)
 	if won:
 		paw(face.end-Vector2(16,14),18,EMERALD)
-	if current:
-		for i in 18:
-			var corner := face.position+Vector2(face.size.x-17+i,i)
-			box(Rect2(corner-Vector2(3,0),Vector2(9,2)),Color("9e3430"))
-			box(Rect2(corner-Vector2(1,0),Vector2(6,2)),CORAL)
 	if ready_to_tap:
 		touch(r,id,preview.bind(index))
 

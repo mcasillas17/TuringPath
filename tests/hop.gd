@@ -34,6 +34,7 @@ func _initialize() -> void:
 func render(t: float, direction := Vector2i(2,-1)) -> Image:
 	pose.t = t
 	pose.direction = direction
+	await process_frame
 	pose.queue_redraw()
 	await RenderingServer.frame_post_draw
 	return surface.get_texture().get_image()

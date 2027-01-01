@@ -38,8 +38,8 @@ func verify_contrast() -> void:
 func snap(label: String) -> void:
 	if app.screen!="flight" and label!="return":
 		app.age=2.4
-	app.queue_redraw()
 	await process_frame
+	app.queue_redraw()
 	await RenderingServer.frame_post_draw
 	frames+=1
 	var transform := app.get_global_transform()

@@ -54,6 +54,8 @@ func goto(view: String) -> void:
 		return
 	super.goto(view)
 	if screen!="map":
+		if screen!="directory":
+			map_sheet=null
 		return
 	if returning:
 		previous_visit=revealed
@@ -101,15 +103,17 @@ func load_landscape() -> void:
 	sections=Landmarks.sections(chapters,place)
 	var file := "park"
 	var half := 0
+	var count := 1
 	for pair: Array in Landmarks.PAIRS:
 		if place in pair:
 			file="-".join(pair)
 			half=pair.find(place)
+			count=pair.size()
 			break
 	map_sheet=load("res://art/worlds/"+file+".png")
 	var full := map_sheet.get_size()
-	if place!="park":
-		full.x*=.5
+	if count>1:
+		full.x/=count
 	panel_uv=Rect2(Vector2(full.x*half,0),full).grow(-3)
 
 func load_campaign() -> void:
@@ -316,7 +320,7 @@ func draw_clouds(scene: Rect2) -> void:
 	var width := scene.size.x*1.18
 	var h := width*.48
 	var bottom := field_rect().position.y+48-lift*32+sin(t*.3)*4
-	draw_texture_rect(CLOUDS,Rect2(scene.get_center().x-width/2+sin(t*.21)*9,bottom-h,width,h),false)
+	draw_texture_rect(clouds_texture(),Rect2(scene.get_center().x-width/2+sin(t*.21)*9,bottom-h,width,h),false)
 
 func walk_node(index: int, p: Vector2, area: Rect2) -> void:
 	var active := index==focus_index
@@ -348,7 +352,7 @@ func trail_view() -> void:
 	var area := field_rect()
 	var header := pane.position+Vector2(pane.size.x*.5,44)
 	var art := scenery_rect()
-	scenery(map_key)
+	box(view_rect(),SPRUCE)
 	draw_texture_rect_region(map_sheet,art,panel_uv)
 	if ambient_motion:
 		Atmosphere.draw(self,map_key,art,clock)

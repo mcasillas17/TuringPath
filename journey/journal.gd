@@ -45,13 +45,24 @@ const SPRIG := [
 	"          dd   "
 ]
 
+static var _sprig_tex := {}
+
 func sprig(p: Vector2, mirror: int) -> void:
-	var leaves := {"d":Color("153c34"),"g":Color("5fa844"),"h":Color("c4db58")}
-	for j in SPRIG.size():
-		for i in SPRIG[j].length():
-			var letter: String=SPRIG[j][i]
-			if letter!=" ":
-				box(Rect2(p+Vector2((i-7)*mirror,j-6)*3,Vector2(3,3)),leaves[letter])
+	if not _sprig_tex.has(mirror):
+		var leaves := {"d":Color("153c34"),"g":Color("5fa844"),"h":Color("c4db58")}
+		var h := SPRIG.size()
+		var w: int = SPRIG[0].length()
+		var img := Image.create_empty(w,h,false,Image.FORMAT_RGBA8)
+		for j in h:
+			for i in w:
+				var letter: String = SPRIG[j][i]
+				if letter!=" ":
+					var x := i if mirror>0 else (w-1-i)
+					img.set_pixel(x,j,leaves[letter])
+		_sprig_tex[mirror] = PixelArt.pack(img)
+	var span := Vector2(SPRIG[0].length(),SPRIG.size())*3.0
+	var ox := -7*3.0 if mirror>0 else -(SPRIG[0].length()-1-7)*3.0
+	draw_texture_rect(_sprig_tex[mirror],Rect2((p+Vector2(ox,-6*3.0)).round(),span),false)
 
 func raised_letters(word: String, at: Vector2, pts: int, spacing: float, face: Color, trim: Color) -> void:
 	var widths: Array[float]=[]
