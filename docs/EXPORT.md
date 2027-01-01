@@ -1,6 +1,6 @@
 # Local playtest builds
 
-The build script uses the [Godot 4.7.2 standard editor and matching export templates](https://godotengine.org/download/archive/4.7.2-stable/) on macOS. Keep the standard .tpz archive anywhere outside the project. The script verifies its SHA-256 digest against the official release and extracts the requested platforms into a temporary directory. It also accepts an extracted template directory.
+The build script uses the [Godot 4.7.2 standard editor and matching export templates](https://godotengine.org/download/archive/4.7.2-stable/). Mac and iOS exports run on macOS; Android exports run on both macOS and Linux (including GitHub Actions). Keep the standard .tpz archive anywhere outside the project. The script verifies its SHA-256 digest against the official release and extracts the requested platforms into a temporary directory. It also accepts an extracted template directory.
 
 From the project root, use Python 3 and a fresh output folder.
 
@@ -51,3 +51,39 @@ To refresh the launcher portrait after editing Turing's resting pose or Red Hear
 ```sh
 /Applications/Godot.app/Contents/MacOS/Godot --headless --path . --script res://tools/package_icon.gd
 ```
+
+## GitHub Actions APK releases
+
+The workflow in `.github/workflows/android-release.yml` builds, signs and verifies Android APKs on `ubuntu-latest` using `tools/package.py` and cached Godot 4.7.2-stable Linux binaries and Android export templates. Each release attaches the APK, `SHA256SUMS.txt` and the `Licenses` archive (Godot notices and font OFL texts).
+
+### Required repository secrets
+
+Add these secrets under **Settings → Secrets and variables → Actions** before cutting a signed release. Never commit keystores or passwords to Git.
+
+| Secret | Required | Purpose |
+| --- | --- | --- |
+| `ANDROID_KEYSTORE_BASE64` | Yes | Base64-encoded release `.keystore` / `.jks` / `.p12` file |
+| `ANDROID_KEYSTORE_PASSWORD` | Yes | Password for the keystore |
+| `ANDROID_KEY_ALIAS` | Yes | Alias of the signing key inside the keystore |
+| `ANDROID_KEY_PASSWORD` | Optional | Private key password, only if your JKS keystore uses a separate key password (PKCS12 reuses `ANDROID_KEYSTORE_PASSWORD`) |
+
+To generate a fresh PKCS12 release keystore and encode it for `ANDROID_KEYSTORE_BASE64`, run the following locally and back up the keystore file in a secure password manager or vault. Changing signing keys later prevents Android devices from updating in place.
+
+```sh
+keytool -genkeypair -keystore turing-release.keystore -storetype PKCS12 \
+  -alias turing-release -keyalg RSA -keysize 3072 -validity 10000 \
+  -dname "CN=Turing Path"
+base64 < turing-release.keystore | tr -d '\n' | pbcopy
+```
+
+### Triggering a release
+
+- **Version tag push** — Pushing a `v*` tag builds and publishes a GitHub Release automatically:
+  ```sh
+  git tag v1.0.0
+  git push origin v1.0.0
+  ```
+  Stable tags like `v1.0.0` ship the release app (`org.turingpath.game`). Tags containing `-playtest` (for example `v1.0.0-playtest.11`) ship the separate playtest app (`org.turingpath.game.playtest`) marked as a pre-release. Any tag containing `-` (such as `v1.0.0-rc.1`) is also marked as a pre-release.
+- **Manual dispatch** — Open **Actions → Android APK Release → Run workflow** to build on demand. Leave `release_tag` empty for a dry run that uploads workflow artifacts only (no GitHub Release). You can select `build_type` (`release`, `playtest` or `debug`), override `version_code`, enable `android_universal` (ARM64 + ARMv7), and set `draft` or `prerelease`. Before release signing secrets are configured, `build_type: debug` can run artifact-only dry runs or publish an installable debug-signed pre-release when a `release_tag` is given (`build_type: release` always requires the keystore secrets).
+
+For local signed release exports, `tools/package.py` also accepts `--android-release BUILD`, `--version-name VERSION`, `--android-apk-name NAME`, and the `GODOT_ANDROID_KEYSTORE_RELEASE_PATH`, `GODOT_ANDROID_KEYSTORE_RELEASE_USER`, `GODOT_ANDROID_KEYSTORE_RELEASE_PASSWORD` (and optional `GODOT_ANDROID_KEYSTORE_RELEASE_KEY_PASSWORD`) environment variables.

@@ -1,0 +1,641 @@
+name: Android APK Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+    inputs:
+      release_tag:
+        description: 'Git tag for GitHub Release (e.g. v1.0.0). Leave empty for artifact-only dry run.'
+        type: string
+        required: false
+        default: ''
+      build_type:
+        description: 'Android APK variant'
+        type: choice
+        required: true
+        default: 'release'
+        options:
+          - release
+          - playtest
+          - debug
+      version_code:
+        description: 'Android versionCode (1-2100000000). Leave empty to derive automatically.'
+        type: string
+        required: false
+        default: ''
+      android_universal:
+        description: 'Include 32-bit ARMv7 in addition to ARM64'
+        type: boolean
+        required: false
+        default: false
+      allow_unsigned:
+        description: 'Dry run only: allow an unsigned release/playtest APK when signing secrets are missing'
+        type: boolean
+        required: false
+        default: false
+      prerelease:
+        description: 'Mark GitHub Release as pre-release (auto-enabled for -* tags, playtest, and debug builds)'
+        type: boolean
+        required: false
+        default: false
+      draft:
+        description: 'Create GitHub Release as a draft'
+        type: boolean
+        required: false
+        default: false
+
+permissions: {}
+
+concurrency:
+  group: android-release-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  GODOT_VERSION: '4.7.2-stable'
+  GODOT_LINUX_ZIP_SHA256: 'cadd3204e728a35d3f13adb7fd0d7902636b79f6b95c40c265eb73b6c35329e4'
+  GODOT_TEMPLATES_TPZ_SHA256: 'f298490b8d44d934be425a5a65a51bf15f422428b229a06a6e11d9ffea248011'
+
+jobs:
+  build:
+    name: Build and verify Android APK
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    outputs:
+      should_release: ${{ steps.config.outputs.should_release }}
+      release_tag: ${{ steps.config.outputs.release_tag }}
+      build_type: ${{ steps.config.outputs.build_type }}
+      version_name: ${{ steps.config.outputs.version_name }}
+      version_code: ${{ steps.config.outputs.version_code }}
+      apk_filename: ${{ steps.signing.outputs.apk_filename }}
+      licenses_filename: ${{ steps.config.outputs.licenses_filename }}
+      abi_label: ${{ steps.config.outputs.abi_label }}
+      app_id: ${{ steps.config.outputs.app_id }}
+      prerelease: ${{ steps.config.outputs.prerelease }}
+      draft: ${{ steps.config.outputs.draft }}
+      artifact_name: ${{ steps.config.outputs.artifact_name }}
+      apk_size_mb: ${{ steps.bundle.outputs.apk_size_mb }}
+      apk_sha256: ${{ steps.bundle.outputs.apk_sha256 }}
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Resolve build configuration
+        id: config
+        shell: bash
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          REF_NAME: ${{ github.ref_name }}
+          RUN_NUMBER: ${{ github.run_number }}
+          INPUT_RELEASE_TAG: ${{ inputs.release_tag }}
+          INPUT_BUILD_TYPE: ${{ inputs.build_type }}
+          INPUT_VERSION_CODE: ${{ inputs.version_code }}
+          INPUT_UNIVERSAL: ${{ inputs.android_universal }}
+          INPUT_ALLOW_UNSIGNED: ${{ inputs.allow_unsigned }}
+          INPUT_PRERELEASE: ${{ inputs.prerelease }}
+          INPUT_DRAFT: ${{ inputs.draft }}
+        run: |
+          python3 - <<'PY'
+          import os
+          import re
+          import sys
+
+          event = os.environ["EVENT_NAME"]
+          ref_name = os.environ["REF_NAME"]
+          run_number = int(os.environ["RUN_NUMBER"])
+
+          if event == "push":
+              release_tag = ref_name.strip()
+              should_release = True
+              build_type = "playtest" if "-playtest" in release_tag else "release"
+              version_code_input = ""
+              android_universal = False
+              allow_unsigned = False
+              prerelease_input = False
+              draft = False
+          else:
+              release_tag = os.environ.get("INPUT_RELEASE_TAG", "").strip()
+              should_release = bool(release_tag)
+              build_type = os.environ.get("INPUT_BUILD_TYPE", "release").strip() or "release"
+              version_code_input = os.environ.get("INPUT_VERSION_CODE", "").strip()
+              android_universal = os.environ.get("INPUT_UNIVERSAL", "false").lower() == "true"
+              allow_unsigned = os.environ.get("INPUT_ALLOW_UNSIGNED", "false").lower() == "true"
+              prerelease_input = os.environ.get("INPUT_PRERELEASE", "false").lower() == "true"
+              draft = os.environ.get("INPUT_DRAFT", "false").lower() == "true"
+
+          if release_tag and not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._+-]{0,63}", release_tag):
+              raise SystemExit(
+                  f"Invalid release_tag {release_tag!r}. Use letters, digits, '.', '_', '+', or '-' (e.g. v1.0.0)."
+              )
+
+          if build_type not in {"release", "playtest", "debug"}:
+              raise SystemExit(f"Unsupported build_type: {build_type!r}")
+
+          if should_release and allow_unsigned:
+              raise SystemExit(
+                  "Refusing to publish an unsigned APK as a GitHub Release. "
+                  "Leave release_tag empty when using allow_unsigned for dry-run CI testing."
+              )
+
+          def derive_version_code(tag: str, fallback: int) -> int:
+              match = re.fullmatch(
+                  r"v?(\d+)\.(\d+)\.(\d+)(?:-([A-Za-z]+)\.?(\d+))?",
+                  tag,
+              )
+              if not match:
+                  return fallback
+              major, minor, patch = int(match.group(1)), int(match.group(2)), int(match.group(3))
+              if major > 2099 or minor > 99 or patch > 99:
+                  return fallback
+              base = major * 1_000_000 + minor * 10_000 + patch * 100
+              pre_label, pre_num_raw = match.group(4), match.group(5)
+              if pre_label is None:
+                  return base + 99
+              pre_num = int(pre_num_raw)
+              offsets = {"alpha": (0, 19), "beta": (20, 29), "rc": (50, 48), "playtest": (0, 98)}
+              offset, max_n = offsets.get(pre_label.lower(), (0, 98))
+              if not 0 <= pre_num <= max_n:
+                  return fallback
+              return max(1, base + offset + pre_num)
+
+          if version_code_input:
+              if not version_code_input.isdigit():
+                  raise SystemExit(f"version_code must be a positive integer, got {version_code_input!r}")
+              version_code = int(version_code_input)
+          elif release_tag:
+              version_code = derive_version_code(release_tag, run_number)
+          else:
+              version_code = run_number
+
+          if not 1 <= version_code <= 2_100_000_000:
+              raise SystemExit(f"version_code must be between 1 and 2100000000, got {version_code}")
+
+          if release_tag:
+              version_name = release_tag[1:] if release_tag.startswith("v") and len(release_tag) > 1 and release_tag[1].isdigit() else release_tag
+              file_tag = release_tag
+          elif build_type == "playtest":
+              version_name = f"1.0.0-playtest.{version_code}"
+              file_tag = f"playtest-{version_code}"
+          elif build_type == "debug":
+              version_name = f"0.0.0-debug.{version_code}"
+              file_tag = f"debug-{version_code}"
+          else:
+              version_name = f"0.0.0-ci.{version_code}"
+              file_tag = f"ci-{version_code}"
+
+          abi_label = "universal" if android_universal else "arm64"
+          app_id = "org.turingpath.game.playtest" if build_type == "playtest" else "org.turingpath.game"
+          prerelease = prerelease_input or build_type in {"playtest", "debug"} or ("-" in release_tag)
+
+          variant_suffix = ""
+          if build_type == "playtest" and "playtest" not in file_tag.lower():
+              variant_suffix = "-playtest"
+          elif build_type == "debug" and "debug" not in file_tag.lower():
+              variant_suffix = "-debug"
+
+          apk_filename = f"TuringPath-{file_tag}{variant_suffix}-{abi_label}.apk"
+          licenses_filename = f"TuringPath-{file_tag}-Licenses.zip"
+          artifact_name = f"turing-path-android-{file_tag}-{abi_label}"
+
+          outputs = {
+              "should_release": str(should_release).lower(),
+              "release_tag": release_tag,
+              "build_type": build_type,
+              "version_name": version_name,
+              "version_code": str(version_code),
+              "android_universal": str(android_universal).lower(),
+              "allow_unsigned": str(allow_unsigned).lower(),
+              "abi_label": abi_label,
+              "app_id": app_id,
+              "prerelease": str(prerelease).lower(),
+              "draft": str(draft).lower(),
+              "apk_filename": apk_filename,
+              "licenses_filename": licenses_filename,
+              "artifact_name": artifact_name,
+          }
+
+          with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as fh:
+              for key, value in outputs.items():
+                  fh.write(f"{key}={value}\n")
+
+          print("Resolved build configuration:")
+          for key in ("should_release", "release_tag", "build_type", "app_id", "version_name", "version_code", "abi_label", "apk_filename", "prerelease", "draft"):
+              print(f"  {key}: {outputs[key]}")
+          PY
+
+      - name: Validate signing configuration
+        id: signing
+        shell: bash
+        env:
+          BUILD_TYPE: ${{ steps.config.outputs.build_type }}
+          SHOULD_RELEASE: ${{ steps.config.outputs.should_release }}
+          ALLOW_UNSIGNED: ${{ steps.config.outputs.allow_unsigned }}
+          APK_FILENAME: ${{ steps.config.outputs.apk_filename }}
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+        run: |
+          set -euo pipefail
+          if [ "$BUILD_TYPE" = "debug" ]; then
+            echo "mode=debug" >> "$GITHUB_OUTPUT"
+            echo "apk_filename=$APK_FILENAME" >> "$GITHUB_OUTPUT"
+            echo "Using disposable debug signing key (dry-run debug build)."
+            exit 0
+          fi
+
+          missing=()
+          [ -n "${ANDROID_KEYSTORE_BASE64:-}" ] || missing+=("ANDROID_KEYSTORE_BASE64")
+          [ -n "${ANDROID_KEYSTORE_PASSWORD:-}" ] || missing+=("ANDROID_KEYSTORE_PASSWORD")
+          [ -n "${ANDROID_KEY_ALIAS:-}" ] || missing+=("ANDROID_KEY_ALIAS")
+
+          if [ "${#missing[@]}" -eq 0 ]; then
+            echo "mode=keystore" >> "$GITHUB_OUTPUT"
+            echo "apk_filename=$APK_FILENAME" >> "$GITHUB_OUTPUT"
+            echo "All required Android release signing secrets are configured."
+            exit 0
+          fi
+
+          if [ "$ALLOW_UNSIGNED" = "true" ] && [ "$SHOULD_RELEASE" = "false" ]; then
+            echo "::warning::Missing signing secrets (${missing[*]}). Proceeding with unsigned dry-run APK because allow_unsigned=true."
+            echo "mode=unsigned" >> "$GITHUB_OUTPUT"
+            echo "apk_filename=${APK_FILENAME%.apk}-unsigned.apk" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          echo "::error::Missing required Android signing repository secrets: ${missing[*]}."
+          echo "Configure ANDROID_KEYSTORE_BASE64, ANDROID_KEYSTORE_PASSWORD, and ANDROID_KEY_ALIAS (plus optional ANDROID_KEY_PASSWORD if your JKS key password differs) under Settings -> Secrets and variables -> Actions. See docs/EXPORT.md."
+          echo "For a dry-run CI test without signing secrets, run workflow_dispatch with release_tag empty and either build_type=debug or allow_unsigned=true."
+          exit 1
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+
+      - name: Verify Android SDK and apksigner
+        shell: bash
+        run: |
+          set -euo pipefail
+          SDK="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
+          if [ ! -d "$SDK" ]; then
+            echo "::error::Android SDK directory not found at $SDK"
+            exit 1
+          fi
+          echo "ANDROID_HOME=$SDK" >> "$GITHUB_ENV"
+          APKSIGNER="$(find "$SDK/build-tools" -maxdepth 2 -name apksigner -type f 2>/dev/null | sort -V | tail -n 1 || true)"
+          if [ -z "$APKSIGNER" ]; then
+            echo "apksigner not found; installing Android SDK build-tools;35.0.1..."
+            yes | "$SDK/cmdline-tools/latest/bin/sdkmanager" "build-tools;35.0.1" >/dev/null
+            APKSIGNER="$(find "$SDK/build-tools" -maxdepth 2 -name apksigner -type f | sort -V | tail -n 1)"
+          fi
+          echo "Using apksigner: $APKSIGNER ($("$APKSIGNER" version))"
+
+      - name: Cache Godot 4.7.2-stable Linux editor and Android templates
+        id: godot-cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/turing-path-godot/4.7.2-stable
+          key: godot-${{ env.GODOT_VERSION }}-linux-x86_64-android-${{ env.GODOT_LINUX_ZIP_SHA256 }}-${{ env.GODOT_TEMPLATES_TPZ_SHA256 }}
+
+      - name: Install Godot 4.7.2-stable Linux editor and Android templates
+        shell: bash
+        run: |
+          set -euo pipefail
+          CACHE_DIR="$HOME/.cache/turing-path-godot/${GODOT_VERSION}"
+          GODOT_BIN="$CACHE_DIR/Godot_v${GODOT_VERSION}_linux.x86_64"
+          TEMPLATES_DIR="$CACHE_DIR/templates"
+          mkdir -p "$TEMPLATES_DIR"
+
+          if [ ! -x "$GODOT_BIN" ]; then
+            ZIP_PATH="$RUNNER_TEMP/Godot_v${GODOT_VERSION}_linux.x86_64.zip"
+            curl -fsSL --retry 3 --retry-delay 5 \
+              "https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}/Godot_v${GODOT_VERSION}_linux.x86_64.zip" \
+              -o "$ZIP_PATH"
+            echo "${GODOT_LINUX_ZIP_SHA256}  ${ZIP_PATH}" | sha256sum -c -
+            unzip -qo "$ZIP_PATH" "Godot_v${GODOT_VERSION}_linux.x86_64" -d "$CACHE_DIR"
+            chmod +x "$GODOT_BIN"
+            rm -f "$ZIP_PATH"
+          fi
+
+          if [ ! -f "$TEMPLATES_DIR/android_debug.apk" ] || [ ! -f "$TEMPLATES_DIR/android_release.apk" ]; then
+            TPZ_PATH="$RUNNER_TEMP/Godot_v${GODOT_VERSION}_export_templates.tpz"
+            curl -fsSL --retry 3 --retry-delay 5 \
+              "https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}/Godot_v${GODOT_VERSION}_export_templates.tpz" \
+              -o "$TPZ_PATH"
+            echo "${GODOT_TEMPLATES_TPZ_SHA256}  ${TPZ_PATH}" | sha256sum -c -
+            python3 - "$TPZ_PATH" "$TEMPLATES_DIR" <<'PY'
+          import pathlib
+          import shutil
+          import sys
+          import zipfile
+
+          tpz_path = pathlib.Path(sys.argv[1])
+          out_dir = pathlib.Path(sys.argv[2])
+          with zipfile.ZipFile(tpz_path) as archive:
+              for name in ("android_debug.apk", "android_release.apk"):
+                  with archive.open(f"templates/{name}") as src, (out_dir / name).open("wb") as dst:
+                      shutil.copyfileobj(src, dst)
+          PY
+            rm -f "$TPZ_PATH"
+          fi
+
+          echo "GODOT_BIN=$GODOT_BIN" >> "$GITHUB_ENV"
+          echo "GODOT_TEMPLATES_DIR=$TEMPLATES_DIR" >> "$GITHUB_ENV"
+          "$GODOT_BIN" --version
+
+      - name: Build and verify Android APK
+        shell: bash
+        env:
+          BUILD_TYPE: ${{ steps.config.outputs.build_type }}
+          SIGNING_MODE: ${{ steps.signing.outputs.mode }}
+          VERSION_NAME: ${{ steps.config.outputs.version_name }}
+          VERSION_CODE: ${{ steps.config.outputs.version_code }}
+          ANDROID_UNIVERSAL: ${{ steps.config.outputs.android_universal }}
+          APK_FILENAME: ${{ steps.signing.outputs.apk_filename }}
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          KEYSTORE_PATH="$RUNNER_TEMP/android-release.keystore"
+          cleanup() {
+            rm -f "$KEYSTORE_PATH"
+          }
+          trap cleanup EXIT
+
+          OUTPUT_DIR="$RUNNER_TEMP/release-output"
+          rm -rf "$OUTPUT_DIR"
+
+          args=(
+            python3 tools/package.py android
+            --templates "$GODOT_TEMPLATES_DIR"
+            --output "$OUTPUT_DIR"
+            --android-apk-name "$APK_FILENAME"
+          )
+
+          if [ "$BUILD_TYPE" = "release" ]; then
+            args+=(--android-release "$VERSION_CODE" --version-name "$VERSION_NAME")
+          elif [ "$BUILD_TYPE" = "playtest" ]; then
+            args+=(--android-playtest "$VERSION_CODE" --version-name "$VERSION_NAME")
+          else
+            args+=(--version-name "$VERSION_NAME")
+          fi
+
+          if [ "$ANDROID_UNIVERSAL" = "true" ]; then
+            args+=(--android-universal)
+          fi
+
+          if [ "$SIGNING_MODE" = "unsigned" ]; then
+            args+=(--android-unsigned)
+          fi
+
+          if [ "$SIGNING_MODE" = "keystore" ]; then
+            python3 - "$KEYSTORE_PATH" <<'PY'
+          import base64
+          import os
+          import sys
+
+          dest = sys.argv[1]
+          raw = os.environ["ANDROID_KEYSTORE_BASE64"]
+          try:
+              data = base64.b64decode("".join(raw.split()), validate=True)
+          except Exception as exc:
+              raise SystemExit(f"ANDROID_KEYSTORE_BASE64 is not valid base64: {exc}")
+          if not data:
+              raise SystemExit("ANDROID_KEYSTORE_BASE64 decoded to an empty file.")
+          fd = os.open(dest, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+          with os.fdopen(fd, "wb") as out:
+              out.write(data)
+          PY
+            if ! keytool -list -keystore "$KEYSTORE_PATH" -alias "$ANDROID_KEY_ALIAS" -storepass:env ANDROID_KEYSTORE_PASSWORD >/dev/null 2>&1; then
+              echo "::error::Could not open decoded Android keystore with ANDROID_KEY_ALIAS and ANDROID_KEYSTORE_PASSWORD."
+              exit 1
+            fi
+            export GODOT_ANDROID_KEYSTORE_RELEASE_PATH="$KEYSTORE_PATH"
+            export GODOT_ANDROID_KEYSTORE_RELEASE_USER="$ANDROID_KEY_ALIAS"
+            export GODOT_ANDROID_KEYSTORE_RELEASE_PASSWORD="$ANDROID_KEYSTORE_PASSWORD"
+            if [ -n "${ANDROID_KEY_PASSWORD:-}" ]; then
+              export GODOT_ANDROID_KEYSTORE_RELEASE_KEY_PASSWORD="$ANDROID_KEY_PASSWORD"
+            fi
+          fi
+
+          "${args[@]}"
+
+      - name: Clean up temporary keystore
+        if: always()
+        shell: bash
+        run: rm -f "$RUNNER_TEMP/android-release.keystore"
+
+      - name: Package licenses and checksums
+        id: bundle
+        shell: bash
+        env:
+          BUILD_TYPE: ${{ steps.config.outputs.build_type }}
+          SIGNING_MODE: ${{ steps.signing.outputs.mode }}
+          APP_ID: ${{ steps.config.outputs.app_id }}
+          VERSION_NAME: ${{ steps.config.outputs.version_name }}
+          VERSION_CODE: ${{ steps.config.outputs.version_code }}
+          ABI_LABEL: ${{ steps.config.outputs.abi_label }}
+          APK_FILENAME: ${{ steps.signing.outputs.apk_filename }}
+          LICENSES_FILENAME: ${{ steps.config.outputs.licenses_filename }}
+        run: |
+          set -euo pipefail
+          OUTPUT_DIR="$RUNNER_TEMP/release-output"
+          BUNDLE_DIR="$RUNNER_TEMP/release-bundle"
+          rm -rf "$BUNDLE_DIR"
+          mkdir -p "$BUNDLE_DIR"
+
+          cp "$OUTPUT_DIR/$APK_FILENAME" "$BUNDLE_DIR/$APK_FILENAME"
+
+          python3 - "$OUTPUT_DIR/Licenses" "$BUNDLE_DIR/$LICENSES_FILENAME" <<'PY'
+          import pathlib
+          import sys
+          import zipfile
+
+          licenses_dir = pathlib.Path(sys.argv[1])
+          zip_dest = pathlib.Path(sys.argv[2])
+          files = sorted(p for p in licenses_dir.iterdir() if p.is_file())
+          if not files:
+              raise SystemExit(f"No license files found in {licenses_dir}")
+          with zipfile.ZipFile(zip_dest, "w", compression=zipfile.ZIP_DEFLATED) as zf:
+              for path in files:
+                  zf.write(path, arcname=f"Licenses/{path.name}")
+          PY
+
+          (
+            cd "$BUNDLE_DIR"
+            sha256sum "$APK_FILENAME" "$LICENSES_FILENAME" > SHA256SUMS.txt
+            sha256sum -c SHA256SUMS.txt
+          )
+
+          APK_SHA256="$(awk -v f="$APK_FILENAME" '$2 == f { print $1 }' "$BUNDLE_DIR/SHA256SUMS.txt")"
+          APK_SIZE_MB="$(python3 - "$BUNDLE_DIR/$APK_FILENAME" <<'PY'
+          import pathlib, sys
+          size = pathlib.Path(sys.argv[1]).stat().st_size
+          print(f"{size / 1_000_000:.1f}")
+          PY
+          )"
+
+          echo "apk_sha256=$APK_SHA256" >> "$GITHUB_OUTPUT"
+          echo "apk_size_mb=$APK_SIZE_MB" >> "$GITHUB_OUTPUT"
+
+          {
+            echo "## Android APK Build Summary"
+            echo ""
+            echo "| Field | Value |"
+            echo "| --- | --- |"
+            echo "| Variant | \`$BUILD_TYPE\` (signing: \`$SIGNING_MODE\`) |"
+            echo "| Application ID | \`$APP_ID\` |"
+            echo "| Version | \`$VERSION_NAME\` (\`versionCode=$VERSION_CODE\`) |"
+            echo "| Architectures | \`$ABI_LABEL\` |"
+            echo "| APK | \`$APK_FILENAME\` (${APK_SIZE_MB} MB) |"
+            echo "| APK SHA-256 | \`$APK_SHA256\` |"
+            echo "| Licenses | \`$LICENSES_FILENAME\` |"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload build artifact
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ${{ steps.config.outputs.artifact_name }}
+          path: ${{ runner.temp }}/release-bundle
+          retention-days: 14
+          if-no-files-found: error
+
+  release:
+    name: Publish GitHub Release
+    needs: build
+    if: needs.build.outputs.should_release == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+
+    steps:
+      - name: Download build artifact
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: ${{ needs.build.outputs.artifact_name }}
+          path: ${{ runner.temp }}/release-bundle
+
+      - name: Verify artifact checksums
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP/release-bundle"
+          sha256sum -c SHA256SUMS.txt
+
+      - name: Create or update GitHub Release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          EVENT_NAME: ${{ github.event_name }}
+          TARGET_SHA: ${{ github.sha }}
+          RELEASE_TAG: ${{ needs.build.outputs.release_tag }}
+          BUILD_TYPE: ${{ needs.build.outputs.build_type }}
+          APP_ID: ${{ needs.build.outputs.app_id }}
+          VERSION_NAME: ${{ needs.build.outputs.version_name }}
+          VERSION_CODE: ${{ needs.build.outputs.version_code }}
+          ABI_LABEL: ${{ needs.build.outputs.abi_label }}
+          APK_FILENAME: ${{ needs.build.outputs.apk_filename }}
+          LICENSES_FILENAME: ${{ needs.build.outputs.licenses_filename }}
+          APK_SIZE_MB: ${{ needs.build.outputs.apk_size_mb }}
+          APK_SHA256: ${{ needs.build.outputs.apk_sha256 }}
+          PRERELEASE: ${{ needs.build.outputs.prerelease }}
+          DRAFT: ${{ needs.build.outputs.draft }}
+        run: |
+          set -euo pipefail
+          BUNDLE_DIR="$RUNNER_TEMP/release-bundle"
+          ASSETS=(
+            "$BUNDLE_DIR/$APK_FILENAME"
+            "$BUNDLE_DIR/$LICENSES_FILENAME"
+            "$BUNDLE_DIR/SHA256SUMS.txt"
+          )
+
+          if [ "$BUILD_TYPE" = "playtest" ]; then
+            TITLE="Turing Path ${RELEASE_TAG} (Playtest)"
+          elif [ "$BUILD_TYPE" = "debug" ]; then
+            TITLE="Turing Path ${RELEASE_TAG} (Debug)"
+          else
+            TITLE="Turing Path ${RELEASE_TAG}"
+          fi
+
+          NOTES_HEADER="$(python3 - <<'PY'
+          import os
+
+          build_type = os.environ["BUILD_TYPE"]
+          abi = "ARM64 + ARMv7 (universal)" if os.environ["ABI_LABEL"] == "universal" else "ARM64 (arm64-v8a)"
+          apk = os.environ["APK_FILENAME"]
+          size_mb = os.environ["APK_SIZE_MB"]
+          app_id = os.environ["APP_ID"]
+          ver_name = os.environ["VERSION_NAME"]
+          ver_code = os.environ["VERSION_CODE"]
+          sha = os.environ["APK_SHA256"]
+          licenses = os.environ["LICENSES_FILENAME"]
+
+          if build_type == "debug":
+              install_note = (
+                  f"Download `{apk}` on your Android device and open it to install. "
+                  f"This is a debug-signed pre-release APK built with a disposable debug key, so it cannot "
+                  f"update in place over a copy signed with a different key (uninstalling an existing copy may erase local saves). "
+              )
+          else:
+              install_note = (
+                  f"Download `{apk}` on your Android device and open it to install or update in place "
+                  f"(leave the existing app installed to preserve saved progress). "
+              )
+
+          print(
+              f"### Android APK\n\n"
+              f"- **File:** `{apk}` ({size_mb} MB)\n"
+              f"- **Application ID:** `{app_id}`\n"
+              f"- **Version:** `{ver_name}` (`versionCode` `{ver_code}`)\n"
+              f"- **Architectures:** {abi}\n"
+              f"- **SHA-256:** `{sha}`\n\n"
+              f"{install_note}"
+              f"Verify downloads against `SHA256SUMS.txt`. Third-party engine and font notices are "
+              f"included inside the APK and in `{licenses}`."
+          )
+          PY
+          )"
+
+          if gh release view "$RELEASE_TAG" >/dev/null 2>&1; then
+            echo "Release ${RELEASE_TAG} already exists; uploading updated assets."
+            gh release upload "$RELEASE_TAG" "${ASSETS[@]}" --clobber
+          else
+            create_args=(
+              gh release create "$RELEASE_TAG"
+              "${ASSETS[@]}"
+              --title "$TITLE"
+              --notes "$NOTES_HEADER"
+              --generate-notes
+            )
+            if [ "$EVENT_NAME" = "push" ]; then
+              create_args+=(--verify-tag)
+            else
+              create_args+=(--target "$TARGET_SHA")
+            fi
+            if [ "$PRERELEASE" = "true" ]; then
+              create_args+=(--prerelease)
+            fi
+            if [ "$DRAFT" = "true" ]; then
+              create_args+=(--draft)
+            fi
+            "${create_args[@]}"
+          fi
+
+          RELEASE_URL="$(gh release view "$RELEASE_TAG" --json url --jq '.url')"
+          {
+            echo "## GitHub Release Published"
+            echo ""
+            echo "- Release: [$RELEASE_TAG]($RELEASE_URL)"
+            echo "- APK: \`$APK_FILENAME\` (${APK_SIZE_MB} MB)"
+          } >> "$GITHUB_STEP_SUMMARY"

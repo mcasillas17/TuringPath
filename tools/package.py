@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Build local test packages in isolation using the Godot 4.7.2 editor on macOS."""
+"""Build local and CI packages in isolation using the Godot 4.7.2 editor."""
 
 import argparse
 import hashlib
@@ -11,16 +11,108 @@ import re
 import secrets
 import shutil
 import subprocess
+import sys
 import tempfile
 import zipfile
 
 ROOT = Path(__file__).resolve().parents[1]
-GODOT = Path(os.environ.get("GODOT_BIN", "/Applications/Godot.app/Contents/MacOS/Godot"))
 VERSION = "4.7.2.stable"
 ARCHIVE_SHA256 = "f298490b8d44d934be425a5a65a51bf15f422428b229a06a6e11d9ffea248011"
 TEMPLATES = {"mac": "macos.zip", "android": "android_debug.apk", "ios": "ios.zip"}
 APP_SUPPORT = Path("Library/Application Support/Godot")
 PLAYTEST_ID = "org.turingpath.game.playtest"
+COMMAND_TIMEOUT = int(os.environ.get("GODOT_COMMAND_TIMEOUT", "600"))
+
+
+def default_godot_bin():
+    if os.environ.get("GODOT_BIN"):
+        return Path(os.environ["GODOT_BIN"])
+    if sys.platform == "darwin":
+        return Path("/Applications/Godot.app/Contents/MacOS/Godot")
+    found = shutil.which("godot")
+    return Path(found) if found else Path("godot")
+
+
+def godot_dirs(home):
+    if sys.platform == "darwin":
+        base = home / APP_SUPPORT
+        return base, base
+    return home / ".config/godot", home / ".local/share/godot"
+
+
+def playtest_key_dir():
+    if sys.platform == "darwin":
+        return Path.home() / "Library/Application Support/Turing Path/Android Playtest"
+    return Path.home() / ".local/share/turing-path/android-playtest"
+
+
+def resolve_android_sdk():
+    configured = os.environ.get("ANDROID_HOME") or os.environ.get("ANDROID_SDK_ROOT")
+    if configured:
+        sdk = Path(configured).expanduser().resolve()
+    elif sys.platform == "darwin":
+        sdk = (Path.home() / "Library/Android/sdk").resolve()
+    else:
+        default = Path("/usr/local/lib/android/sdk")
+        sdk = default if default.exists() else (Path.home() / "Android/Sdk").resolve()
+    if not sdk.is_dir():
+        raise SystemExit(f"Android SDK not found at {sdk}. Set ANDROID_HOME or ANDROID_SDK_ROOT.")
+    return sdk
+
+
+def _version_sort_key(path):
+    parts = re.split(r"[.-]", path.parent.name)
+    return tuple((0, int(part)) if part.isdigit() else (1, part) for part in parts)
+
+
+def find_apksigner(sdk):
+    candidates = list((sdk / "build-tools").glob("*/apksigner"))
+    if not candidates:
+        raise SystemExit(f"No apksigner binary found under {sdk / 'build-tools'}. Install Android SDK build-tools.")
+    return sorted(candidates, key=_version_sort_key)[-1]
+
+
+def resolve_java_home():
+    configured = os.environ.get("JAVA_HOME") or os.environ.get("JAVA_HOME_17_X64")
+    if configured:
+        java = Path(configured).expanduser().resolve()
+    elif sys.platform == "darwin":
+        java = Path("/opt/homebrew/opt/openjdk@17/libexec/openjdk.jdk/Contents/Home").resolve()
+    else:
+        java_bin = shutil.which("java")
+        if not java_bin:
+            raise SystemExit("Java 17 JDK not found. Set JAVA_HOME.")
+        java = Path(java_bin).resolve().parents[1]
+    if not (java / "bin/java").is_file() or not (java / "bin/keytool").is_file():
+        raise SystemExit(f"JDK binaries (java/keytool) not found under {java}. Set JAVA_HOME to a JDK 17 installation.")
+    return java
+
+
+def release_signing_from_env():
+    """Return (godot_env, distinct_key_password) if release signing env vars are set."""
+    required = (
+        "GODOT_ANDROID_KEYSTORE_RELEASE_PATH",
+        "GODOT_ANDROID_KEYSTORE_RELEASE_USER",
+        "GODOT_ANDROID_KEYSTORE_RELEASE_PASSWORD",
+    )
+    values = {
+        "GODOT_ANDROID_KEYSTORE_RELEASE_PATH": os.environ.get("GODOT_ANDROID_KEYSTORE_RELEASE_PATH", "").strip(),
+        "GODOT_ANDROID_KEYSTORE_RELEASE_USER": os.environ.get("GODOT_ANDROID_KEYSTORE_RELEASE_USER", "").strip(),
+        "GODOT_ANDROID_KEYSTORE_RELEASE_PASSWORD": os.environ.get("GODOT_ANDROID_KEYSTORE_RELEASE_PASSWORD", "").rstrip("\r\n"),
+    }
+    present = [name for name in required if values[name]]
+    if not present:
+        return None
+    missing = [name for name in required if not values[name]]
+    if missing:
+        raise SystemExit(f"Incomplete Android release signing environment. Missing: {', '.join(missing)}")
+    keystore = Path(values["GODOT_ANDROID_KEYSTORE_RELEASE_PATH"]).expanduser().resolve()
+    if not keystore.is_file():
+        raise SystemExit(f"Android release keystore file not found at {keystore}.")
+    values["GODOT_ANDROID_KEYSTORE_RELEASE_PATH"] = str(keystore)
+    key_password = os.environ.get("GODOT_ANDROID_KEYSTORE_RELEASE_KEY_PASSWORD", "").rstrip("\r\n")
+    distinct_key_password = key_password if key_password and key_password != values["GODOT_ANDROID_KEYSTORE_RELEASE_PASSWORD"] else None
+    return values, distinct_key_password
 
 
 def compress_scenery(art):
@@ -35,7 +127,8 @@ def compress_scenery(art):
         path.write_text(config)
 
 
-def stage(src, dest, playtest_build=None, android_universal=False):
+def stage(src, dest, playtest_build=None, android_universal=False,
+          release_build=None, version_name=None, android_signed=True):
     # Allow-list only runtime files. Do not copy the editor's .godot data,
     # export credentials, user saves, conflict copies, tests or editor plugins.
     for folder in ("core", "game", "journey", "art"):
@@ -63,33 +156,46 @@ def stage(src, dest, playtest_build=None, android_universal=False):
     presets = presets.replace('application/app_store_team_id=""', 'application/app_store_team_id="UNASSIGNED"')
     presets = presets.replace('adaptive_foreground_432x432="res://art/app-icon.png"',
                               'adaptive_foreground_432x432="res://art/android-icon.png"')
+    android_options = {
+        "architectures/armeabi-v7a": str(android_universal).lower(),
+        "package/signed": str(android_signed).lower(),
+    }
     if playtest_build:
         # Give phone playtests their own save directory and update stream.
-        options = {
+        android_options.update({
             "package/unique_name": json.dumps(PLAYTEST_ID),
             "package/name": '"Turing Path Playtest"',
             "version/code": str(playtest_build),
-            "version/name": f'"1.0.0-playtest.{playtest_build}"',
-            "architectures/armeabi-v7a": str(android_universal).lower(),
-        }
-        for key, value in options.items():
-            presets, count = re.subn(rf"(?m)^{re.escape(key)}=.*$", f"{key}={value}", presets)
-            if count != 1:
-                raise SystemExit(f"Expected exactly one Android setting for {key}")
+            "version/name": json.dumps(version_name or f"1.0.0-playtest.{playtest_build}"),
+        })
+    elif release_build:
+        android_options.update({
+            "version/code": str(release_build),
+            "version/name": json.dumps(version_name or "1.0.0"),
+        })
+    elif version_name:
+        android_options["version/name"] = json.dumps(version_name)
+    for key, value in android_options.items():
+        presets, count = re.subn(rf"(?m)^{re.escape(key)}=.*$", lambda _, k=key, v=value: f"{k}={v}", presets)
+        if count != 1:
+            raise SystemExit(f"Expected exactly one Android setting for {key}")
     (dest / "export_presets.cfg").write_text(presets)
     audio = [p.relative_to(src).as_posix() for p in (src / "art/foley").glob("*.wav")]
     return [p.relative_to(src).as_posix() for p in data] + audio + ["art/type/Godot-notices.txt"]
 
 
-def prepare_templates(source, destination, platforms, playtest_build=None):
-    destination.mkdir(parents=True)
+def prepare_templates(source, destination, platforms, android_release=False):
+    destination.mkdir(parents=True, exist_ok=True)
     templates = dict(TEMPLATES)
-    if playtest_build:
+    if android_release:
         templates["android"] = "android_release.apk"
     if source.is_dir():
         for target in platforms:
             name = templates[target]
-            shutil.copyfile(source / name, destination / name)
+            src_template = source / name
+            if not src_template.is_file():
+                raise SystemExit(f"Missing export template {name} in {source}")
+            shutil.copyfile(src_template, destination / name)
         return
     with source.open("rb") as stream:
         checksum = hashlib.sha256()
@@ -112,7 +218,7 @@ def check_assets(filenames, expected):
 
 def playtest_signing(java):
     """Reuse a test-only key across installs without touching the SDK debug key."""
-    folder = Path.home() / "Library/Application Support/Turing Path/Android Playtest"
+    folder = playtest_key_dir()
     folder.mkdir(mode=0o700, parents=True, exist_ok=True)
     key = folder / "playtest.keystore"
     password = folder / "playtest.pass"
@@ -162,36 +268,96 @@ def configure_xcode(ios):
     path.write_bytes(plistlib.dumps(info, sort_keys=False))
 
 
-def build(args, temp):
-    home, project, output = temp / "home", temp / "project", args.output.resolve()
-    env = {"HOME": str(home), "PATH": "/usr/bin:/bin:/usr/sbin:/sbin", "LANG": "en_US.UTF-8",
-           "TMPDIR": str(temp) + "/", "GODOT_SILENCE_ROOT_WARNING": "1"}
-    platforms = args.platforms
-    settings = home / APP_SUPPORT
-    prepare_templates(args.templates, settings / "export_templates" / VERSION, platforms, args.android_playtest)
-    assets = stage(ROOT, project, args.android_playtest, args.android_universal)
+def default_apk_name(args):
+    if args.android_apk_name:
+        return args.android_apk_name
+    if args.android_playtest:
+        return "TuringPath-playtest-unsigned.apk" if args.android_unsigned else "TuringPath-playtest.apk"
+    if args.android_release:
+        return "TuringPath-release-unsigned.apk" if args.android_unsigned else "TuringPath-release.apk"
+    return "TuringPath-debug.apk"
 
-    def run(*command):
-        result = subprocess.run(command, env=env, cwd=temp, capture_output=True, text=True, timeout=180)
+
+def build(args, temp):
+    godot_bin = default_godot_bin()
+    if not godot_bin.is_file() and shutil.which(str(godot_bin)) is None:
+        raise SystemExit(f"Godot binary not found at {godot_bin}. Set GODOT_BIN to the Godot 4.7.2 editor executable.")
+
+    home, project, output = temp / "home", temp / "project", args.output.resolve()
+    default_lang = "en_US.UTF-8" if sys.platform == "darwin" else "C.UTF-8"
+    env = {"HOME": str(home), "PATH": "/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin",
+           "LANG": os.environ.get("LANG", default_lang),
+           "TMPDIR": str(temp) + "/", "GODOT_SILENCE_ROOT_WARNING": "1"}
+    if sys.platform != "darwin":
+        env["XDG_CONFIG_HOME"] = str(home / ".config")
+        env["XDG_DATA_HOME"] = str(home / ".local/share")
+        env["XDG_CACHE_HOME"] = str(home / ".cache")
+
+    platforms = args.platforms
+    config_dir, data_dir = godot_dirs(home)
+    config_dir.mkdir(parents=True, exist_ok=True)
+    data_dir.mkdir(parents=True, exist_ok=True)
+
+    is_android_release_template = bool(args.android_playtest or args.android_release)
+    external_signing = None
+    distinct_key_password = None
+    if "android" in platforms and is_android_release_template and not args.android_unsigned:
+        env_signing = release_signing_from_env()
+        if env_signing is not None:
+            external_signing, distinct_key_password = env_signing
+        elif args.android_release:
+            raise SystemExit(
+                "Signed Android release builds require GODOT_ANDROID_KEYSTORE_RELEASE_PATH, "
+                "GODOT_ANDROID_KEYSTORE_RELEASE_USER, and GODOT_ANDROID_KEYSTORE_RELEASE_PASSWORD "
+                "(or pass --android-unsigned for an unsigned dry-run APK)."
+            )
+
+    # Godot's built-in apksigner call only passes --ks-pass; when a separate
+    # private key password is supplied, export unsigned and sign with apksigner.
+    godot_signed = not args.android_unsigned and distinct_key_password is None
+
+    prepare_templates(args.templates, data_dir / "export_templates" / VERSION, platforms, is_android_release_template)
+    assets = stage(
+        ROOT,
+        project,
+        playtest_build=args.android_playtest,
+        android_universal=args.android_universal,
+        release_build=args.android_release,
+        version_name=args.version_name,
+        android_signed=godot_signed,
+    )
+
+    def run(*command, extra_env=None, redact=()):
+        run_env = env if not extra_env else {**env, **extra_env}
+        result = subprocess.run(command, env=run_env, cwd=temp, capture_output=True, text=True, timeout=COMMAND_TIMEOUT)
         log = result.stdout + result.stderr
         if result.returncode or "ERROR:" in log:
-            if env.get("GODOT_ANDROID_KEYSTORE_RELEASE_PASSWORD"):
-                log = log.replace(env["GODOT_ANDROID_KEYSTORE_RELEASE_PASSWORD"], "[redacted]")
+            secrets_to_mask = [s for s in redact if s]
+            for key in ("GODOT_ANDROID_KEYSTORE_RELEASE_PASSWORD", "TP_KEYSTORE_PASS", "TP_KEY_PASS"):
+                if run_env.get(key):
+                    secrets_to_mask.append(run_env[key])
+            for secret in secrets_to_mask:
+                log = log.replace(secret, "[redacted]")
             raise SystemExit(log + f"\n{command[0]} exited with status {result.returncode}")
 
-    def godot(*args):
-        run(GODOT, "--headless", "--path", project, *args)
+    def godot(*godot_args, extra_env=None):
+        run(godot_bin, "--headless", "--path", project, *godot_args, extra_env=extra_env)
 
+    sdk = None
+    java = None
+    signer = None
     if "android" in platforms:
-        sdk = Path(os.environ.get("ANDROID_HOME", Path.home() / "Library/Android/sdk")).resolve()
-        java = Path(os.environ.get("JAVA_HOME", "/opt/homebrew/opt/openjdk@17/libexec/openjdk.jdk/Contents/Home")).resolve()
+        sdk = resolve_android_sdk()
+        java = resolve_java_home()
+        signer = find_apksigner(sdk)
         env.update(JAVA_HOME=str(java), ANDROID_HOME=str(sdk), ANDROID_USER_HOME=str(home / ".android"))
         env["PATH"] = str(java / "bin") + ":" + env["PATH"]
         # Godot generates its ordinary debug key in the disposable home.
-        (settings / "editor_settings-4.7.tres").write_text(
+        (config_dir / "editor_settings-4.7.tres").write_text(
             '[gd_resource type="EditorSettings" format=3]\n\n[resource]\n'
             f'export/android/java_sdk_path = {json.dumps(str(java))}\n'
             f'export/android/android_sdk_path = {json.dumps(str(sdk))}\n')
+
     print("Importing the isolated copy…", flush=True)
     godot("--script", ROOT / "tools/package_notices.gd")
     godot("--import")
@@ -210,23 +376,46 @@ def build(args, temp):
         run(next((app / "Contents/MacOS").iterdir()), "--headless", "--quit-after", "5")
         run("/usr/bin/ditto", "-c", "-k", "--keepParent", app, output / "TuringPath-Mac.zip")
         shutil.copytree(app, output / app.name, symlinks=True)
+
     if "android" in platforms:
-        if args.android_playtest:
-            apk = temp / "TuringPath-playtest.apk"
-            print(f"Exporting Android playtest {args.android_playtest}…", flush=True)
-            signing = playtest_signing(java)
-            env.update(signing)
-            try:
+        apk_name = default_apk_name(args)
+        apk = temp / apk_name
+        if is_android_release_template:
+            label = f"playtest {args.android_playtest}" if args.android_playtest else f"release {args.android_release}"
+            if args.android_unsigned:
+                print(f"Exporting unsigned Android {label}…", flush=True)
                 godot("--export-release", "Android", apk)
-            finally:
-                for name in signing:
-                    env.pop(name)
+            else:
+                signing = external_signing if external_signing is not None else playtest_signing(java)
+                print(f"Exporting signed Android {label}…", flush=True)
+                if distinct_key_password is not None:
+                    godot("--export-release", "Android", apk)
+                    run(
+                        signer,
+                        "sign",
+                        "--ks", signing["GODOT_ANDROID_KEYSTORE_RELEASE_PATH"],
+                        "--ks-key-alias", signing["GODOT_ANDROID_KEYSTORE_RELEASE_USER"],
+                        "--ks-pass", "env:TP_KEYSTORE_PASS",
+                        "--key-pass", "env:TP_KEY_PASS",
+                        apk,
+                        extra_env={
+                            "TP_KEYSTORE_PASS": signing["GODOT_ANDROID_KEYSTORE_RELEASE_PASSWORD"],
+                            "TP_KEY_PASS": distinct_key_password,
+                        },
+                        redact=(signing["GODOT_ANDROID_KEYSTORE_RELEASE_PASSWORD"], distinct_key_password),
+                    )
+                else:
+                    godot("--export-release", "Android", apk, extra_env=signing)
         else:
-            apk = temp / "TuringPath-debug.apk"
-            print("Exporting ARM64 Android debug APK…", flush=True)
+            arch_label = "universal" if args.android_universal else "ARM64"
+            print(f"Exporting {arch_label} Android debug APK…", flush=True)
             godot("--export-debug", "Android", apk)
-        signer = sorted((sdk / "build-tools").glob("*/apksigner"))[-1]
-        run(signer, "verify", apk)
+
+        if args.android_unsigned:
+            print("Skipping apksigner verification (--android-unsigned); APK is unsigned and cannot be installed directly.", flush=True)
+        else:
+            run(signer, "verify", apk)
+
         with zipfile.ZipFile(apk) as package:
             check_assets("\n".join(package.namelist()).encode(), assets)
             abis = {name.split("/")[1] for name in package.namelist()
@@ -236,6 +425,7 @@ def build(args, temp):
                 raise SystemExit(f"Unexpected Android runtimes in APK: {sorted(abis)}")
             print(f"APK size {apk.stat().st_size / 1_000_000:.1f} MB ({', '.join(sorted(abis))})")
         shutil.copyfile(apk, output / apk.name)
+
     if "ios" in platforms:
         ios = temp / "TuringPath-iOS"
         ios.mkdir()
@@ -254,21 +444,45 @@ def build(args, temp):
 
 
 if __name__ == "__main__":
+    default_templates = godot_dirs(Path.home())[1] / "export_templates" / VERSION
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("platforms", choices=tuple(TEMPLATES), nargs="+")
-    parser.add_argument("--templates", type=Path, default=Path.home() / APP_SUPPORT / "export_templates" / VERSION,
+    parser.add_argument("--templates", type=Path, default=default_templates,
                         help="Standard Godot 4.7.2 .tpz archive or extracted template directory")
     parser.add_argument("--output", type=Path, default=ROOT / "exports", help="Destination for the finished packages")
-    parser.add_argument("--android-playtest", type=int, metavar="BUILD",
-                        help="Build an optimized APK with a reusable local test key and this Android version code")
+    android_mode = parser.add_mutually_exclusive_group()
+    android_mode.add_argument("--android-playtest", type=int, metavar="BUILD",
+                              help="Build an optimized playtest APK (org.turingpath.game.playtest) with this Android version code")
+    android_mode.add_argument("--android-release", type=int, metavar="BUILD",
+                              help="Build an optimized release APK (org.turingpath.game) with this Android version code")
+    parser.add_argument("--version-name",
+                        help="Override Android version/name (e.g. 1.0.0) for release or playtest APKs")
     parser.add_argument("--android-universal", action="store_true",
-                        help="Include 32-bit ARMv7 in addition to ARM64 in an Android playtest")
+                        help="Include 32-bit ARMv7 in addition to ARM64 in the Android APK")
+    parser.add_argument("--android-unsigned", action="store_true",
+                        help="Export an unsigned Android release/playtest APK without keystore secrets (dry-run only)")
+    parser.add_argument("--android-apk-name",
+                        help="Override the output APK filename (must end with .apk and contain no path separators)")
     args = parser.parse_args()
-    if args.android_universal and not args.android_playtest:
-        parser.error("--android-universal requires --android-playtest.")
-    if args.android_playtest is not None and ("android" not in args.platforms or
-                                              not 1 <= args.android_playtest <= 2_100_000_000):
-        parser.error("--android-playtest requires android and a build number between 1 and 2100000000.")
+
+    if sys.platform != "darwin" and ({"mac", "ios"} & set(args.platforms)):
+        parser.error("mac and ios targets require macOS.")
+    if args.android_universal and "android" not in args.platforms:
+        parser.error("--android-universal requires android.")
+    if args.android_unsigned and not (args.android_playtest or args.android_release):
+        parser.error("--android-unsigned requires --android-release or --android-playtest.")
+    if args.version_name and "android" not in args.platforms:
+        parser.error("--version-name requires android.")
+    if args.android_apk_name:
+        if "android" not in args.platforms:
+            parser.error("--android-apk-name requires android.")
+        if (Path(args.android_apk_name).name != args.android_apk_name
+                or not args.android_apk_name.endswith(".apk")
+                or args.android_apk_name in {".apk", ".."}):
+            parser.error("--android-apk-name must be a plain filename ending in .apk.")
+    for flag, value in (("--android-playtest", args.android_playtest), ("--android-release", args.android_release)):
+        if value is not None and ("android" not in args.platforms or not 1 <= value <= 2_100_000_000):
+            parser.error(f"{flag} requires android and a build number between 1 and 2100000000.")
     if not args.templates.exists():
         parser.error("Supply --templates with the standard Godot 4.7.2 archive or directory.")
     if "mac" in args.platforms and (args.output / "Turing Path.app").exists():
