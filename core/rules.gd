@@ -157,7 +157,7 @@ static func options(design: Dictionary, at: Vector3i, field: Dictionary, motion:
 	if has_items:
 		held = Items.inventory(field)
 	var reserved := {}
-	var plans: Dictionary = Items.traffic(board,field,side,reserved) if has_items else {}
+	var plans: Dictionary = Items.traffic(board,field,side,reserved,at.z) if has_items else {}
 	var actions: Array[int] = []
 	for offset: Vector2i in STEPS:
 		var px := here.x + offset.x
@@ -165,20 +165,18 @@ static func options(design: Dictionary, at: Vector3i, field: Dictionary, motion:
 		if px>=0 and py>=0 and px<side and py<side:
 			actions.append(px + py*side)
 	if not held.is_empty():
-		if "bark" in held:
-			# A truck can prevent a stationary bark without blocking other powers.
-			if not reserved.has(at.y):
-				var any_sheep := false
-				for pos: int in field:
-					if pos < 0:
-						continue
-					var fk: String = field[pos]
-					if fk=="rock":
-						actions.append(action_code(pos,"bark"))
-					elif Items.sheep(fk):
-						any_sheep = true
-				if any_sheep:
-					actions.append(action_code(at.y,"bark"))
+		if "bark" in held and not Items.bark_blocked(plans,field,at.y):
+			var can_scatter := false
+			for pos: int in field:
+				if pos < 0:
+					continue
+				var fk: String = field[pos]
+				if fk=="rock":
+					actions.append(action_code(pos,"bark"))
+				elif Items.sheep(fk) or Items.truck(fk):
+					can_scatter = true
+			if can_scatter:
+				actions.append(action_code(at.y,"bark"))
 		var has_dash := "dash" in held
 		var has_diag := "diagonal" in held
 		if has_dash or has_diag:
@@ -206,13 +204,18 @@ static func options(design: Dictionary, at: Vector3i, field: Dictionary, motion:
 		var tile := action%USE
 		var spent := action_power(action) if action>=USE else ""
 		var bark := spent=="bark"
-		var dest := at.y if bark else Items.slide(board,field,plans,tile,side,_NO_PATH,reserved,false)
+		var is_mud: bool = not bark and has_items and field.get(tile,"").begins_with("mud_")
+		var slide_path: Array = [] if is_mud else _NO_PATH
+		var dest := at.y if bark else Items.slide(board,field,plans,tile,side,slide_path,reserved,is_mud)
 		if dest < 0:
 			continue
+		var push_origin := at.y
+		if is_mud and not slide_path.is_empty() and dest == slide_path.back():
+			push_origin = tile if slide_path.size() == 1 else slide_path[-2]
 		var next_items := field
 		if has_items:
 			var moves: Dictionary = {} if track_motion else _EMPTY_MOTION
-			next_items = Items.after(board,field,plans,side,at.y,dest,spent,tile if bark else -1,moves,track_motion)
+			next_items = Items.after(board,field,plans,side,push_origin,dest,spent,tile if bark else -1,moves,track_motion,at.z)
 			if track_motion and not moves.is_empty():
 				motion[action] = moves
 			if next_items.has("invalid"):

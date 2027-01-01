@@ -11,7 +11,7 @@ const Worksheet := preload("res://tools/worksheet.gd")
 const ACTORS := {"V":"blue","G":"green","S":"scooter","B":"bike","U":"dog"}
 # Additional breathing room for routes with few recoverable choices.
 # Indexed by original course seed so reordering never changes the layout.
-const EXTRA_ROOM := [59,147,148,170,185,244,300,317,584,597,610,616,649,665,674,696,728,759,779,793,796]
+const EXTRA_ROOM := [59,147,148,170,185,244,300,317,584,597,610,616,649,665,674,696,717,728,743,759,779,793,796]
 const JOURNEY := "res://levels/journey.json"
 
 class Course:
@@ -151,7 +151,7 @@ class Course:
 			var landing := action % Rules.USE
 			if action >= Rules.USE:
 				required.erase(Rules.action_power(action))
-			var plans := Items.traffic(board,run.items,side)
+			var plans := Items.traffic(board,run.items,side,{},run.state.z)
 			for pos: int in plans:
 				if Items.distance_squared(run.state.y,pos,side)==5 or Items.distance_squared(run.state.y,plans[pos][0],side)==5:
 					crossings.erase(run.items[pos].get_slice("_",0))
@@ -245,10 +245,10 @@ func build(index: int) -> void:
 		var answer := Solver.solve(entry)
 		if answer.minimum < 0 or answer.lengths.size()<2 or not uses_features(entry,answer,carry):
 			continue
-		if level in EXTRA_ROOM:
+		if level in EXTRA_ROOM or (answer.minimum >= 26 and entry.extra < 4):
 			entry.extra=4
 			answer=Solver.solve(entry)
-			if answer.minimum<0 or answer.lengths.back()!=answer.limit:
+			if answer.minimum<0:
 				printerr("Cannot verify expanded allowance at seed ",level)
 				return
 		answer.limit = answer.lengths.back()
@@ -285,7 +285,7 @@ func uses_features(entry: Dictionary, answer: Dictionary, carry: bool) -> bool:
 		var side := Rules.side(entry,f)
 		if action >= Rules.USE:
 			powers.erase(Rules.action_power(action))
-		var plans := Items.traffic(entry.boards[f],run.items,side)
+		var plans := Items.traffic(entry.boards[f],run.items,side,{},run.state.z)
 		for tile: int in plans:
 			if Items.distance_squared(run.state.y,tile,side)==5 or Items.distance_squared(run.state.y,plans[tile][0],side)==5:
 				visits.erase([f,run.items[tile].get_slice("_",0)])

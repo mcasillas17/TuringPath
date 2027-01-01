@@ -15,8 +15,8 @@ On Mac, open **Turing Path.app** from the playtest folder. To run from source, d
 - **Start walking** opens walk 1. After a win, **Continue** and **Map** both follow the next unfinished walk, even if you closed the game on the win screen. Replays and map browsing keep your place in the campaign. If you stopped during a replay in an earlier location, opening that place offers the replay again. The game remembers the walk number. A new attempt starts on the first board.
 - **Map** opens on Turing’s current subworld. Swipe sideways or use the arrows beside the name to browse. Tap a destination or its label to open the trail or check when it unlocks. Tap Turing’s portrait to find him. Pinch to zoom, then drag to pan. On desktop, scroll or drag to pan and hold Command or Ctrl while scrolling to zoom.
 - **Travel** with Turing by tapping an unlocked destination on its detailed map. The camera follows him along the dotted road and onto the ferry where the trail meets the Sound. [Watch him cross the bridge to Marymoor](docs/screens/walk-bridge.png). Tap anywhere or use Back to skip a trip. Switching maps to look around leaves him where he was.
-- **Regional maps** open from the folded map on a subworld. Switch between [Washington](docs/screens/washington.png) and [México](docs/screens/mexico.png) and tap any place to inspect its subworld, including places you have yet to unlock. Back returns to the area you came from.
-- **Walks** follow a winding path through each place, with one numbered dot per puzzle. Choose an available dot and Turing follows the bends to it. You can press **Play** or **Replay** right away. Green checks mark wins. Your earlier playtest wins are still available, including ones finished out of order. See [the canal path in Xochimilco](docs/screens/xochimilco.png).
+- **Regional maps** open from the folded map on a subworld. Switch between [Washington](docs/screens/washington.png) and [México](docs/screens/mexico.png) or change tours directly, and tap any place to inspect its subworld, including places you have yet to unlock. Back returns to the area you came from.
+- **Walks** follow a winding path through each place, with one numbered dot per puzzle. A rolling three-walk frontier stays open ahead of your active walk. Choose an available dot and Turing follows the bends to it; tap it again or press **Play** / **Replay** to begin. Green checks mark wins and gold checks mark shortest-route clears. Your earlier playtest wins are still available, including ones finished out of order. See [the canal path in Xochimilco](docs/screens/xochimilco.png).
 - **Stamps** sit behind the book button on a trail. Swipe sideways to browse nearby landmarks or down to close the page. On wide and folding screens the trail and stamps appear together.
 - **Destinations** opens from the folded map on a regional overview or a numbered trail. Browse 48 visits across three tours. You can travel to any visit with a playable walk. Tap **Back to walk** above a trail to return to your current walk.
 - **Travel** with Turing by trajinera on the canals, by bus into town, [by ferry](docs/screens/ferry.png) between islands and by plane between Washington and México. Tap anywhere to skip a trip.
@@ -26,8 +26,8 @@ On Mac, open **Turing Path.app** from the playtest folder. To run from source, d
 - **Back** returns to the trail and the speaker toggles sound. **Restart** sits below the board. After you make a move, leaving asks for confirmation. Restarting on the second board also asks first.
 - On the title screen, use the **Android Back button or gesture** to bring up the exit question. Use Back again or tap **Exit** to close the game. Tap **Stay** or anywhere outside the panel to keep playing. The question stays open until you choose or switch apps.
 - **?** on the title screen opens the field guide. During a puzzle, tap the walk title for the relevant rules and exit. On a failed attempt, tap **Guide**. A short tip appears in the title sign on the first turn of teaching walks.
-- **Settings** under the gear lets you change sound effects, ambient motion and travel animations. Switch off travel animations to skip map walks and crossings. Switch off ambient motion to stop the map scenery and skip the title and journal animations. Those preferences are saved locally. You can still tap a trip or crossing to skip it with animations enabled.
-- Use Tab or Shift+Tab to focus menu buttons, then press Enter or Space. Escape goes back. You can use the arrow keys to explore the trail.
+- **Settings** under the gear lets you change sound effects, ambient motion, travel animations and **Snappy pace** (faster hops while keeping Turing selected). Switch off travel animations to skip map walks and crossings. Switch off ambient motion to stop the map scenery and skip the title and journal animations. Those preferences are saved locally. You can still tap a trip or crossing to skip it with animations enabled.
+- Use Tab or Shift+Tab to focus menu buttons, then press Enter or Space. Escape goes back. During a walk, press Space or Enter to select Turing and confirm moves, arrow keys or WASD to move between legal landings, 1–3 for powers, P to preview Board 2, and R to restart. You can use the arrow keys to explore the trail.
 
 ### Tablets and foldables
 
@@ -43,7 +43,7 @@ Rotate or resize while playing. A tall display stacks the board and controls. A 
 - Level 21 introduces the ring tower. Land on red (large), yellow (medium), then blue (small). Each correct ring flies to the peg. An early visit leaves that ring in place. Complete the tower, then reach the checkered paw flag.
 - Levels 22–29 combine the tower with Fetch. The rings still go in order, but you can collect balls at any time. Finish at the basket with all three rings stacked and every ball fetched. The lawn grows to 6×6 at level 26.
 - Walks 30–200 introduce agility, digging, herding, terrain, traffic and powers on single grids. Visit every striped hoop. Dig at each mound for a bone and leave a hole that blocks future landings.
-- Walks 201–260 pair two boards of equal size. Mixed sizes begin at 261. Both boards stay in the same location and share the move budget and all collected powers. Tap the crossing animation to skip it. In Xochimilco a trajinera carries Turing between islands.
+- Walks 201–260 pair two boards of equal size. Mixed sizes begin at 261. Both boards stay in the same location and share the move budget and all collected powers. Tap **Board 2** while on Board 1 to preview the second board before committing moves. Tap the crossing animation to skip it. In Xochimilco a trajinera carries Turing between islands.
 - The move limit is the shortest solution plus a level-specific allowance. The last allowed move can win. There is no undo or timer. Restart begins the whole puzzle again, for free.
 
 ## Explore the seven subworlds
@@ -65,7 +65,7 @@ Later tours follow the same seven areas. The ferry visits Seattle and Alki Beach
 
 ## Turing’s bandanas
 
-Open **Bandanas** or tap Turing on the title screen. Start with **Red Heart**. Complete walks 1–10 to earn **Tennis Ball** and 1–20 for **Snowman**. The remaining prints unlock as you finish every walk through 30, 70, 115, 155, 200, 275, 355, 455, 575, 615, 720, 765 and 840. A locked print shows your progress. Tap **View trail** to find the first unfinished walk.
+Open **Bandanas** or tap Turing on the title screen. Start with **Red Heart**. Complete walks 1–10 to earn **Tennis Ball** and each Tour 1 destination unlocks the next location’s print at walks 40, 50, 55, 60, 70, 76, 80, 100, 120, 135, 145, 150, 160 and 180. A locked print shows your progress. Tap **View trail** to find the first unfinished walk.
 
 Earlier playtest wins count, even if you skipped ahead. For example, if you already won walk 20 but missed walk 19, Snowman stays locked until you finish 1–19. You won’t need to replay 20. Solver replays and browsing the map earn nothing.
 
@@ -104,10 +104,10 @@ Tap the same mud tile or moving vehicle again with its brush to rotate it a quar
 
 The tray below the board shows the powers in this walk. Each pickup adds one use. Turing keeps every unused power across both boards of a puzzle. A retry or a new walk starts with an empty tray.
 
-Tap Turing, then a collected power to see its targets. Switch powers or tap the selected one again to cancel for free. Choosing a valid target spends **one move and one use** of that power.
+Tap a collected power directly (or tap Turing, then the power) to see its targets. Switch powers or tap the selected one again to cancel for free. Choosing a valid target spends **one move and one use** of that power.
 
 - **Dash** moves along a row or column. **Diagonal** moves along a diagonal. Only the landing matters.
-- **Bark** keeps Turing in place. Tap a rock to break it and scatter loose sheep, or tap Turing himself to scatter sheep. A truck reservation under Turing prevents Bark.
+- **Bark** keeps Turing in place. Tap a rock to break it and scatter loose sheep, or tap Turing himself to scatter sheep and pause traffic for one turn. A vehicle landing on or passing through Turing’s square prevents Bark.
 
 In the editor, select walk 69 and switch to Play to test collecting Dash and Diagonal together.
 
@@ -129,7 +129,7 @@ The editor writes a local draft after each change, even if the puzzle has no tit
 - [Campaign worksheet](CAMPAIGN.csv) has 840 original puzzles with example routes and move budgets. It is independent of workbench edits. The [examples](levels/examples.json) are separate.
 - [Pacing and sound checks](docs/PACING.md) cover the teaching sequence, before-and-after measurements, suggested playtests and audio checks.
 - [Tour plan](tools/tour.txt) specifies the titles, board sizes and mechanics for 30–840. The [generator](tools/build_journey.gd) uses a repeatable seed per board and checks candidate layouts with the solver. Running `godot --headless --script res://tools/build_journey.gd` rewrites `levels/journey.json`, `levels/routes.json` and `CAMPAIGN.csv`. It leaves the opening puzzles and personal saves alone.
-- [Rules](core/rules.gd) and [solver](core/solver.gd) share legal destinations and landing effects. Saved solutions are reused only for matching layouts. An edited board gets a fresh search. The editor caps searches at 24,000 states and keeps the draft.
+- [Rules](core/rules.gd) and [solver](core/solver.gd) share legal destinations and landing effects. Saved solutions are reused only for matching layouts. An edited board gets a fresh search. The editor decomposes independent two-board walks and caps searches at 120,000 states while keeping the draft.
 - [Board](game/board.gd) commits each move on landing. [Player](journey/player.gd) handles navigation and gestures. See [sprite notes](art/NOTES.md), [scenery and prompts](art/TRAILS.md) and the [roadmap](ROADMAP.md).
 
 ## Verify

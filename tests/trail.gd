@@ -94,7 +94,7 @@ func examine() -> void:
 			await frame("%03d-%s"%[index+1,c.place] if form=="phone" and index==c.start else "")
 			check(app.map_sheet!=null,"Missing map")
 			check(has("dot%d"%index),"The current walk is visible on arrival")
-			check(not has("dot%d"%(index+1)),"Future walks are locked")
+			check(not has("dot%d"%(index+app.FRONTIER)),"Walks beyond the rolling frontier are locked")
 			check(app.revealed==floori(i/16.0),"Discoveries stay in the visited place")
 			if index==c.start and form=="phone" and i<16:
 				var old_image := surface.get_texture().get_image().get_data()

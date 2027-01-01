@@ -8,6 +8,7 @@ const Solver := Designs.Solver
 const Items := Rules.Items
 const TOURS := ["First walks","Side by side","Grand tour"]
 const TOUR_RANGES := ["1–200","201–520","521–840"]
+const FRONTIER := 3
 var book: Designs
 var chapters: Array[Dictionary] = []
 var complete := {}
@@ -91,21 +92,23 @@ func skip_completed() -> void:
 		route_index+=1
 
 func walk_unlocked(index: int) -> bool:
-	return index>=0 and index<book.levels.size() and (index==route_index or index in complete)
+	return index>=0 and index<book.levels.size() and (index in complete or (index>=route_index and index<mini(book.levels.size(),route_index+FRONTIER)))
 
-# Old playtests can have individual wins beyond a gap. Keep those replays
-# accessible without treating their neighbours as unlocked.
+# Keep a rolling frontier open ahead of the active walk, plus per-chapter
+# replay bookmarks so revisiting an earlier location remembers where you were.
 func playable_in(area: Dictionary) -> int:
 	if route_index>=area.start and route_index<=area.last:
 		return route_index
-	# On a detour back to an earlier place, offer the replay left in
-	# progress there. The active campaign always takes precedence.
 	if profile.get_value("walk","playing",false)==true:
 		var last := saved_pin("last",-1)
-		if last>=area.start and last<=area.last and last in complete:
+		if last>=area.start and last<=area.last and walk_unlocked(last):
 			return last
+	var ch := find_chapter(area.start)
+	var bookmark: Variant = profile.get_value("replays",str(ch),-1)
+	if bookmark is int and bookmark>=area.start and bookmark<=area.last and walk_unlocked(bookmark):
+		return bookmark
 	for index in range(area.start,area.last+1):
-		if index in complete:
+		if walk_unlocked(index):
 			return index
 	return -1
 
@@ -138,6 +141,8 @@ func remember_walk(index: int, won: bool = false) -> void:
 	profile.set_value("walk","next",route_index)
 	profile.set_value("walk","playing",not won)
 	profile.set_value("walk","updated_at",int(Time.get_unix_time_from_system()))
+	if index!=route_index and index in complete:
+		profile.set_value("replays",str(find_chapter(index)),index)
 
 func apply_cloud_refresh() -> void:
 	save_profile()
@@ -191,11 +196,6 @@ func arrive(index: int, play: bool) -> void:
 func finish_trip() -> void:
 	if screen in ["flight","ride"]:
 		arrive(destination,play_on_arrival)
-
-func neighbor(step: int) -> void:
-	var id := clampi(chapter+step,0,chapters.size()-1)
-	if id!=chapter:
-		travel(playable_in(chapters[id]))
 
 func directory() -> void:
 	directory_from="world" if screen=="world" else "map"

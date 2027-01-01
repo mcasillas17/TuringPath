@@ -80,6 +80,14 @@ var facing := Vector2i.ZERO
 var _facing_age := 0.0
 var ambient_motion := true
 var travel_motion := true
+var snappy := false
+var peeking := false
+var key_focus: int:
+	get: return keyboard_cursor
+	set(v): keyboard_cursor = v
+var _pressing := false
+var _press_tile := -1
+var _press_pos := Vector2.ZERO
 var hop_target := -1
 var elapsed := 0.0
 var _route: Array = []
@@ -135,6 +143,10 @@ func setup(level: Dictionary, budget: int, edit_floor: int = -1, replay: Array =
 	_route = replay.duplicate()
 	replaying = not replay.is_empty()
 	frozen = false
+	peeking = false
+	key_focus = -1
+	_pressing = false
+	_press_tile = -1
 	attention_tile = -1
 	attention_time = 0.0
 	_buffered_tile = -1
@@ -270,6 +282,11 @@ func tap(tile: int) -> void:
 	if riding:
 		skip_ride()
 		return
+	if peeking:
+		peeking = false
+		changed.emit()
+		queue_redraw()
+		return
 	if editing:
 		painted.emit(tile)
 		return
@@ -316,7 +333,7 @@ func take_off(action: int) -> void:
 	_motion.clear()
 	var board: Dictionary = design.boards[floor_id]
 	var side := Rules.side(design,floor_id)
-	var plans := Items.traffic(board,run.items,side)
+	var plans := Items.traffic(board,run.items,side,{},run.state.z)
 	if not _bark:
 		var final := Items.slide(board,run.items,plans,hop_target,side,_slide)
 		if final != (hop_target if _slide.is_empty() else _slide.back()):
@@ -596,8 +613,9 @@ func advance_time(delta: float) -> void:
 			skip_ride()
 		queue_redraw()
 	elif hop_target >= 0:
+		var step_delta := delta * (2.0 if snappy and not replaying else 1.0)
 		var previous := elapsed
-		elapsed += delta
+		elapsed += step_delta
 		var duration := HOP_SECONDS+SLIDE_SECONDS*_slide.size()
 		# One cue per crossing, even for a chain of mud arrows. A tunnel
 		# at the end takes priority and starts as Turing enters it.
@@ -614,7 +632,7 @@ func advance_time(delta: float) -> void:
 				advance_landing(excess)
 		queue_redraw()
 	elif facing != Vector2i.ZERO:
-		advance_landing(delta)
+		advance_landing(delta * (2.0 if snappy and not replaying else 1.0))
 	elif replaying and not _route.is_empty():
 		_next_step -= delta
 		if _next_step <= 0:
@@ -646,6 +664,8 @@ func advance_landing(delta: float) -> void:
 		facing = Vector2i.ZERO
 		_motion.clear()
 		_facing_age = 0.0
+		if snappy and not replaying and not riding and run != null and not run.won() and not run.lost():
+			selected = true
 		changed.emit()
 		if _buffered_tile >= 0 and immersive and not run.won() and not run.lost():
 			var queued := _buffered_tile
@@ -653,35 +673,52 @@ func advance_landing(delta: float) -> void:
 			tap(queued)
 	queue_redraw()
 
+func _view_floor() -> int:
+	return 1 if peeking and not editing and design.get("boards",[]).size() > 1 else floor_id
+
 func grid() -> Rect2:
-	var side := Rules.side(design,floor_id)
+	var side := Rules.side(design,_view_floor())
 	var available := minf(size.x,size.y)*0.94 if immersive else minf(size.x*0.87,size.y*0.79)
 	var span := floorf(available/side)*side
 	var center := size*Vector2(0.5,0.5 if immersive else 0.52)
 	return Rect2((center-Vector2.ONE*span*0.5).round(),Vector2.ONE*span)
 
 func cell_coords(tile: int) -> Vector2i:
-	var side := Rules.side(design,floor_id)
+	var side := Rules.side(design,_view_floor())
 	return Vector2i(tile%side, floori(float(tile)/side))
 
 func cell_center(tile: int) -> Vector2:
-	var side := Rules.side(design,floor_id)
+	var side := Rules.side(design,_view_floor())
 	var g := grid()
 	return g.position+(Vector2(cell_coords(tile))+Vector2(0.5,0.5))*g.size.x/side
 
 func tile_at(pos: Vector2) -> int:
 	if design.is_empty() or not grid().has_point(pos):
 		return -1
-	var side := Rules.side(design,floor_id)
+	var side := Rules.side(design,_view_floor())
 	var p := Vector2i((pos-grid().position)*side/grid().size.x)
 	return p.y*side+p.x
 
 func _gui_input(event: InputEvent) -> void:
-	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
-		var tile := tile_at(event.position)
-		if riding or tile >= 0:
-			tap(tile)
+	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
+		if event.canceled:
+			_pressing = false
+			_press_tile = -1
 			accept_event()
+			return
+		var tile := tile_at(event.position)
+		if event.pressed:
+			if riding or peeking or tile >= 0:
+				_pressing = true
+				_press_tile = tile
+				_press_pos = event.position
+				accept_event()
+		elif _pressing:
+			_pressing = false
+			if riding or peeking or (tile == _press_tile and event.position.distance_to(_press_pos) <= 24.0):
+				tap(tile)
+				accept_event()
+			_press_tile = -1
 	elif editing and event is InputEventMouseMotion:
 		var tile := tile_at(event.position)
 		if tile != _hover:
@@ -699,25 +736,34 @@ func _draw() -> void:
 		return
 	var park: bool = design.place != "home"
 	var snow: bool = design.place == "snow"
-	var side := Rules.side(design,floor_id)
-	var board: Dictionary = design.boards[floor_id]
-	var items: Dictionary = board.get("items",{}) if editing else run.items
-	if editing or _plans_dirty:
-		_plans = Items.traffic(board,items,side)
-		_plans_dirty = false
+	var vf := _view_floor()
+	var static_view := editing or peeking
+	var side := Rules.side(design,vf)
+	var board: Dictionary = design.boards[vf]
+	var items: Dictionary = board.get("items",{}) if static_view else run.items
+	if static_view or _plans_dirty:
+		_plans = Items.traffic(board,items,side,{},-1 if static_view else run.state.z)
+		_plans_dirty = static_view
 	var plans := _plans
 	var open := Items.gate_open(board,items)
 	var plate: Variant = board.get("items",{}).find_key("plate")
-	if plate != null and _facing_age < 0.10:
+	if not static_view and plate != null and _facing_age < 0.10:
 		if _motion.has(plate):
 			open = false
 		elif plate in _motion.values():
 			open = true
+	var actor_palette := [Color("a23f30"),Color("c46a10"),Color("6d3ca6")]
+	var actor_color := {}
 	var reserved := {}
-	for plan: Array in plans.values():
-		reserved[plan[0]] = true
+	var plan_keys := plans.keys()
+	plan_keys.sort()
+	for idx in plan_keys.size():
+		var src: int = plan_keys[idx]
+		var col: Color = actor_palette[idx % actor_palette.size()]
+		actor_color[src] = col
+		reserved[plans[src][0]] = col
 	var finish := "flag" if park else "exit"
-	if floor_id+1 < design.boards.size():
+	if vf+1 < design.boards.size():
 		finish = "sign" if park else "lift"
 	elif not board.balls.is_empty():
 		finish = "basket"
@@ -727,24 +773,26 @@ func _draw() -> void:
 		if park:
 			Places.backdrop(self,Rect2(Vector2.ZERO,size),design.place)
 		else:
-			landscape(floor_id)
+			landscape(vf)
 	var g := grid()
 	var d := g.size.x/side
 	var edge := clampf(roundf(g.size.x*0.024),5,16)
 	if immersive:
 		edge = clampf(roundf(g.size.x*0.016),3,12)
-	var legal := highlights()
+	var legal: Array[int] = []
 	var legal_set := {}
-	for t_id: int in legal:
-		legal_set[t_id] = true
-	var dog: int = board.start if editing else run.state.y
-	var mask: int = -1 if editing else run.state.z
+	if not static_view:
+		legal = highlights()
+		for t_id: int in legal:
+			legal_set[t_id] = true
+	var dog: int = board.start if static_view else run.state.y
+	var mask: int = -1 if static_view else run.state.z
 	var total := mini(board.balls.size(),Rules.MAX_BALLS)
 	var collected := ((~mask)&((1<<total)-1))<<ball_offset
-	var incoming := _picked_ball+ball_offset if _picked_ball>=0 else -1
+	var incoming := -1 if static_view else (_picked_ball+ball_offset if _picked_ball>=0 else -1)
 	var tower: Dictionary = board.get("tower",{})
-	var stacked := 0 if editing else run.stacked()
-	var flying := _ring_in_flight
+	var stacked := 0 if static_view else run.stacked()
+	var flying := false if static_view else _ring_in_flight
 	var line := maxf(1.0,floorf(d/46.0))
 	var colors: Array = SURFACES.get(design.place,SURFACES.park)
 	var shake := Vector2.ZERO
@@ -799,11 +847,13 @@ func _draw() -> void:
 			draw_rect(r.grow(-line),border,false,2*line)
 			draw_rect(r.grow(-line*2.5),inner_border,false,line)
 		if reserved.has(tile):
+			var stripe_col: Color = reserved[tile]
+			var fill_stripe := Color(stripe_col.r,stripe_col.g,stripe_col.b,0.55)
 			for i in range(-3,4):
 				var a := Vector2(maxf(0,i),maxf(0,-i))/4.0
 				var b := Vector2(minf(4,4+i),minf(4,4-i))/4.0
-				draw_line(r.position+a*r.size,r.position+b*r.size,Color("a336258c"),d*0.070)
-			draw_rect(r.grow(-line),Color("a23f30"),false,2*line)
+				draw_line(r.position+a*r.size,r.position+b*r.size,fill_stripe,d*0.070)
+			draw_rect(r.grow(-line),stripe_col,false,2*line)
 	# Pass 2: All shadows, terrain features, obstacles, goals, rings, balls & paws
 	# share PixelArt._atlas so Godot batches the entire board into ~1–2 GL draw calls.
 	var petal_pos := Vector2.ZERO
@@ -811,26 +861,32 @@ func _draw() -> void:
 	var blocked_set := {}
 	for bi in board.blocked.size():
 		blocked_set[board.blocked[bi]] = bi
-	var finish_tick := 0 if editing else _scenery_tick
+	var finish_tick := 0 if static_view else _scenery_tick
 	for tile in tile_count:
 		var c := g.position+Vector2((tile%side)+0.5,floori(float(tile)/side)+0.5)*d
 		var kind: String = items.get(tile,"")
 		var icy := kind in ["ice1","ice2","ice3","hole"]
 		if tile == plate:
 			draw_feature("plate_on" if open else "plate",c+Vector2.DOWN*d*0.11 if open else c,d)
-		if kind=="gate" and open:
+		if kind=="gate" and (open or (not static_view and tile==dog)):
 			kind = "gate_open"
-		if not kind.is_empty() and kind!="plate" and not icy and not _motion.has(tile):
+		if not kind.is_empty() and kind!="plate" and not icy and (static_view or not _motion.has(tile)):
 			if kind=="rock":
 				draw_obstacle(kind,c,d,(tile+seed)%3,ambient_phase(tile))
 			elif tile==plate:
 				draw_feature(kind,c-Vector2.DOWN*d*0.13,d*0.84)
 			else:
 				var heading := Vector2i.ZERO
-				if plans.has(tile) and not editing:
+				if plans.has(tile) and not static_view:
 					# The dog's stored direction is for the following turn.
 					heading = (cell_coords(plans[tile][0])-cell_coords(tile)).sign()
+				elif kind.begins_with("roam_") and not static_view:
+					heading = Items.roam_heading(board,items,tile,dog,side,run.state.z)
 				draw_feature(kind,c,d,heading,ambient_phase(tile))
+				if plans.size() > 1 and actor_color.has(tile):
+					var pip := c + Vector2(d*0.30, -d*0.30)
+					draw_circle(pip, maxf(3.0, d*0.085), INK)
+					draw_circle(pip, maxf(2.0, d*0.06), actor_color[tile])
 		if tile == dog and hop_target < 0:
 			continue
 		var ball_idx: int = board.balls.find(tile)
@@ -875,25 +931,26 @@ func _draw() -> void:
 	# Inlaid circuit link between Pressure Plate and Gates, plus Actor -> Reserved links.
 	if plate != null:
 		_draw_plate_circuits(plate, items, open, d)
-	if not editing and not plans.is_empty():
+	if not static_view and not plans.is_empty():
 		_draw_traffic_links(plans, d)
-	for dest: int in _motion:
-		if hop_target < 0:
-			var progress := smoothstep(0,0.21,_facing_age)
-			var c := cell_center(_motion[dest]).lerp(cell_center(dest),progress)
-			var kind: String = items[dest]
-			var raised := lerpf(float(_motion[dest]==plate),float(dest==plate),progress)
-			var heading := (cell_coords(dest)-cell_coords(_motion[dest])).sign()
-			if progress>=1.0 and plans.has(dest):
-				heading = (cell_coords(plans[dest][0])-cell_coords(dest)).sign()
-			if kind.begins_with("dog_"):
-				c.y -= d*0.09*sin(PI*progress)
-			draw_feature("sheep" if kind=="penned" and _facing_age < 0.2 else kind,c-Vector2.DOWN*d*0.13*raised,d*(1.0-0.16*raised),heading)
-	if _dust_time > 0 and immersive and ambient_motion:
+	if not static_view:
+		for dest: int in _motion:
+			if hop_target < 0:
+				var progress := smoothstep(0,0.21,_facing_age)
+				var c := cell_center(_motion[dest]).lerp(cell_center(dest),progress)
+				var kind: String = items[dest]
+				var raised := lerpf(float(_motion[dest]==plate),float(dest==plate),progress)
+				var heading := (cell_coords(dest)-cell_coords(_motion[dest])).sign()
+				if progress>=1.0 and plans.has(dest):
+					heading = (cell_coords(plans[dest][0])-cell_coords(dest)).sign()
+				if kind.begins_with("dog_"):
+					c.y -= d*0.09*sin(PI*progress)
+				draw_feature("sheep" if kind=="penned" and _facing_age < 0.2 else kind,c-Vector2.DOWN*d*0.13*raised,d*(1.0-0.16*raised),heading)
+	if not static_view and _dust_time > 0 and immersive and ambient_motion:
 		_draw_dust(_dust_pos, d, 1.0 - _dust_time / 0.24)
 	if dog >= 0:
 		var at := cell_center(dog)
-		if hop_target >= 0:
+		if not static_view and hop_target >= 0:
 			if _bark:
 				sitting(at,d,0)
 				var fraction := elapsed/HOP_SECONDS
@@ -934,9 +991,9 @@ func _draw() -> void:
 					draw_circle(Vector2.ZERO,roundf(d*0.41*pulse),Color(1.0,0.95,0.72,0.42))
 					draw_circle(Vector2.ZERO,roundf(d*0.36*pulse),Color(1.0,0.98,0.86,0.52))
 				draw_set_transform(Vector2.ZERO)
-			var listening := attention_time>0 and attention_tile==dog and ambient_motion
+			var listening := not static_view and attention_time>0 and attention_tile==dog and ambient_motion
 			var bounce_y := 0.0
-			if immersive and _land_bounce > 0 and ambient_motion:
+			if not static_view and immersive and _land_bounce > 0 and ambient_motion:
 				var bt := _land_bounce / 0.18
 				bounce_y = sin(bt * PI) * d * 0.045
 			if bounce_y > 0.5:
@@ -946,12 +1003,12 @@ func _draw() -> void:
 				on_ground(Vector2(0, -d * 0.445), d, facing, _facing_age, 3 if listening else idle_frame)
 				draw_set_transform(shake)
 			else:
-				on_ground(at,d,facing,_facing_age,3 if listening else idle_frame)
-			if immersive and ambient_motion and facing!=Vector2i.ZERO and run.won():
+				on_ground(at,d,Vector2i.ZERO if static_view else facing,0.0 if static_view else _facing_age,3 if listening else (0 if static_view else idle_frame))
+			if not static_view and immersive and ambient_motion and facing!=Vector2i.ZERO and run.won():
 				finish_glints(at,d,_facing_age/(LOOK_SECONDS+TURN_SECONDS))
-			if _landing_item in ["dig","hoop"]:
+			if not static_view and _landing_item in ["dig","hoop"]:
 				draw_burst(at,d,_facing_age/(LOOK_SECONDS+TURN_SECONDS),_landing_item=="dig")
-			if _spark > 0:
+			if not static_view and _spark > 0:
 				for j in 7:
 					var point := at + Vector2.RIGHT.rotated(j*TAU/7.0)*d*(0.7-_spark)
 					var length := d*_spark*0.36
@@ -972,14 +1029,16 @@ func _draw() -> void:
 		var t_icy: bool = snow or items.get(tile,"") in ["ice1","ice2","ice3","hole"]
 		landing_corners(cell_center(tile),d,Color("6c3413") if t_icy else Color("073d57"),Color("fffef0") if t_icy else Color("f1ffff"))
 	# Dotted destination previews for highlighted Mud slides & Tunnel exits.
-	if not legal.is_empty() and not editing and not _bark:
+	if not legal.is_empty() and not static_view and active_power != "bark":
 		_draw_chain_previews(board, items, plans, legal, side, d)
 	# Desktop keyboard selection cursor.
-	if keyboard_cursor >= 0 and keyboard_cursor in legal and not busy() and not frozen:
+	if not static_view and keyboard_cursor >= 0 and keyboard_cursor in legal and not busy() and not frozen:
 		var kr := centered(cell_center(keyboard_cursor), Vector2.ONE * (d - line * 2.0))
 		draw_rect(kr, INK, false, maxf(3.0, line * 3.0))
 		draw_rect(kr.grow(-1.0), Color("ffe473"), false, maxf(2.0, line * 2.0))
-	if attention_time > 0 and not busy() and not frozen:
+	if peeking:
+		draw_rect(g.grow(edge*0.35),Color("ffcc50"),false,maxf(2.0,edge*0.35))
+	if not static_view and attention_time > 0 and not busy() and not frozen:
 		var missed := cell_center(attention_tile)
 		if attention_tile==dog:
 			# Turing tilts his head and perks up at the player. The little

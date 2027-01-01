@@ -24,6 +24,7 @@ var page_slide := 0.0
 var slide_from := 0.0
 var slide_time := 1.0
 var return_zoom := 1.0
+var _last_dot := -1
 
 func current_section() -> Dictionary:
 	return sections[section_id]
@@ -81,6 +82,7 @@ func goto(view: String) -> void:
 	slide_time=1
 	camera_time=1
 	steps=null
+	_last_dot=-1
 	zoom=overview_zoom()
 	camera_at=framed(walk_point(focus_index),zoom)
 	constrain_camera()
@@ -183,8 +185,33 @@ func preview_stamp(index: int) -> void:
 		return
 	var origin := walk_point(focus_index)
 	focus_index=index
+	_last_dot=-1
 	section_id=site_for(index)
 	ease_camera(walk_point(index),target_zoom if steps else zoom,origin)
+
+func tap_dot(index: int) -> void:
+	if index==focus_index and _last_dot==index and not page_open and steps==null:
+		play_preview()
+		return
+	preview_stamp(index)
+	_last_dot=index
+
+func locked_dot_at(pos: Vector2) -> int:
+	if page_open or page_slide>.01 or route.is_empty():
+		return -1
+	var area := field_rect()
+	if not area.has_point(pos):
+		return -1
+	var scene := painting()
+	var start: int=chapters[chapter].start
+	for i in route.points.size():
+		var idx: int = start+i
+		if walk_unlocked(idx):
+			continue
+		var p: Vector2=scene.position+scene.size*route.points[i]
+		if pos.distance_to(p)<=28:
+			return idx
+	return -1
 
 func recenter() -> void:
 	if page_open:
@@ -325,6 +352,7 @@ func draw_clouds(scene: Rect2) -> void:
 func walk_node(index: int, p: Vector2, area: Rect2) -> void:
 	var active := index==focus_index
 	var won := index in complete
+	var optimal := won and book.is_optimal(index)
 	var open := walk_unlocked(index)
 	var id := "dot%d"%index
 	var diameter := 60 if active else (52 if open else 48)
@@ -336,13 +364,13 @@ func walk_node(index: int, p: Vector2, area: Rect2) -> void:
 	mounted(Marker.button(state),pos,diameter)
 	var ink := PLUM if open else Color("604637")
 	lettering(str(index+1),pos-Vector2(0,2),36 if active else 29,diameter*.72,WHITE if won and not active else ink)
-	if won or index==route_index+1:
+	if won or not open:
 		var mark := face.end-Vector2(5,6)
 		cut(centered(mark,Vector2.ONE*22),NIGHT,6)
-		cut(centered(mark,Vector2.ONE*18),EMERALD if won else Color("694c48"),5)
-		glyph("check" if won else "lock",mark,1.1,WHITE)
+		cut(centered(mark,Vector2.ONE*18),GOLD[0] if optimal else (EMERALD if won else Color("694c48")),5)
+		glyph("check" if won else "lock",mark,1.1,PLUM if optimal else WHITE)
 	if open and not page_open and page_slide<=.01 and area.grow(-22).has_point(pos):
-		touch(face.intersection(area),id,preview_stamp.bind(index),area)
+		touch(face.intersection(area),id,tap_dot.bind(index),area)
 
 func trail_view() -> void:
 	constrain_camera()

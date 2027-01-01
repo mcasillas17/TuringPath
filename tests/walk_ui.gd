@@ -152,10 +152,18 @@ func check_walk() -> void:
 	var moves := app.board.run.turns
 	app.power_pressed("diagonal")
 	await inspect()
-	check(app.board.powered and app.board.selected,"One-tap power auto-selects Turing and activates power")
-	check(app.board.active_power=="diagonal","Activate the selected power")
+	check(app.board.powered and app.board.selected and app.board.active_power=="diagonal","Power tray auto-selects Turing and arms Diagonal")
 	app.power_pressed("diagonal")
 	check(not app.board.powered and app.board.run.turns==moves,"Cancel spends no move")
+	app.route_index=200
+	app.start_level(200)
+	await inspect()
+	check(app.hits.any(func(h: Dictionary) -> bool: return h.id=="peek"),"Two-board Board 1 exposes Board 2 Peek")
+	app.toggle_peek()
+	await inspect()
+	check(app.board.peeking,"Board 2 Peek activates cleanly")
+	app.toggle_peek()
+	check(not app.board.peeking,"Board 2 Peek returns to Board 1")
 	view.queue_free()
 	await process_frame
 	for file in DirAccess.get_files_at(folder):

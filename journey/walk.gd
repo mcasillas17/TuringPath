@@ -49,6 +49,7 @@ var previous_goals := []
 var previous_board := 0
 var previous_turn := 0
 var confirming_restart := false
+var dead_state_reason := ""
 
 func _init() -> void:
 	board.action_effect.connect(_play_board_effect)
@@ -96,6 +97,7 @@ func begin_attempt(arriving: bool) -> void:
 		notice_time=0
 	reward=""
 	first_memory=false
+	dead_state_reason=""
 	board.setup(course,limit)
 	board.outfit=book.outfit_for(course.place)
 	collect_feedback()
@@ -177,7 +179,7 @@ func finish_walk() -> void:
 		profile.set_value("daily",day,mini(best,board.run.turns))
 	else:
 		first_memory=not chapters.any(func(c: Dictionary) -> bool: return c.place==course.place and c.count>0)
-		book.record_completion()
+		book.record_completion(board.run.turns)
 		reward=book.award_bandana()
 		if book.completed(selected) and selected not in complete:
 			complete[selected]=true
@@ -204,13 +206,46 @@ func board_event() -> void:
 	layout_board()
 	var run := board.run
 	if not board.busy():
+		var entered_b2 := board.floor_id==1 and board.floor_id!=previous_board
 		if run!=observed_run or run.turns!=previous_turn or board.floor_id!=previous_board:
 			collect_feedback()
+			check_dead_state(entered_b2)
 		if run.won():
 			finish_walk()
 		elif run.lost():
 			goto("lost")
 	queue_redraw()
+
+func toggle_peek() -> void:
+	if course.boards.size()<2 or board.floor_id!=0 or board.busy() or board.riding:
+		return
+	board.peeking=not board.peeking
+	board.selected=false
+	board.active_power=""
+	board.queue_redraw()
+	queue_redraw()
+
+func check_dead_state(entered_b2: bool) -> void:
+	var run := board.run
+	if run==null or run.won() or run.lost():
+		dead_state_reason=""
+		return
+	var vals := run.items.values()
+	var held := run.powers()
+	if "rock" in vals and "bark" not in held and "bark" not in vals:
+		dead_state_reason="No Bark left for rock"
+		return
+	var need_sheep := "pen" in vals or ("gate" in vals and not Items.gate_open(course.boards[board.floor_id],run.items))
+	if need_sheep and vals.filter(Items.sheep).is_empty():
+		dead_state_reason="No loose sheep left"
+		return
+	if entered_b2:
+		var left := limit-run.turns
+		if Solver.min_moves_from(course,run.state,run.items,left)==-1:
+			dead_state_reason="Not enough moves for Board 2"
+			return
+	if board.floor_id==0:
+		dead_state_reason=""
 
 # Each entry is one independent task. The three rings share ONE ordered
 # task. A ball, hoop or sheep can be addressed at any point in that order.
@@ -279,6 +314,8 @@ func learning() -> bool:
 func walk_cue() -> String:
 	if board.busy():
 		return ""
+	if board.peeking:
+		return "Board 2 preview · Tap to return"
 	if board.powered:
 		return board.active_power.capitalize()
 	if board.selected:
@@ -290,6 +327,8 @@ func walk_cue() -> String:
 			return "Choose a power"
 	elif not last_pickup.is_empty():
 		return last_pickup
+	elif not dead_state_reason.is_empty():
+		return dead_state_reason
 	elif learning():
 		return "Tap Turing" if board.run.turns==0 else "Tap Turing again"
 	return ""
@@ -298,7 +337,7 @@ func move_count(n: int) -> String:
 	return "1 move" if n==1 else "%d moves"%n
 
 func power_pressed(kind: String) -> void:
-	if board.busy() or kind not in board.run.powers():
+	if board.busy() or board.peeking or kind not in board.run.powers():
 		return
 	if board.run.targets(kind).is_empty():
 		say("No target for "+kind.capitalize())
@@ -340,7 +379,7 @@ func walk_heading(height: float) -> void:
 
 func draw_moves(x: float, y: float, width: float) -> void:
 	var left := limit-board.run.turns
-	var color: Color=ROSE[0] if left<=2 else DEEP
+	var color: Color=ROSE[0] if left<=2 or not dead_state_reason.is_empty() else DEEP
 	if width<118:
 		lettering(str(left),Vector2(x,y-10),44,width-6,color)
 		small("move left" if left==1 else "moves left",x,y+17,15,width-6,DEEP)
@@ -476,12 +515,38 @@ func power_slot(rect: Rect2, kind: String, amount: int) -> void:
 
 func play_actions(y: float) -> void:
 	var types := walk_powers()
+	var can_peek: bool = course.boards.size()>1 and board.floor_id==0 and not board.riding
 	if types.is_empty():
-		# Demote Restart to secondary Cream so destructive resets never compete as hero Gold.
-		button(centered(Vector2(216,y),Vector2(214,66)),"Restart","again",leave_attempt.bind(true),CREAM,"again",36)
+		if can_peek:
+			var peek_label := "Board 1" if board.peeking else "Board 2"
+			button(Rect2(34,y-33,164,66),peek_label,"peek",toggle_peek,JADE if board.peeking else CREAM,"map",30)
+			button(Rect2(212,y-33,186,66),"Restart","again",leave_attempt.bind(true),CREAM,"again",32)
+		else:
+			# Demote Restart to secondary Cream so destructive resets never compete as hero Gold.
+			button(centered(Vector2(216,y),Vector2(214,66)),"Restart","again",leave_attempt.bind(true),CREAM,"again",36)
 		return
 	var held := board.run.powers()
 	var any_held := not held.is_empty()
+	if can_peek:
+		var slot_w := 66.0 if types.size()==3 else (82.0 if types.size()==2 else 90.0)
+		var rack_width := types.size()*slot_w+14
+		var peek_w := 76.0 if types.size()==3 else (86.0 if types.size()==2 else 112.0)
+		var restart_width := minf(164.0,404.0-rack_width-peek_w-16.0)
+		var total_w := rack_width+8+peek_w+8+restart_width
+		var start := roundf((432.0-total_w)*0.5)
+		var rack := Rect2(start,y-46,rack_width,92)
+		if any_held:
+			trail_sign(rack,false)
+		else:
+			signboard(rack)
+		for i in types.size():
+			var kind := types[i]
+			var area := Rect2(start+7+i*slot_w,y-38,slot_w,76)
+			power_slot(area,kind,held.count(kind))
+		var peek_label := ("B1" if board.peeking else "B2") if peek_w<96 else ("Board 1" if board.peeking else "Board 2")
+		button(Rect2(rack.end.x+8,y-33,peek_w,66),peek_label,"peek",toggle_peek,JADE if board.peeking else CREAM,"",26)
+		button(Rect2(rack.end.x+16+peek_w,y-33,restart_width,66),"Restart","again",leave_attempt.bind(true),CREAM,"again" if restart_width>=118 else "",28)
+		return
 	var width := 78.0 if types.size()==3 else 94.0
 	var rack_width := types.size()*width+18
 	var restart_width := minf(178,392-rack_width)

@@ -12,8 +12,8 @@ const LESSONS := {
 	"mud":["Muddy paws","Slide one square per arrow.","A chain of arrows counts","as a single move."],
 	"ice1":["Watch for cracks","Clear ice lasts three visits.","One crack means two left.","Many cracks mean one."],
 	"dig":["Buried treasure","Land on each mound to dig","up a bone. You can’t land","on the hole it leaves."],
-	"blue":["Trash day","Blue trucks move one tile,","green ones two. Avoid both","trucks and striped tiles."],
-	"scooter":["Lime scooters","Scooters go two diagonally","and reverse at barriers.","Avoid the striped tile."],
+	"blue":["Trash day","Blue trucks move one tile,","green two (middle is safe).","Avoid trucks and stripes."],
+	"scooter":["Lime scooters","Scooters go two diagonally","(middle is safe) and turn","around at barriers."],
 	"bike":["Tamales by bike","Cyclists move one square.","At barriers they turn right","until the way is clear."],
 	"dog":["A new friend","Dogs take one step, then","turn right. Leave their next","square free."],
 	"sheep":["Round them up","Land on or beside sheep to","push them away. Guide one","sheep into each pen."],
@@ -21,7 +21,7 @@ const LESSONS := {
 	"gate":["Hold the gate","Keep a sheep on the plate","to open the gate. It shuts","when the sheep moves."],
 	"dash":["Dash","Pick up the arrow. Tap","Turing, then Dash for","a row or column jump."],
 	"diagonal":["Diagonal","Pick up the arrow, then tap","Turing and Diagonal","for one diagonal jump."],
-	"bark":["Bark","Tap Turing, then Bark.","Tap a rock to break it or tap","Turing to scatter sheep."],
+	"bark":["Bark","Tap a rock to break it and","scatter sheep, or tap Turing","to scatter & pause traffic."],
 	"inventory":["Carry powers","Keep every pickup this walk.","Tap Turing, then a power.","Using it costs one move."],
 	"sign":["Two stops","Both boards share a move","limit. Each retry takes you","back to board one."]
 }
@@ -150,7 +150,7 @@ func board_lessons(course: Dictionary, floor_id: int, run: Rules) -> void:
 		elif key=="sheep" and "pen" not in kinds:
 			lesson=["sheep","Move the sheep","Land beside a sheep to","push it away, or land on it","to nudge it forward."]
 		elif key=="green":
-			lesson=["green","Trash day","Green trucks move two","tiles at a time. Avoid trucks","and striped tiles."]
+			lesson=["green","Trash day","Green trucks move two tiles;","the middle square is safe.","Avoid trucks and stripes."]
 		elif key=="sign":
 			lesson=["again"]+LESSONS.sign
 		else:

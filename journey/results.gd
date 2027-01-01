@@ -316,7 +316,8 @@ func reward_strip(y: float) -> void:
 	cut(r,PARCHMENT,8)
 	var badge_scale := 0.78+0.22*settle(0.21,0.16)
 	bandana_badge(Vector2(69,y+2), 54.0 * badge_scale, reward)
-	small("New bandana",189,y-16,15,155,MUTED)
+	var reward_heading := "New bandanas (+%d)"%(book.recent_bandanas.size()-1) if book.recent_bandanas.size()>1 else "New bandana"
+	small(reward_heading,189,y-16,15,155,MUTED)
 	lettering(pattern_name,Vector2(189,y+11),30,165,DEEP)
 	if worn:
 		glyph("check",Vector2(336,y-12),1.6,EMERALD)

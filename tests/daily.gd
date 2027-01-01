@@ -34,6 +34,10 @@ func _initialize() -> void:
 		locations[level.place] = true
 		var answer := Solver.solve(level)
 		check(answer.minimum>=6 and answer.minimum<=12,"Moderate difficulty "+day)
+		var ordinal := floori(Time.get_unix_time_from_datetime_string(day+"T00:00:00")/86400.0)
+		var expected_variant := posmod(ordinal,Daily.WALKS.size())
+		check(level.title==Daily.WALKS[expected_variant],"Expected activity without fallback "+day)
+		check(Daily._featured(level,answer,expected_variant),"Headline mechanic actually used "+day)
 		var run := Rules.new(level,answer.limit)
 		for move: int in answer.route:
 			check(run.play_action(move),"Legal replay "+day)

@@ -228,7 +228,10 @@ static func sprite(kind: String) -> Texture2D:
 	match kind:
 		"fir": pixels(img,FIR,2,0)
 		"pen": pixels(img,PEN,2,4)
-		"sheep","roam": pixels(img,SHEEP,2,3)
+		"sheep": pixels(img,SHEEP,2,3)
+		"roam":
+			pixels(img,SHEEP,2,3)
+			pixels(img,["rYr"," Y "],8,13)
 		"dog": pixels(img,DOG,0,4)
 		"penned":
 			pixels(img,SHEEP,2,1)

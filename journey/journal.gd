@@ -462,7 +462,9 @@ func closet_view() -> void:
 		if fill.size.x>0:
 			box(fill,EMERALD)
 		lettering("%d / %d"%[book.bandana_progress,walk],Vector2(323,y+155),28,111,DEEP)
-		button(Rect2(49,y+199,334,56),"View trail","unlock",travel.bind(route_index,false),GOLD,"map",31)
+		button(Rect2(49,y+199,160,56),"View trail","unlock",travel.bind(route_index,false),GOLD,"map",26)
+		var auto_locked := book.favorite=="auto"
+		button(Rect2(223,y+199,160,56),"Match place","auto",wear.bind("auto"),JADE if auto_locked else CREAM,"check" if auto_locked else "",25)
 		return
 	var auto := book.favorite=="auto"
 	button(Rect2(49,y+199,334,56),"Match the location","auto",wear.bind("auto"),JADE if auto else CREAM,"check" if auto else "",30)

@@ -135,6 +135,41 @@ func _initialize() -> void:
 	var reloaded := Designs.new(folder)
 	reloaded.select(linked_index)
 	check(reloaded.active()==book.active() and reloaded.answer.route==book.answer.route,"Checkpoint preserves gate and tunnel rules")
+	# Ghost-wall fix: collected balls and stacked rings become open to traffic and sheep.
+	var ghost_ball := puzzle({0:"blue_e"},4)
+	ghost_ball.boards[0].start = 10
+	ghost_ball.boards[0].balls = [1]
+	var grun := Rules.new(ghost_ball,10)
+	check(grun.move_to(1) and grun.remaining()==0,"Collect ball at 1")
+	check(grun.move_to(10) and grun.items.get(1)=="blue_e","Blue truck drives onto collected ball square")
+	var ghost_sheep := puzzle({13:"roam_w"},4)
+	ghost_sheep.boards[0].start = 0
+	ghost_sheep.boards[0].balls = [11]
+	var srun := Rules.new(ghost_sheep,10)
+	check(srun.move_to(11) and srun.remaining()==0 and srun.items.get(12)=="roam_w","Collect ball at 11 while roaming sheep steps west")
+	check(srun.move_to(0) and srun.items.get(11)=="roam_w","Roaming sheep steps onto collected ball square")
+	# Bark pass-through guard: Green Truck / Scooter driving through Turing blocks stationary Bark.
+	var pass_through := puzzle({10:"green_e",14:"rock"},4)
+	pass_through.boards[0].start = 11
+	var prun := Rules.new(pass_through,10)
+	prun.items[Rules.Items.POCKET] = "bark"
+	check(prun.targets("bark").is_empty(),"No stationary Bark while green truck passes through Turing")
+	# Bark pauses traffic for 1 turn when safe.
+	var bark_pause := puzzle({0:"blue_e"},4)
+	bark_pause.boards[0].start = 20
+	var bprun := Rules.new(bark_pause,10)
+	bprun.items[Rules.Items.POCKET] = "bark"
+	check(20 in bprun.targets("bark") and bprun.move_to(20,"bark") and bprun.items.get(0)=="blue_e","Bark pauses traffic for one turn")
+	# Mud-onto-sheep push origin: jumping from 13->16 (mud_n) slides north onto sheep at 11, pushing it north to 6 (not west to 10).
+	var mud_sheep := puzzle({16:"mud_n",11:"sheep"},4)
+	mud_sheep.boards[0].start = 13
+	var mrun := Rules.new(mud_sheep,10)
+	check(mrun.move_to(16) and mrun.state.y==11 and mrun.items.get(6)=="sheep","Mud slide pushes sheep along slide direction")
+	# Solver optimization: Walks 180 and 711 survive extra+2 in Editor without hitting MAX_STATES.
+	for wn in [180,711]:
+		var bumped: Dictionary = book.originals[wn-1].duplicate(true)
+		bumped.extra += 2
+		check(Solver.solve(bumped).minimum > 0,"Solver handles extra+2 on walk %d" % wn)
 	for file in DirAccess.get_files_at(folder):
 		DirAccess.remove_absolute(folder.path_join(file))
 	DirAccess.remove_absolute(folder)
