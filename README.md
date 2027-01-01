@@ -10,6 +10,8 @@ Take Turing, a blue merle Miniature American Shepherd, from his Redmond apartmen
 
 ## Play
 
+[**Download Android beta 2**](https://github.com/mcasillas17/TuringPath/releases/tag/android-v1.0.0-beta.2) for the music crash fix and more reliable map browsing. Open **Turing Path Playtest** after installation. If you already use Playtest, choose **Update**. If you use the original GitHub beta, keep it installed to retain its separate save. You can turn off **Settings → Cozy music** in beta 1 to avoid its playback crash.
+
 On Mac, open **Turing Path.app** from the playtest folder. To run from source, double-click **Play.command** or open **project.godot** and press **F5**. Use **Editor.command** for the level designer. See [mobile and desktop builds](docs/EXPORT.md) for packaging, Android installation considerations and iOS signing.
 
 - **Start walking** opens walk 1. After a win, **Continue** and **Map** both follow the next unfinished walk, even if you closed the game on the win screen. Replays and map browsing keep your place in the campaign. If you stopped during a replay in an earlier location, opening that place offers the replay again. The game remembers the walk number. A new attempt starts on the first board.

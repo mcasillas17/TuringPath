@@ -114,7 +114,9 @@ func load_landscape() -> void:
 			count=pair.size()
 			break
 	map_sheet=Places.load_texture("res://art/worlds/"+file+".png")
-	Places.preload_place_async(place)
+	if not map_sheet:
+		panel_uv=Rect2()
+		return
 	var full := map_sheet.get_size()
 	if count>1:
 		full.x/=count
@@ -383,7 +385,8 @@ func trail_view() -> void:
 	var header := pane.position+Vector2(pane.size.x*.5,44)
 	var art := scenery_rect()
 	box(view_rect(),SPRUCE)
-	draw_texture_rect_region(map_sheet,art,panel_uv)
+	if map_sheet:
+		draw_texture_rect_region(map_sheet,art,panel_uv)
 	if ambient_motion:
 		Atmosphere.draw(self,map_key,art,clock)
 	box(view_rect(),Color("13283320"))

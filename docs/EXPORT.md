@@ -14,17 +14,17 @@ List only the targets you need. If the standard templates are already installed,
 
 ## Android phone playtests
 
-To keep progress between builds, use the dedicated **Turing Path Playtest** app. Build it on the same Mac and increase the build number for each update.
+To keep progress between builds, use the dedicated **Turing Path Playtest** app. Build it with the same key and increase the build number for each update. GitHub Android beta 2 uses Playtest build 13. Use 14 or higher for subsequent builds. The original debug beta has a different app ID and a disposable signing key. Leave it installed to retain its separate save.
 
 ```sh
-python3 tools/package.py android --android-playtest 10 \
+python3 tools/package.py android --android-playtest 14 \
   --templates "$HOME/Downloads/Godot_v4.7.2-stable_export_templates.tpz" \
   --output exports/phone
 ```
 
 Transfer `exports/phone/TuringPath-playtest.apk` to the phone, open it with the phone’s file manager and choose **Install** or **Update**. Leave the existing playtest installed when updating. Its app ID is `org.turingpath.game.playtest`. It can coexist with the debug app and starts with separate saves.
 
-The default APK targets ARM64. Add `--android-universal` to the playtest command to also support 32-bit ARMv7 devices. Build 10 with the walking animation measured 57.1 MB for ARM64. Build 8 measured 48.9 MB. Build 6 measured 46.7 MB for ARM64 and 72.6 MB for both architectures. Build 5 used 100.0 MB for both. These figures measure the APK file. Installed storage can differ.
+The default APK targets ARM64. Add `--android-universal` to the playtest command to also support 32-bit ARMv7 devices. Build 12 measured 56.1 MB for ARM64. Build 10 measured 57.1 MB. Build 8 measured 48.9 MB. Build 6 measured 46.7 MB for ARM64 and 72.6 MB for both architectures. Build 5 used 100.0 MB for both. These figures measure the APK file. Installed storage can differ.
 
 The first playtest build creates a dedicated test key under `~/Library/Application Support/Turing Path/Android Playtest/` on macOS (or `~/.local/share/turing-path/android-playtest/` on Linux). Keep that folder private and back up both files together. Subsequent builds reuse the key. A different key cannot update the installed app. Neither file belongs in Git, the APK or the transfer folder.
 

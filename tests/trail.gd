@@ -561,6 +561,34 @@ func park_return() -> void:
 	app.arrive(10,false)
 	check(app.previous_visit==1 and app.revealed==1,"Pre-map saves retain previously completed visits")
 
+func chart_residency() -> void:
+	fit("phone")
+	app.goto("world")
+	app.show_chart(0,true,false)
+	var washington: WeakRef = weakref(app.chart)
+	app.switch_region(true)
+	var mexico: WeakRef = weakref(app.chart)
+	check(mexico.get_ref()!=washington.get_ref(),"Switching regions changes paintings")
+	app.switch_region(false)
+	check(app.chart!=null and washington.get_ref()==app.chart,"A round trip between region tabs reuses the chart")
+	app.browse_world()
+	for page in ceili(app.chapters.size()/4.0):
+		app.directory_page=page
+		app.age=1
+		await process_frame
+		app.queue_redraw()
+		await RenderingServer.frame_post_draw
+		# Canvas draw commands keep RIDs, not a strong reference to each texture.
+		for i in range(page*4,mini(page*4+4,app.chapters.size())):
+			var path := PlaceBackdrop.atlas_path_for(app.chapters[i].place)
+			if not path.is_empty():
+				check(ResourceLoader.has_cached(path),"Visible thumbnail lost its sheet on page %d: %s"%[page+1,path])
+	app.goto("title")
+	await process_frame
+	await RenderingServer.frame_post_draw
+	check(washington.get_ref()==null and mexico.get_ref()==null,"Returning to the title releases both region charts")
+	check(app._directory_art.is_empty(),"Closing the directory releases page references")
+
 func tour() -> void:
 	var args := OS.get_cmdline_user_args()
 	if not args.is_empty():
@@ -578,6 +606,7 @@ func tour() -> void:
 	app.audio.enabled=false
 	app.set_process(false)
 	app.board.set_process(false)
+	await chart_residency()
 	await replay_coverage()
 	app.clock=3.4
 	for label: String in PHONES:
@@ -590,7 +619,7 @@ func tour() -> void:
 	await park_return()
 	surface.queue_free()
 	await process_frame
-	check(PlaceBackdrop._pending_loads.is_empty(),"Closing the atlas collects all preloaded textures")
+	check(PlaceBackdrop.cached_sheet_count()==0,"Closing the atlas releases scenery sheets")
 	for file in DirAccess.get_files_at(folder):
 		DirAccess.remove_absolute(folder.path_join(file))
 	DirAccess.remove_absolute(folder)

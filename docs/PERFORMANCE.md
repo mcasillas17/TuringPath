@@ -92,9 +92,9 @@ Current architecture:
 | `turing-hop-{right,left,down}.png` | `game/illustration.gd` | Lazy-loaded on first hop in each direction (`_hop_right`, `_hop_left`, `_hop_down`) instead of preloaded at boot. |
 | `turing-map-walk.png` | `journey/stroll.gd` | Lazy-loaded via `Stroll.sheet()` on first map stroll instead of preloaded at boot. |
 | `art/worlds/clouds.png` | `journey/world.gd` | Lazy-loaded via `clouds_texture()` and cleared (`_clouds = null`) whenever leaving both `"world"` and `"map"`. |
-| Subworld / regional `chart` | `journey/world.gd` | Only one chart stays resident at a time; cleared (`chart = null`) when leaving `"world"` (except `"directory"`). |
+| Subworld / regional `chart` | `journey/world.gd` | Only the current and previous chart stay resident for quick return trips. Both are released when leaving `"world"` except for a detour through `"directory"`. Unvisited neighbors are never queued. |
 | Trail destination `map_sheet` | `journey/trail.gd` | Cleared (`map_sheet = null`) when leaving `"map"` (except `"directory"`), avoiding co-residency with `chart` or active gameplay. |
-| `trails-0..3.png` & `marymoor-route.png` | `game/places.gd`, `game/illustration.gd` | `Places.sheets` is capped to **LRU=2** (`MAX_SHEETS = 2`, at most `1.5 MiB` ETC2); `marymoor-route.png` is lazy-loaded on demand. |
+| `trails-0..3.png` & `marymoor-route.png` | `game/places.gd`, `game/illustration.gd` | The two-sheet cache holds up to 1.5 MiB ETC2. The visible directory page keeps references to all its thumbnails, including a third sheet on pages 2, 6 and 10. Switching pages replaces those references. The home painting loads on demand. |
 | Trail map background overdraw | `journey/trail.gd` | `trail_view()` fills `view_rect()` with solid `SPRUCE` behind `map_sheet` instead of rendering occluded `scenery(map_key)` (`trails-*.png`) full-screen underneath. |
 | Postcard `print_image` / `print_texture` | `journey/results.gd` | Both `864 × 1080` buffers (`3.56 MiB` RAM + `3.56 MiB` VRAM) are cleared in `goto()` when leaving `"card"` (guarded by `print_image != null` so mock test textures remain intact). |
 | `game/workbench.gd` | `game/main.gd` | Loaded dynamically via `load()` only when `--workbench` is passed on the command line. |
