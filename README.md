@@ -10,7 +10,7 @@ Take Turing, a blue merle Miniature American Shepherd, from his Redmond apartmen
 
 ## Play
 
-**Android beta 1** can crash during music playback, even while idle on the map. On `v1.0.0-beta.1`, switch off **Settings → Cozy music** as a workaround. Current source uses compressed music loops. The separate Playtest app has its own save, so keep your existing installation.
+[**Download Android beta 2**](https://github.com/mcasillas17/TuringPath/releases/tag/android-v1.0.0-beta.2) for the music crash fix and more reliable map browsing. Open **Turing Path Playtest** after installation. If you already use Playtest, choose **Update**. If you use the original GitHub beta, keep it installed to retain its separate save. You can turn off **Settings → Cozy music** in beta 1 to avoid its playback crash.
 
 On Mac, open **Turing Path.app** from the playtest folder. To run from source, double-click **Play.command** or open **project.godot** and press **F5**. Use **Editor.command** for the level designer. See [mobile and desktop builds](docs/EXPORT.md) for packaging, Android installation considerations and iOS signing.
 

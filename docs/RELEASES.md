@@ -66,6 +66,17 @@ To keep CI cache restore fast (~3s instead of caching the full ~1.1 GB `.tpz` co
 | `debug` | `org.turingpath.game` | Turing Path | `android_debug.apk` | Disposable Godot debug keystore | Yes via `workflow_dispatch` with `release_tag` (always marked pre-release) |
 | `unsigned` (`allow_unsigned=true`) | `org.turingpath.game` or `.playtest` | Matches variant | `android_release.apk` | None (`package/signed=false`) | **No** — blocked in config validation; artifact-only dry run |
 
+### Android beta 2
+
+The manually signed GitHub prerelease `android-v1.0.0-beta.2` uses the Playtest package and the local test key. The `android-` prefix keeps this tag separate from the `v*` production build trigger. The signing files stay on the build machine. Use the same key and a higher version code for future Playtest updates.
+
+```sh
+python3 tools/package.py android --android-playtest 13 --version-name 1.0.0-beta.2 \
+  --android-apk-name TuringPath-v1.0.0-beta.2-arm64.apk --output exports/beta2
+```
+
+Beta 1 used an ephemeral debug key with a different package. Verify that both apps can coexist and that upgrading a previous Playtest build retains progress. Check the APK manifest, signer, bundled music, license archive and checksums before publishing.
+
 ### How APK Signing Works in `tools/package.py`
 
 1. **Pre-flight validation**: In CI, the workflow checks that `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, and `ANDROID_KEY_ALIAS` are present before downloading Godot. When decoding the keystore, Python creates `$RUNNER_TEMP/android-release.keystore` with mode `0600` (`os.open(..., 0o600)`), validates the file, password, and alias immediately with `keytool -list -storepass:env`, and registers both a `trap EXIT` cleanup and an `if: always()` cleanup step so key material never lingers on the runner.
