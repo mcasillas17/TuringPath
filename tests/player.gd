@@ -18,6 +18,7 @@ func expect(ok: bool, why: String) -> void:
 
 func boot() -> void:
 	app=Player.new()
+	app.introductions=false
 	app.book=Designs.new(folder)
 	app.profile_path=folder+"/trail.cfg"
 	root.add_child(app)

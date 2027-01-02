@@ -71,7 +71,7 @@ static func seat(index: int, count: int) -> Vector2i:
 
 ## Composite basket layers on the shared board atlas (fixed 12 sprites total)
 ## instead of allocating an unbounded texture per (bitmask, total, swing).
-static func draw_basket(canvas: CanvasItem, rect: Rect2, collected: int, total: int, tick: int) -> void:
+static func draw_basket(canvas: CanvasItem, rect: Rect2, collected: int, total: int, tick: int, errands: Array = []) -> void:
 	var frame := tick%45-15
 	var phase: int = BADGE_SWING[frame] if frame>=0 and frame<BADGE_SWING.size() else 0
 	if _basket_back == null:
@@ -84,6 +84,11 @@ static func draw_basket(canvas: CanvasItem, rect: Rect2, collected: int, total: 
 	var unit := rect.size/41.0
 	for i in count:
 		var style := toys[i]
+		if not errands.is_empty():
+			var at := Vector2(seat(i,count))
+			var icon := preload("res://game/errand_art.gd").icon(errands[style])
+			canvas.draw_texture_rect(icon, Rect2(rect.position+(at-Vector2(7,9))*unit,Vector2(15,15)*unit), false)
+			continue
 		if not _basket_toys.has(style):
 			var toy := new()
 			toy.image = Image.create_empty(11,11,false,Image.FORMAT_RGBA8)

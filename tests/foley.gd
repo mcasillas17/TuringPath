@@ -38,10 +38,10 @@ func listen() -> void:
 	await create_timer(0.1).timeout
 	# Exercise the real music decoder across every end point, with SFX enabled.
 	sound.music_enabled = true
-	for place in ["park", "home", "snow", "xochimilco"]:
+	for place in ["park", "home", "snow", "xochimilco", "patio"]:
 		sound.set_place(place)
 		var stream := sound._bgm.stream as AudioStreamOggVorbis
-		check(stream != null and stream.loop and stream.get_length() > 30, "Looping music for " + place)
+		check(stream != null and stream.loop and stream.get_length() > (10 if place=="patio" else 30), "Looping music for " + place)
 		if stream != null:
 			sound._bgm.seek(stream.get_length() - 0.15)
 			capture.clear_buffer()

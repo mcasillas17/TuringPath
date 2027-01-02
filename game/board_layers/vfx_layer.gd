@@ -63,7 +63,7 @@ func _draw() -> void:
 		var at := board.cell_center(dog)
 		var mask: int = board.run.state.z
 		var total := mini(bdata.balls.size(), Rules.MAX_BALLS)
-		var ball_offset := seed % 3 if bdata.balls.size() == 1 else 0
+		var ball_offset := seed % 3 if bdata.balls.size() == 1 and not bdata.has("errands") else 0
 		var collected := ((~mask) & ((1 << total) - 1)) << ball_offset
 		var incoming: int = board._picked_ball + ball_offset if board._picked_ball >= 0 else -1
 		var tower: Dictionary = bdata.get("tower", {})
@@ -185,7 +185,9 @@ func _draw_fetch(at: Vector2, goal: Vector2, d: float, collected: int, style: in
 			box(centered(p.round(), Vector2.ONE * pixel), PAPER if i == 1 else RIM)
 		else:
 			var diameter := lerpf(0.48, 0.24, smoothstep(0.1, 1.0, u)) * d
-			draw_texture_rect(FetchArt.ball(style, 0), centered(p.round(), Vector2.ONE * diameter), false)
+			var names: Array = board.design.boards[board.floor_id].get("errands", [])
+			var sprite := FetchArt.ball(style, 0) if names.is_empty() else ErrandArt.icon(names[style])
+			draw_texture_rect(sprite, centered(p.round(), Vector2.ONE * diameter), false)
 
 func _draw_burst(at: Vector2, d: float, t: float, dirt: bool) -> void:
 	var colors := ["a45b36", "d28246", "814130"] if dirt else ["ff365a", "ffca33", "39cfdd"]

@@ -124,6 +124,8 @@ func check_runtime(folder: String) -> void:
 	app.board.set_process(false)
 	check(app.book.save_repo == service_repo and app.profile_path == folder.path_join("trail.cfg"), "Player uses the isolated autoload for all paths")
 	app.start_level(0)
+	while app.screen=="story":
+		app.turn_story()
 	for action: int in app.book.answer.route:
 		app.board.take_off(action)
 		app.board.advance_time(2.0)
@@ -135,6 +137,8 @@ func check_runtime(folder: String) -> void:
 	app.profile.set_value("audio", "music", false)
 	app.profile.set_value("motion", "snappy", true)
 	app.daily_walk()
+	while app.screen=="story":
+		app.turn_story()
 	var day := app.day
 	var course := app.course.duplicate(true)
 	var limit := app.limit

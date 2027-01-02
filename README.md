@@ -1,6 +1,6 @@
 # Turing Path
 
-Take Turing, a blue merle Miniature American Shepherd, from his Redmond apartment to Marymoor Park, across Washington and on to Mexico City. This offline-first Godot 4.7.2 puzzle adventure has 840 walks with 1,480 boards, 16 illustrated locations across seven subworlds, a Daily Walk, four regional music loops, haptics, and optional [Play Games and Game Center achievements and Supabase cloud sync](docs/CONNECTED-PLAY.md).
+Take Turing, a blue merle Miniature American Shepherd, from his Redmond apartment to Marymoor Park, across Washington and on to Mexico City. This offline-first Godot 4.7.2 puzzle adventure has 840 campaign walks with 1,480 boards, 10 bonus family walks, 16 illustrated locations across seven subworlds, a Daily Walk, four regional music loops and a ranchera at the grill, haptics, and optional [Play Games and Game Center achievements and Supabase cloud sync](docs/CONNECTED-PLAY.md).
 
 <p align="center">
   <img src="docs/screens/area-redmond.png" alt="The apartment, footbridge and agility field at Marymoor Park" width="30%">
@@ -15,6 +15,8 @@ Take Turing, a blue merle Miniature American Shepherd, from his Redmond apartmen
 On Mac, open **Turing Path.app** from the playtest folder. To run from source, double-click **Play.command** or open **project.godot** and press **F5**. Use **Editor.command** for the level designer. See [mobile and desktop builds](docs/EXPORT.md) for packaging, Android installation considerations and iOS signing.
 
 - **Start walking** opens walk 1. After a win, **Continue** and **Map** both follow the next unfinished walk, even if you closed the game on the win screen. Replays and map browsing keep your place in the campaign. If you stopped during a replay in an earlier location, opening that place offers the replay again. The game remembers the walk number. A new attempt starts on the first board.
+- **Journal → Stories** opens ten family walks in Coyoacán. Play them in order to unlock the family photo, or revisit your travel stories. These bonus wins and dismissed tips stay on this device.
+- **New mechanics** get a short illustrated tip before your first move. The **?** button reopens the board guide.
 - **Map** opens on Turing’s current subworld. Swipe sideways or use the arrows beside the name to browse. Tap a destination or its label to open the trail or check when it unlocks. Tap Turing’s portrait to find him. World maps and short trails stay at a fixed scale. Scroll vertically on longer trails by dragging, using the mouse wheel or pressing the up and down arrows. The camera follows Turing between places.
 - **Travel** with Turing by tapping an unlocked destination on its detailed map. The camera follows him along the dotted road and onto the ferry where the trail meets the Sound. [Watch him cross the bridge to Marymoor](docs/screens/walk-bridge.png). Tap anywhere or use Back to skip a trip. Switching maps to look around leaves him where he was.
 - **Regional maps** open from the folded map on a subworld. Switch between [Washington](docs/screens/washington.png) and [México](docs/screens/mexico.png) or change tours directly, and tap any place to inspect its subworld, including places you have yet to unlock. Back returns to the area you came from.
@@ -161,4 +163,4 @@ python3 -m unittest tools.test_package
 python3 tools/verify.py --graphics
 ```
 
-The release workflow omits `--graphics` and runs the import, main scene boot and 26 headless suites. The final eight suites require a graphical display. See the [UI review](docs/UI-REVIEW.md) to repeat the screenshot checks. The journey suite solves every original puzzle and replays the worksheet moves, independently of saved edits. The guide suite checks first lessons, carried powers, prompts and matching exits during every stored solution. The layout suite tests selection, rotation during a jump, hinge clearance and tabletop controls.
+The release workflow omits `--graphics` and runs the import, main scene boot and 27 headless suites. The final eight suites require a graphical display. See the [UI review](docs/UI-REVIEW.md) to repeat the screenshot checks. The journey suite solves every original puzzle and replays the worksheet moves, independently of saved edits. The guide suite checks first lessons, carried powers, prompts and matching exits during every stored solution. The layout suite tests selection, rotation during a jump, hinge clearance and tabletop controls.

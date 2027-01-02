@@ -23,6 +23,7 @@ func boot() -> void:
 		app.queue_free()
 		await process_frame
 	app=Player.new()
+	app.introductions=false
 	app.book=app.Designs.new(folder)
 	app.profile_path=folder+"/trail.cfg"
 	root.add_child(app)

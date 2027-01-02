@@ -80,7 +80,7 @@ func _draw() -> void:
 	elif not bdata.balls.is_empty():
 		finish = "basket"
 	var seed := absi(bdata.start - bdata.goal)
-	var ball_offset := seed % 3 if bdata.balls.size() == 1 else 0
+	var ball_offset := seed % 3 if bdata.balls.size() == 1 and not bdata.has("errands") else 0
 	var g := board.grid()
 	var d := g.size.x / side
 	var legal_set := {}
@@ -138,7 +138,7 @@ func _draw() -> void:
 			if finish == "basket":
 				var seated := collected & ~(1 << incoming) if incoming >= 0 else collected
 				shadow(c + Vector2.DOWN * d * 0.36, d * 0.35, 0.21)
-				FetchArt.draw_basket(self, centered(c, Vector2.ONE * d * FetchArt.BASKET_SCALE), seated, total, finish_tick)
+				FetchArt.draw_basket(self, centered(c, Vector2.ONE * d * FetchArt.BASKET_SCALE), seated, total, finish_tick, bdata.get("errands", []))
 			elif finish == "sign":
 				shadow(c + Vector2.DOWN * d * 0.37, d * 0.29, 0.18)
 				var sign_texture := FieldArt.icon("sign", floori(finish_tick / 5.0) % 2)
@@ -162,7 +162,10 @@ func _draw() -> void:
 		elif rank >= stacked:
 			_draw_ring(c, d, rank)
 		elif ball_idx >= 0 and mask & (1 << ball_idx):
-			item("ball", c, d, (ball_idx + ball_offset) % Rules.MAX_BALLS, board.ambient_phase(tile))
+			if bdata.has("errands"):
+				draw_texture_rect(ErrandArt.icon(bdata.errands[ball_idx]), centered(c, Vector2.ONE * d * 0.74), false)
+			else:
+				item("ball", c, d, (ball_idx + ball_offset) % Rules.MAX_BALLS, board.ambient_phase(tile))
 		elif legal_set.has(tile) and kind.is_empty():
 			paw(c, d * 0.41, Color("#6c3413") if (snow or icy) else Color("#15536c"))
 

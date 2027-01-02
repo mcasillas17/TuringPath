@@ -6,36 +6,7 @@ const Daily := preload("res://core/daily.gd")
 const Achievements := preload("res://core/achievements.gd")
 const Foley := preload("res://journey/foley.gd")
 const Rings := preload("res://game/ring_art.gd")
-# A brief cue in the sign introduces new mechanics on first selection.
-const FIRST_JUMP := {
-	11:"Land on the ball to fetch it",
-	21:"Stack red, yellow, then blue",
-	30:"Land inside each hoop",
-	33:"Tunnels link matching letters",
-	36:"Mud slides you one square",
-	40:"A goes to A, B goes to B",
-	41:"Blue trucks move one square",
-	43:"Green trucks move two squares",
-	45:"Dash along a row or column",
-	51:"Use Diagonal once per pickup",
-	53:"Dogs step, then turn right",
-	55:"Scooters go two diagonally",
-	56:"Keep both powers",
-	69:"Choose either power",
-	71:"Dig once, then avoid the hole",
-	75:"Use Bark to break a rock",
-	81:"Land beside a sheep to herd it",
-	85:"Roaming sheep move on their own",
-	88:"Bark scatters the sheep",
-	91:"Keep a sheep on the plate",
-	101:"More cracks, fewer visits",
-	141:"Bikes turn right at obstacles",
-	201:"Both boards share your moves",
-	211:"Keep Dash for board two",
-	212:"Carry Diagonal to board two",
-	261:"Board two changes size",
-	538:"Save a power for board two"
-}
+var family_index := -1
 const BoardView := preload("res://game/board_view.tscn")
 var board := BoardView.instantiate() as PuzzleBoard
 var audio := Foley.new()
@@ -271,6 +242,9 @@ func goal_items() -> Array:
 		goals.append({"kind":key,"done":counts[key]-left,"total":counts[key]})
 	return goals
 
+func pickups() -> Array:
+	return course.boards[board.floor_id].get("errands", [])
+
 func collect_feedback() -> void:
 	var goals := goal_items()
 	last_pickup=""
@@ -280,7 +254,11 @@ func collect_feedback() -> void:
 			if g.done>previous_goals[i].done:
 				match g.kind:
 					"rings": last_pickup=["Red ring stacked","Yellow ring stacked","Tower complete!"][g.done-1]
-					"balls": last_pickup="Ball collected!"
+					"balls":
+						last_pickup="Ball collected!"
+						var slot: int = course.boards[board.floor_id].balls.find(board.run.state.y)
+						if slot >= 0 and slot < pickups().size():
+							last_pickup="Found the %s!" % ErrandArt.NAMES[pickups()[slot]]
 					"hoop": last_pickup="Through the hoop!"
 					"pen": last_pickup="Sheep in the pen!"
 					"dig": last_pickup="Found a bone!"
@@ -307,10 +285,12 @@ func finish_icon(center: Vector2, d: float) -> void:
 		"sign": mounted(FieldArt.icon("sign",floori(tick/5.0)%2),center,d)
 		"basket":
 			var total: int=course.boards[board.floor_id].balls.size()
-			FetchArt.draw_basket(self,centered(center.round(),Vector2.ONE*d),(1<<total)-1,total,tick)
+			FetchArt.draw_basket(self,centered(center.round(),Vector2.ONE*d),(1<<total)-1,total,tick,pickups())
 		_: item(finish_kind(),center,d,0,tick)
 
 func learning() -> bool:
+	if family_index >= 0:
+		return false
 	return selected<2 if day.is_empty() else complete.is_empty()
 
 # The ticket always carries the objective. Reserve the sign for the title,
@@ -325,8 +305,6 @@ func walk_cue() -> String:
 	if board.selected:
 		if learning():
 			return "Two, then one across"
-		if board.run.turns==0 and day.is_empty() and FIRST_JUMP.has(selected+1) and course==book.originals[selected]:
-			return FIRST_JUMP[selected+1]
 		if board.run.targets().is_empty() and not board.run.powers().is_empty():
 			return "Choose a power"
 	elif not last_pickup.is_empty():
@@ -363,6 +341,8 @@ func walk_heading(height: float) -> void:
 	button(Rect2(316,cy-24,48,48),"","guide" if loss else "help",guide.bind("lost" if loss else "walk",course,board.floor_id,board.run),CREAM,"help")
 	square(398,cy,"sound" if audio.enabled else "quiet",view_requested.emit.bind("sound"))
 	var tag := "Walk %d"%(selected+1) if day.is_empty() else "Daily Walk  •  "+day
+	if family_index >= 0:
+		tag = "Family walk %d" % (family_index+1)
 	if course.boards.size()>1:
 		tag+="   •   Board %d/2"%(board.floor_id+1)
 	elif day.is_empty():
@@ -407,6 +387,14 @@ func ring_slots(x: float, y: float, width: float, done: int) -> void:
 			glyph("next",at+Vector2(gap*0.54,0),0.95,PLUM)
 
 func task_counter(g: Dictionary, x: float, y: float, w: float, tall: bool) -> void:
+	if g.kind=="balls" and not pickups().is_empty():
+		small("Find" if g.done<g.total else "Found!",x,y-17,16,w-8,DEEP)
+		for i in pickups().size():
+			var at := Vector2(x+(i-(pickups().size()-1)*0.5)*43,y+14)
+			mounted(ErrandArt.icon(pickups()[i]),at,34)
+			if not (board.run.state.z & (1<<i)):
+				glyph("check",at+Vector2(13,6),1.2,EMERALD)
+		return
 	var label: String=GOAL_LABELS[g.kind]
 	if g.kind=="balls" and board.run.rings_left()>0 and w>=145:
 		label="Fetch anytime"
@@ -667,11 +655,16 @@ func retry_detail(goals: Array) -> String:
 	for g: Dictionary in goals:
 		var n: int=g.total-g.done
 		if n>0:
+			if g.kind=="balls" and not pickups().is_empty():
+				for i in pickups().size():
+					if board.run.state.z & (1<<i):
+						outstanding.append(ErrandArt.NAMES[pickups()[i]])
+				continue
 			var noun: String=GOAL_NAMES[g.kind]
 			outstanding.append("%d %s%s"%[n,noun,"s" if n!=1 else ""])
 	if outstanding.is_empty():
 		if finish_kind()=="basket":
-			return "Bring the balls back to the basket."
+			return "Return to the basket."
 		return finish_text()+" to finish."
 	return ", ".join(outstanding)+" left"
 

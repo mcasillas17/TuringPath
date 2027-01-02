@@ -52,8 +52,17 @@ func press(id: String) -> bool:
 			return true
 	return false
 
+func acknowledge() -> void:
+	while app.screen=="story":
+		await draw_controls()
+		if not press("story_next"):
+			fail("No button to acknowledge the illustrated story or lesson")
+			return
+		await draw_controls()
+
 func replay(index: int, route: Array) -> void:
 	app.start_level(index)
+	await acknowledge()
 	var board := app.board
 	var run := board.run
 	var has_power := false
@@ -101,6 +110,8 @@ func replay(index: int, route: Array) -> void:
 				fail("Could not skip the crossing")
 				return
 			await draw_controls()
+		if app.screen=="story":
+			await acknowledge()
 		if run.turns!=turns+1:
 			fail("Expected exactly one turn for "+str(input))
 			return

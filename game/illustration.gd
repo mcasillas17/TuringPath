@@ -10,6 +10,7 @@ static var _hop_left: Texture2D
 static var _hop_down: Texture2D
 static var _bg: Texture2D
 const PixelArt := preload("res://game/pixel_art.gd")
+const ErrandArt := preload("res://game/errand_art.gd")
 const FetchArt := preload("res://game/fetch_art.gd")
 const GardenArt := preload("res://game/garden_art.gd")
 const FinishArt := preload("res://game/finish_art.gd")

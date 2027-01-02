@@ -1,6 +1,8 @@
 # Turing Path · A good boy on a walk
 
-Design for review · January 1, 2027
+Design record · January 1, 2027
+
+**Implemented change** — The family visit now adds ten optional walks under Journal → Stories. The original proposal below for walks 141–145 was superseded. All campaign IDs and layouts are unchanged.
 
 ## The promise
 

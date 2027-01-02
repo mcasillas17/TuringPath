@@ -13,6 +13,7 @@ var failures := 0
 var samples := 0
 
 func _initialize() -> void:
+	app.introductions=false # Returning player. See stories and campaign_input for first visits.
 	call_deferred("review")
 
 func expect(ok: bool, reason: String) -> void:

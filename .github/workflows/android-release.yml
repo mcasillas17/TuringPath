@@ -350,7 +350,7 @@ jobs:
           echo "GODOT_TEMPLATES_DIR=$TEMPLATES_DIR" >> "$GITHUB_ENV"
           "$GODOT_BIN" --version
 
-      - name: Check packaging policy, boot and 26 headless suites
+      - name: Check packaging policy, boot and 27 headless suites
         shell: bash
         run: |
           set -euo pipefail

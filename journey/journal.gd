@@ -684,8 +684,11 @@ func album_view() -> void:
 	if medals and connected != null and connected.has_method("has_platform_games") and bool(connected.call("has_platform_games")):
 		button(Rect2(20,h-82,188,57),"Scrapbook","switch",switch_album,JADE,"book",28)
 		button(Rect2(224,h-82,188,57),str(connected.call("platform_games_name")),"play_games",func() -> void: connected.call("show_platform_achievements"),GOLD,"heart",28)
+	elif not medals:
+		button(Rect2(20,h-82,188,57),"Stories","stories",view_requested.emit.bind("stories"),GOLD,"book",30)
+		button(Rect2(224,h-82,188,57),"Keepsakes","switch",switch_album,JADE,"heart",28)
 	else:
-		button(Rect2(61,h-82,310,57),"Scrapbook" if medals else "Keepsakes","switch",switch_album,JADE,"book" if medals else "heart",32)
+		button(Rect2(61,h-82,310,57),"Scrapbook","switch",switch_album,JADE,"book",32)
 
 func author() -> String:
 	return str(profile.get_value("player","name",""))

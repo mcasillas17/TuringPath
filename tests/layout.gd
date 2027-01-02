@@ -9,6 +9,7 @@ var folder := "user://shape-check-%d"%Time.get_ticks_usec()
 var errors := 0
 
 func _initialize() -> void:
+	player.introductions=false # Returning player. See stories and campaign_input for first visits.
 	call_deferred("check_shapes")
 
 func check(condition: bool, reason: String) -> void:

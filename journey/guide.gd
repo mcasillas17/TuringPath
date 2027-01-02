@@ -146,7 +146,9 @@ func board_lessons(course: Dictionary, floor_id: int, run: Rules) -> void:
 	priorities.jump=true
 	for key: String in priorities:
 		var lesson: Array
-		if key=="ring" and present.has("ball"):
+		if key=="ball" and field.has("errands"):
+			lesson=[field.errands[0],"Family errands","Land on the pictured items","in any order. Then bring","them back to the basket."]
+		elif key=="ring" and present.has("ball"):
 			lesson=["ring","Stack the rings","Jump on red, then yellow,","then blue. You can fetch","a ball at any time."]
 		elif key=="sheep" and "pen" not in kinds:
 			lesson=["sheep","Move the sheep","Land beside a sheep to","push it away, or land on it","to nudge it forward."]
@@ -163,7 +165,7 @@ func turn_guide(step: int) -> void:
 	guide_page=posmod(guide_page+step,ceili(tips.size()/3.0))
 	queue_redraw()
 
-func jump_diagram(center: Vector2, diameter: float) -> void:
+func jump_diagram(center: Vector2, diameter: float, progress := 1.0) -> void:
 	# A two-by-three inset, with the turn and the landing both on tile centers.
 	var cell := floorf(diameter/3)
 	var origin := (center-Vector2(cell,cell*1.5)).round()
@@ -178,12 +180,20 @@ func jump_diagram(center: Vector2, diameter: float) -> void:
 	var line := maxf(2,floorf(cell*0.2))
 	box(Rect2(start.x-line/2,end.y-line/2,line,2*cell+line),PLUM)
 	box(Rect2(start.x,end.y-line/2,cell*0.5,line),PLUM)
+	# Trace the two straight squares before turning into the blue landing.
+	if progress<1.0:
+		var dot := start+Vector2(maxf(0.0,progress*3-2),-minf(2.0,progress*3))*cell
+		draw_circle(dot,cell*0.20,NIGHT)
+		draw_circle(dot,cell*0.15,GOLD[0])
 	draw_circle(start,cell*0.36,NIGHT)
 	draw_circle(start,cell*0.29,YELLOW)
 	paw(start,cell*0.42,PLUM)
 	glyph("next",end,maxf(1,floorf(cell/12)),WHITE)
 
 func lesson_icon(key: String, center: Vector2, d: float) -> void:
+	if key != "ball" and key in ErrandArt.NAMES:
+		mounted(ErrandArt.icon(key),center,d)
+		return
 	match key:
 		"jump": jump_diagram(center,d*1.15)
 		"flag","exit","lift": item(key,center,d,0,int(clock*12) if ambient_motion else 0)

@@ -15,7 +15,7 @@ flowchart LR
     T["Trigger: git tag v* or workflow_dispatch"] --> B["Job 1: build (ubuntu-latest, contents: read)"]
     B --> C["Resolve config & validate secrets"]
     C --> G["Restore/verify Godot 4.7.2-stable + Android templates"]
-    G --> Q["Staging policy, import, boot and 26 headless suites"]
+    G --> Q["Staging policy, import, boot and 27 headless suites"]
     Q --> P["tools/package.py android (isolated stage, import, export, apksigner verify, ABI & asset checks)"]
     P --> S["Zip Licenses + generate SHA256SUMS.txt + upload artifact"]
     S -->|"should_release == true"| R["Job 2: release (ubuntu-latest, contents: write)"]

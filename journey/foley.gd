@@ -66,6 +66,7 @@ var _bgm: AudioStreamPlayer
 # Imported compressed streams have decoder-managed loop boundaries. Never
 # feed the Android AudioTrack mixer an unpadded looping PCM buffer.
 const REGIONS := {
+	"patio": preload("res://art/music/patio.ogg"),
 	"home": preload("res://art/music/home.ogg"),
 	"pnw": preload("res://art/music/pnw.ogg"),
 	"mexico": preload("res://art/music/mexico.ogg"),
@@ -96,8 +97,8 @@ func _ready() -> void:
 ## gentle marimba/nylon pluck for México, crystalline chimes for Cascade Pass).
 func set_place(place: String) -> void:
 	var mood := "pnw"
-	if place == "home":
-		mood = "home"
+	if place in ["home","patio"]:
+		mood = place
 	elif place == "snow":
 		mood = "snow"
 	elif place in ["xochimilco","coyoacan","san_angel","museo","ajusco","marquesa"]:

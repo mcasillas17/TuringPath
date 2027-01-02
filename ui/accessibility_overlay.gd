@@ -70,6 +70,8 @@ func _ready() -> void:
 static func describe_id(id: String) -> String:
 	if LABELS.has(id):
 		return LABELS[id]
+	if id.begins_with("family_") and id.trim_prefix("family_").is_valid_int():
+		return "Family walk %d" % (id.trim_prefix("family_").to_int()+1)
 	if id.begins_with("dot"):
 		return "Walk %d" % (id.trim_prefix("dot").to_int() + 1)
 	if id.begins_with("level"):
@@ -107,6 +109,7 @@ func sync_hits(hits: Array[Dictionary]) -> void:
 		btn.name = "A11y_" + id
 		btn.set_meta(&"ui_id", id)
 		btn.accessibility_name = describe_id(id)
+		btn.accessibility_description = hit.get("description","")
 		btn.position = r.position
 		btn.size = r.size
 		btn.disabled = false
