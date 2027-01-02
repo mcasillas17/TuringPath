@@ -19,7 +19,7 @@ static func objective_counts(field: Dictionary) -> Dictionary:
 static func exit_kind(course: Dictionary, floor_id: int) -> String:
 	if floor_id + 1 < course.boards.size():
 		return "lift" if course.place == "home" else "sign"
-	if not course.boards[floor_id].balls.is_empty():
+	if not course.boards[floor_id].balls.is_empty() and not course.boards[floor_id].has("race"):
 		return "basket"
 	return "exit" if course.place == "home" else "flag"
 

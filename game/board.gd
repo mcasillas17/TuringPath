@@ -494,13 +494,21 @@ func land() -> void:
 		# Commit the move now, but wait to show the new ball in the basket.
 		# Extra floors end in an elevator, and ring bits are separate.
 		if floor_id==design.boards.size()-1 and (mask & ~run.state.z & Rules.BALL_MASK)!=0:
-			_picked_ball = design.boards[floor_id].balls.find(run.state.y)
-			spawn_callout(run.state.y, "Fetched!")
+			var field: Dictionary=design.boards[floor_id]
+			var slot: int=field.balls.find(run.state.y)
+			if field.has("race"):
+				var message := "Gate %d!"%(slot+1) if field.race=="lap" else ("Parked!" if slot%2 else "Pit stop!")
+				spawn_callout(run.state.y,message)
+			else:
+				_picked_ball = slot
+				spawn_callout(run.state.y, "Fetched!")
 		elif _ring_in_flight:
 			spawn_callout(run.state.y, ["Red ring!","Yellow ring!","Tower done!"][clampi(run.stacked()-1,0,2)])
 	if not riding:
 		if _landing_item in Items.POWERS:
 			spawn_callout(run.state.y, "+1 " + _landing_item.capitalize())
+		elif _landing_item in Items.TREATS:
+			spawn_callout(run.state.y, "+1 move!")
 		elif _landing_item == "dig":
 			spawn_callout(run.state.y, "Bone found!")
 		elif _landing_item == "hoop":
@@ -531,7 +539,7 @@ func landing_effect(previous_mask: int) -> String:
 		return "fetch"
 	if _landing_item in ["rock","dig","hoop"]:
 		return _landing_item
-	if _landing_item in Items.POWERS:
+	if _landing_item in Items.POWERS or _landing_item in Items.TREATS:
 		return "pickup"
 	if _landing_item.begins_with("ice"):
 		return "ice"
@@ -663,7 +671,7 @@ func _scenery_tick_changed(prev_tick: int, tick: int) -> bool:
 	var finish := "flag" if park else "exit"
 	if floor_id+1 < design.boards.size():
 		finish = "sign" if park else "lift"
-	elif not board.balls.is_empty():
+	elif not board.balls.is_empty() and not board.has("race"):
 		finish = "basket"
 	if _finish_frame_at(finish,prev_tick) != _finish_frame_at(finish,tick):
 		return true

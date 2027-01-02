@@ -4,6 +4,10 @@ extends RefCounted
 
 ## Wardrobe layer. These small windows locate the cloth on each complete
 ## drawing. The winter print and all underlying sprite sheets stay intact.
+# One outfit key keeps the helmet and full-width checks inseparable.
+const RACING := "grand_prix"
+const BLACK_CHECK := [Color("242132"),Color("16162a"),Color("393449")]
+const WHITE_CHECK := [Color("fff9df"),Color("d2c7bb"),Color("fffdf0")]
 const NECK := {
 	# Map walk, side, front and rear
 	Vector2i(40,25):Rect2i(250,164,56,49),
@@ -215,7 +219,7 @@ static func cloth_mask(sheet: Texture2D, src: Rect2) -> Dictionary:
 	return _cloth_masks[key]
 
 static func draw(canvas: CanvasItem, sheet: Texture2D, src: Rect2, target: Rect2, theme: String) -> void:
-	if not PRINTS.has(theme):
+	if theme!=RACING and not PRINTS.has(theme):
 		return
 	var origin := Vector2i(src.position)
 	if not NECK.has(origin):
@@ -284,6 +288,19 @@ static func _paint_mask(data: Dictionary, theme: String) -> Image:
 	var block: float = data.block
 	var bits: PackedByteArray = data.bits
 	var out := Image.create_empty(w,h,false,Image.FORMAT_RGBA8)
+	if theme==RACING:
+		# Register large checks to the fabric itself, including the side and
+		# back of the scarf. Cache the finished patch with the normal cloth.
+		var width := maxf(3.0,block*3.0)
+		for y in h:
+			var row := floori((y-center.y)/width+0.45)
+			var zone := 1 if y>center.y+2*block else (2 if y<center.y-2*block else 0)
+			for x in w:
+				if bits[y*w+x]==0:
+					continue
+				var col := floori((x-center.x)/width+0.5)
+				out.set_pixel(x,y,WHITE_CHECK[zone] if (row+col)&1 else BLACK_CHECK[zone])
+		return out
 	var pattern: Array = PRINTS[theme]
 	var fabric: Array = FABRIC[theme]
 	var low_y := center.y+block*2

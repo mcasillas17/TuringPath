@@ -74,7 +74,7 @@ func begin_attempt(arriving: bool) -> void:
 	first_memory=false
 	dead_state_reason=""
 	board.setup(course,limit)
-	board.outfit=book.outfit_for(course.place)
+	board.outfit=current_outfit(course.place)
 	collect_feedback()
 	goto("walk")
 	entering=arriving
@@ -218,7 +218,7 @@ func check_dead_state(entered_b2: bool) -> void:
 		dead_state_reason="No loose sheep left"
 		return
 	if entered_b2:
-		var left := limit-run.turns
+		var left := run.limit-run.turns
 		if Solver.min_moves_from(course,run.state,run.items,left)==-1:
 			dead_state_reason="Not enough moves for Board 2"
 			return
@@ -252,6 +252,8 @@ func collect_feedback() -> void:
 	var goals := goal_items()
 	last_pickup=""
 	if observed_run==board.run and board.floor_id==previous_board:
+		if board.run.last_treat:
+			last_pickup="+1 move!"
 		for i in goals.size():
 			var g: Dictionary=goals[i]
 			if g.done>previous_goals[i].done:
@@ -261,7 +263,13 @@ func collect_feedback() -> void:
 						last_pickup="Ball collected!"
 						var slot: int = course.boards[board.floor_id].balls.find(board.run.state.y)
 						if slot >= 0 and slot < pickups().size():
-							last_pickup="Found the %s!" % ErrandArt.NAMES[pickups()[slot]]
+							var key: String=pickups()[slot]
+							if key.begins_with("garage"):
+								last_pickup="Car %s parked!"%key.right(1)
+							elif key.begins_with("arch"):
+								last_pickup="Gate %s!"%key.right(1)
+							else:
+								last_pickup="Found the %s!" % ErrandArt.NAMES[key]
 					"hoop": last_pickup="Through the hoop!"
 					"pen": last_pickup="Sheep in the pen!"
 					"dig": last_pickup="Found a bone!"
@@ -365,7 +373,7 @@ func walk_heading(height: float) -> void:
 	lettering(course.title if cue.is_empty() else cue,Vector2(x,y+13),35 if panel_h>=76 else 31,panel_w-24,WHITE)
 
 func draw_moves(x: float, y: float, width: float) -> void:
-	var left := limit-board.run.turns
+	var left := board.run.limit-board.run.turns
 	var color: Color=ROSE[0] if left<=2 or not dead_state_reason.is_empty() else DEEP
 	if width<118:
 		lettering(str(left),Vector2(x,y-10),44,width-6,color)
@@ -391,10 +399,21 @@ func ring_slots(x: float, y: float, width: float, done: int) -> void:
 
 func task_counter(g: Dictionary, x: float, y: float, w: float, tall: bool) -> void:
 	if g.kind=="balls" and not pickups().is_empty():
-		small("Find" if g.done<g.total else "Found!",x,y-17,16,w-8,DEEP)
+		var mode: String=course.boards[board.floor_id].get("race","")
+		var label_text: String="Find" if g.done<g.total else "Found!"
+		if mode=="lap":
+			label_text="Gate %d next"%(g.done+1) if g.done<g.total else "Reach the flag"
+		elif mode=="pit":
+			label_text="Find a car" if g.done<g.total else "Reach the flag"
+			if g.done%2:
+				for slot in range(1,g.total,2):
+					if board.run.state.z & (1<<slot) and Rules.race_target(mode,board.run.state.z,slot):
+						label_text="Park car %d"%((slot+1)/2)
+		small(label_text,x,y-17,16,w-8,DEEP)
+		var gap := minf(43.0,(w-10)/pickups().size())
 		for i in pickups().size():
-			var at := Vector2(x+(i-(pickups().size()-1)*0.5)*43,y+14)
-			mounted(ErrandArt.icon(pickups()[i]),at,34)
+			var at := Vector2(x+(i-(pickups().size()-1)*0.5)*gap,y+14)
+			mounted(ErrandArt.icon(pickups()[i]),at,minf(34.0,gap-2))
 			if not (board.run.state.z & (1<<i)):
 				glyph("check",at+Vector2(13,6),1.2,EMERALD)
 		return
@@ -707,7 +726,7 @@ func retry_panel(top: float, height: float, goals: Array, paper := false) -> voi
 	var start := top+(height-room)*0.5
 	var second := board.floor_id>0
 	var ink := DEEP if paper else WHITE
-	var reason := "Out of moves" if board.run.turns>=limit else "No landings left"
+	var reason := "Out of moves" if board.run.turns>=board.run.limit else "No landings left"
 	var y := start+clampf(room*0.17,20,49)
 	lettering(reason,Vector2(216,y),39 if room>170 else 32,387,ink)
 	y+=minf(room*0.18,36)

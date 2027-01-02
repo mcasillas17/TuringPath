@@ -1,6 +1,6 @@
 # Turing Path
 
-Take Turing, a blue merle Miniature American Shepherd, from his Redmond apartment to Marymoor Park, across Washington and on to Mexico City. This offline-first Godot 4.7.2 puzzle adventure has 840 campaign walks with 1,480 boards, 10 bonus family walks, 16 illustrated locations across seven subworlds, a Daily Walk, four regional music loops and a ranchera at the grill, haptics, and optional [Play Games and Game Center achievements and Supabase cloud sync](docs/CONNECTED-PLAY.md).
+Take Turing, a blue merle Miniature American Shepherd, from his Redmond apartment to Marymoor Park, across Washington and on to Mexico City. This offline-first Godot 4.7.2 puzzle adventure has 840 campaign walks with 1,480 boards, 18 bonus family walks, 16 illustrated locations across seven subworlds, a Daily Walk, four regional music loops and a ranchera at the grill, haptics, and optional [Play Games and Game Center achievements and Supabase cloud sync](docs/CONNECTED-PLAY.md).
 
 <p align="center">
   <img src="docs/screens/area-redmond.png" alt="The apartment, footbridge and agility field at Marymoor Park" width="30%">
@@ -15,7 +15,7 @@ Take Turing, a blue merle Miniature American Shepherd, from his Redmond apartmen
 On Mac, open **Turing Path.app** from the playtest folder. To run from source, double-click **Play.command** or open **project.godot** and press **F5**. Use **Editor.command** for the level designer. See [mobile and desktop builds](docs/EXPORT.md) for packaging, Android installation considerations and iOS signing.
 
 - **Start walking** opens walk 1. After a win, **Continue** and **Map** both follow the next unfinished walk, even if you closed the game on the win screen. Replays and map browsing keep your place in the campaign. If you stopped during a replay in an earlier location, opening that place offers the replay again. The game remembers the walk number. A new attempt starts on the first board.
-- **Journal → Stories** opens ten family walks in Mexico City, from Coyoacán to Reforma and Bellas Artes. Play them in order to unlock the family photo, or revisit your travel stories. These bonus wins and dismissed tips stay on this device.
+- **Journal → Stories** opens 18 family walks in Mexico City. Earn the family photo at 10, visit Papá’s grill at 11–15, then finish the Mini Grand Prix at 16–18. The Grand Prix wardrobe set pairs a racing helmet with a checkered bandana. Family wins, the racing set and dismissed tips stay on this device.
 - **New mechanics** get a short illustrated tip before your first move. The **?** button reopens the board guide.
 - **Map** opens on Turing’s current subworld. Swipe sideways or use the arrows beside the name to browse. Tap a destination or its label to open the trail or check when it unlocks. Tap Turing’s portrait to find him. World maps and short trails stay at a fixed scale. Scroll vertically on longer trails by dragging, using the mouse wheel or pressing the up and down arrows. The camera follows Turing between places.
 - **Travel** with Turing by tapping an unlocked destination on its detailed map. The camera follows him along the dotted road and onto the ferry where the trail meets the Sound. [Watch him cross the bridge to Marymoor](docs/screens/walk-bridge.png). Tap anywhere or use Back to skip a trip. Switching maps to look around leaves him where he was.

@@ -377,13 +377,14 @@ func goto(view: String) -> void:
 	if view in ["flight","ride"]:
 		audio.play("travel")
 	if view=="title":
-		outfit=book.outfit(false)
+		outfit=current_outfit()
 	if get_tree() and get_tree().current_scene != null and audio.music_enabled:
+		var at_grill: bool= family_index>=0 and Family.PAGES[family_index][10]=="grill"
 		if view=="story":
 			var page := story_pages[story_step]
-			audio.set_place("patio" if page.art=="grill" or family_index==7 else page.place)
-		elif view=="family_win" or (family_index==7 and view in ["walk","lost"]):
-			audio.set_place("patio" if family_index in [1,7,9] else "coyoacan")
+			audio.set_place("patio" if page.art=="grill" or at_grill else page.place)
+		elif view=="family_win" or (at_grill and view in ["walk","lost"]):
+			audio.set_place("patio" if at_grill or family_index==Family.PHOTO else "coyoacan")
 		elif view=="stories":
 			audio.set_place("coyoacan")
 		elif view=="album":
@@ -451,6 +452,8 @@ func _needs_idle_redraw() -> bool:
 		"closet":
 			if wardrobe_grid or not ambient_motion:
 				return false
+			if wardrobe_index==Designs.BANDANAS.size():
+				return idle_pose()!=_last_idle_pose
 			var style: String=Designs.BANDANAS.keys()[wardrobe_index]
 			if style not in book.unlocked and style!="snow":
 				return false

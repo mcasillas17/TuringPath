@@ -97,7 +97,7 @@ Metadata previously scattered across hardcoded dictionaries is unified into type
 - `LandmarkData` (`data/landmark_data.gd`): Place, display name, normalized map anchor, visit tier, and ordering.
 - `LessonData` (`data/lesson_data.gd`): Field guide key, heading, and wrapped lines.
 - `AreaMapData` (`data/area_map_data.gd`): Subworld ID, display name, texture key, chapter slot range, water glints, ferry `piers`, and native `Curve2D` `road_curves`.
-- `ContentRegistry` (`data/content_registry.gd` → baked `res://data/content_registry.tres`): Indexed lookup container with `validate() -> PackedStringArray` asserting all 16 places, 16 bandanas, 87 landmarks, 21 lessons, 7 subworld areas, valid `Curve2D` roads, and resident textures.
+- `ContentRegistry` (`data/content_registry.gd` → baked `res://data/content_registry.tres`): Indexed lookup container with `validate() -> PackedStringArray` asserting all 16 places, 16 bandanas, 87 landmarks, 24 lessons, 7 subworld areas, valid `Curve2D` roads, and resident textures.
 
 **Mobile export invariant**: `data/content_registry.gd` must never `preload` editor-only scripts (`game/workbench.gd`, `game/wardrobe.gd`, `game/interface.gd`) because Android/iOS presets exclude them in `export_presets.cfg`.
 

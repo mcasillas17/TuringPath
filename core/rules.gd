@@ -19,6 +19,7 @@ var level: Dictionary
 var limit: int
 var state: Vector3i
 var turns := 0
+var last_treat := false
 var items: Dictionary
 var _motion := {}
 var last_motion := {}
@@ -54,6 +55,9 @@ static func problem(design: Dictionary, draft := false) -> String:
 			return "Check balls and obstacles."
 		if not draft and board.balls.size() > MAX_BALLS:
 			return "Use at most six balls per board."
+		if board.has("race"):
+			if board.race not in ["lap","pit"] or board.balls.is_empty() or (board.race=="pit" and board.balls.size()%2!=0):
+				return "Check the race gates or car and garage pairs."
 		var occupied := {}
 		var occupied_tiles: Array = board.balls + board.blocked
 		if board.has("items"):
@@ -121,9 +125,19 @@ static func finished(design: Dictionary, at: Vector3i, field: Dictionary) -> boo
 static func complete(design: Dictionary, at: Vector3i, field: Dictionary) -> bool:
 	return at.x == design.boards.size()-1 and finished(design,at,field)
 
+# Each pit pair is [car, garage]. The two outstanding bits encode waiting
+# (11), carried (10), or parked (00). A wrong landing is still a legal jump.
+static func race_target(mode: String, mask: int, bit: int) -> bool:
+	if mode=="lap":
+		return (mask & ((1<<bit)-1))==0
+	if mode=="pit":
+		var carried := (mask>>1) & ~mask & 0x15
+		return carried==0 if bit%2==0 else bool(carried & (1<<(bit-1)))
+	return true
+
 static func collect(board: Dictionary, at: Vector3i, cell: int) -> Vector3i:
 	var bit: int = board.balls.find(cell)
-	if bit >= 0:
+	if bit >= 0 and (not board.has("race") or race_target(board.race,at.z & BALL_MASK,bit)):
 		at.z &= ~(1 << bit)
 	var left := at.z >> MAX_BALLS
 	if left > 0 and cell == board.tower[RINGS[RINGS.size()-left]]:
@@ -262,10 +276,18 @@ func move_to(cell: int, kind := "") -> bool:
 		return false
 	return play_action(action_code(cell,kind))
 
+# A treat pays back the landing after movement (including slides). It never
+# cancels a turn for moving actors, and the consumed tile cannot pay again.
+static func ate_treat(at: Vector3i, field: Dictionary, dest: Vector3i) -> bool:
+	return at.x==dest.x and field.get(dest.y,"") in Items.TREATS
+
 func play_action(action: int) -> bool:
 	if turns >= limit or not _available().has(action):
 		return false
 	var result: Array = _options[action]
+	last_treat=ate_treat(state,items,result[0])
+	if last_treat:
+		limit+=1
 	last_motion = _motion.get(action,{})
 	state = result[0]
 	items = result[1]

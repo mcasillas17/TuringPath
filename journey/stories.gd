@@ -1,7 +1,8 @@
 extends "res://journey/results.gd"
 
 const Discoveries := preload("res://journey/discoveries.gd")
-const Family := preload("res://core/family_walks.gd")
+var family_page := -1
+var photo_replay := false
 const PHOTO_LINE := "Mamá set the timer. My brother held up the ball. Click!"
 const CANAL_LINES := [Discoveries.LINES.xochimilco, "He remembered exactly where we’d seen the duck.", "This time, I was the one who spotted it first."]
 var introductions := true
@@ -218,16 +219,12 @@ func replay_stories() -> void:
 	if not pages.is_empty():
 		present_pages(pages,goto.bind("stories"),true)
 
-func family_next() -> int:
-	for i in Family.PAGES.size():
-		if not profile.has_section_key("family",str(i)):
-			return i
-	return Family.PAGES.size()
-
 func start_family(index: int) -> void:
 	if index<0 or index>=Family.PAGES.size() or index>family_next():
 		return
 	family_index=index
+	photo_replay=false
+	family_page=-1
 	day=""
 	course=Family.level(index)
 	var answer := Solver.solve(course)
@@ -254,13 +251,14 @@ func finish_walk() -> void:
 			present_pages([memory_page("homecoming")],goto.bind("won"))
 		return
 	var key := str(family_index)
-	var best := int(profile.get_value("family",key,limit+1))
+	var best := int(profile.get_value("family",key,board.run.turns))
 	profile.set_value("family",key,mini(best,board.run.turns))
 	save_profile()
 	audio.play("win")
 	goto("family_win")
 
 func family_photo() -> void:
-	if family_next()==Family.PAGES.size():
-		family_index=Family.PAGES.size()-1
+	if family_next()>Family.PHOTO:
+		photo_replay=true
+		family_index=Family.PHOTO
 		goto("family_win")

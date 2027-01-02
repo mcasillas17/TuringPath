@@ -244,8 +244,7 @@ func draw_memory(bounds: Rect2, photo: bool, stamp_on_picture: bool) -> void:
 	var old := outfit
 	outfit=board.outfit
 	if photo:
-		var entry: Dictionary=profile.get_value("memories",course.place,{})
-		outfit=entry.get("style",board.outfit)
+		outfit=memory_outfit(course.place,board.outfit)
 	finish_pose(picture,photo)
 	outfit=old
 	var tape_center := Vector2(rect.position.x+53,rect.position.y+6)
@@ -319,7 +318,7 @@ func put_on_reward() -> void:
 	queue_redraw()
 
 func reward_strip(y: float) -> void:
-	var worn := book.favorite==reward
+	var worn := not racing_set and book.favorite==reward
 	var pattern_name: String=Designs.BANDANAS[reward]
 	var r := Rect2(25,y-40,382,80)
 	cut(r,PARCHMENT,8)

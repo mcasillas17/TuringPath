@@ -98,7 +98,7 @@ func sample() -> void:
 		for cel: Rect2 in frames:
 			check(pose.Bandana.NECK.has(Vector2i(cel.position)),"Bandana registered on %s" % cel)
 	var colors := {}
-	for costume: String in ["snow","home","park"]:
+	for costume: String in ["snow","home","park",pose.Bandana.RACING]:
 		pose.outfit = costume
 		var rest := await render(-1)
 		var chest := Rect2i(178,263,34,23)
@@ -116,6 +116,7 @@ func sample() -> void:
 			look.append(frame.get_data())
 		colors[costume] = look
 	for i in 4:
+		check(colors[pose.Bandana.RACING][i]!=colors.home[i],"Racing helmet and checks on pose %s" % i)
 		check(colors.home[i]!=colors.snow[i] and colors.park[i]!=colors.snow[i] and colors.park[i]!=colors.home[i],"Distinct outfit on pose %s" % i)
 	print("Board hop checks, ",failures," failures")
 	surface.queue_free()

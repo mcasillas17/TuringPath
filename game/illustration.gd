@@ -5,6 +5,7 @@ extends Control
 ## Complete, independently illustrated poses. Coordinates register each cel by its paws.
 const Bandana := preload("res://game/bandana.gd")
 var outfit := "snow"
+const Helmet := preload("res://game/helmet_art.gd")
 static var _hop_right: Texture2D
 static var _hop_left: Texture2D
 static var _hop_down: Texture2D
@@ -130,6 +131,8 @@ func sitting(c: Vector2, d: float, frame: int) -> void:
 	var target := Rect2((foot-Vector2(PAWS)*scale_factor).round(),Vector2(SEATED.size)*scale_factor)
 	draw_texture_rect(_seated[frame],target,false)
 	draw_cloth(_seated[0],Rect2(SEATED),target)
+	if outfit==Bandana.RACING:
+		Helmet.seated(self,foot,d,frame)
 
 func item(kind: String, c: Vector2, d: float, style := 0, phase := 0) -> void:
 	if kind=="ball":
@@ -187,6 +190,8 @@ func hop_pose(delta: Vector2, foot: Vector2, d: float, phase: int, view := View.
 	var target := Rect2((paws-(anchor+margin)*k).round(),src.grow(3).size*k)
 	draw_texture_rect_region(sheet,target,src.grow(3))
 	draw_cloth(sheet,src,target.grow(-3*k))
+	if outfit==Bandana.RACING:
+		Helmet.jump(self,foot,d,delta,phase,view==View.THREE_QUARTER,view==View.PROFILE)
 
 func on_ground(c: Vector2, d: float, direction: Vector2i, age: float, idle: int = 0) -> void:
 	if direction == Vector2i.ZERO or age >= LOOK_SECONDS + TURN_SECONDS:

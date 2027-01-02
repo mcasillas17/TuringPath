@@ -44,6 +44,9 @@ func story_picture(rect: Rect2, page: Dictionary) -> void:
 		x=0.15
 	var scale_dog := 0.73 if scene=="" else (0.34 if scene in ["welcome","photo"] else 0.45)
 	var dog := rect.position+rect.size*Vector2(x,0.976-scale_dog*0.445)
+	if screen=="family_win" and family_index==Family.PODIUM:
+		dog.y-=d*0.108
+		race_podium(dog+Vector2.DOWN*d*scale_dog*0.445,d*0.36,d*0.12)
 	var pose := 0
 	if t<1.1:
 		pose=WAG_SWEEP[mini(int(t*12),WAG_SWEEP.size()-1)]
@@ -52,7 +55,7 @@ func story_picture(rect: Rect2, page: Dictionary) -> void:
 	elif t<2.75:
 		pose=1
 	var original := outfit
-	outfit=book.outfit_for(page.place)
+	outfit=Bandana.RACING if screen=="family_win" and family_index==Family.PODIUM else current_outfit(page.place)
 	shadow(dog+Vector2.DOWN*d*scale_dog*0.445,d*scale_dog*0.36)
 	sitting(dog,d*scale_dog,pose)
 	outfit=original
@@ -113,6 +116,8 @@ func demonstration(page: Dictionary, center: Vector2, d: float, t: float) -> voi
 	if "blocked" in page.rules:
 		var prop := "block" if page.place in GardenArt.POTTED else "bush"
 		mounted(GardenArt.sprite(prop,GardenArt.style_for(page.place,0),0),center,d)
+	elif page.rules[0] in ["treat","pit","lap"]:
+		lesson_icon(page.rules[0],center,d*1.12)
 	elif icon=="jump":
 		jump_diagram(center,d*1.06,clampf((t-0.35)/1.15,0.0,1.0))
 	elif icon=="pen":
@@ -156,12 +161,13 @@ func wrap_story(text: String, pts: int, width: float) -> PackedStringArray:
 
 func story_view() -> void:
 	var win := screen=="family_win"
-	var last := win and family_index==Family.PAGES.size()-1
+	var photo := win and family_index==Family.PHOTO
+	var podium := win and family_index==Family.PODIUM
 	var page: Dictionary
 	if win:
 		var row: Array=Family.PAGES[family_index]
-		page={"id":"","title":"La foto familiar" if last else row[0],"art":"photo" if last else row[10],
-			"text":PHOTO_LINE if last else Family.AFTER[family_index],"place":"coyoacan","scenery":"coyoacan" if last else walk_backdrop}
+		page={"id":"","title":"Racing set unlocked!" if podium else row[0],"art":"photo" if photo else row[10],
+			"text":PHOTO_LINE if photo else Family.AFTER[family_index],"place":"coyoacan","scenery":"coyoacan" if photo else walk_backdrop}
 	else:
 		page=story_pages[story_step]
 	var lesson := page.has("rules")
@@ -183,6 +189,12 @@ func story_view() -> void:
 		pic=centered(extra_pane.get_center(),Vector2(w,w/1.81))
 		paper_card(pic.grow(15))
 	story_picture(pic,page)
+	if podium and ambient_motion:
+		for i in 20:
+			var t := (age-0.07*(i%8))*0.65
+			if t>0 and t<1:
+				var point := pic.position+pic.size*Vector2(0.05+0.9*((i*7)%20)/20.0+0.03*sin(8*t+i),0.93*t)
+				box(Rect2(point,Vector2(4,6)),[YELLOW,WHITE,ROSE[0]][i%3])
 	var y := top+hero_h+42
 	lettering(page.title,Vector2(216,y),42,350,DEEP)
 	y+=36
@@ -193,7 +205,9 @@ func story_view() -> void:
 	if win:
 		button(Rect2(40,bottom,138,54),"Stories","stories",exit_walk,CREAM,"book",26)
 		hits.back().description=page.title+". "+page.text
-		if last:
+		if podium:
+			button(Rect2(190,bottom,201,54),"Wardrobe","prize",open_prize,GOLD,"racing",30)
+		elif photo and photo_replay:
 			button(Rect2(190,bottom,201,54),"Back to journal","journal",close_photo,GOLD,"",27)
 		else:
 			button(Rect2(190,bottom,201,54),"Next walk","family_next",start_family.bind(family_index+1),GOLD,"next",30)
@@ -209,41 +223,68 @@ func story_view() -> void:
 	button(Rect2(203 if can_skip else 42,bottom,188 if can_skip else 348,54),label,"story_next",turn_story,GOLD,"next" if more else "check",31)
 
 	if lesson:
-		hits.back().description=page.title+". "+page.text+" "+finish_text()+". "+move_count(limit-board.run.turns)+" left."
+		hits.back().description=page.title+". "+page.text+" "+finish_text()+". "+move_count(board.run.limit-board.run.turns)+" left."
 	else:
 		hits.back().description=page.title+". "+page.text
+
+func open_prize() -> void:
+	family_index=-1
+	closet()
+	preview_race_set()
+
+func flip_family(page: int) -> void:
+	family_page=page
+	queue_redraw()
 
 func close_photo() -> void:
 	family_index=-1
 	album()
 
 func stories_view() -> void:
-	scenery("coyoacan")
-	box(view_rect(),Color("32203288"))
 	var solved := family_next()
-	var done := solved==Family.PAGES.size()
+	var bonus := family_page==1 or (family_page<0 and solved>Family.PHOTO)
+	var racing := bonus and solved>=Family.GRAND_PRIX
+	scenery("reforma" if racing else "coyoacan")
+	box(view_rect(),Color("32203288"))
+	var first := Family.PHOTO+1 if bonus else 0
+	var end := Family.PAGES.size() if bonus else Family.PHOTO+1
+	var done := solved>=end
 	var height := 386 if spread() else 605
 	var top := roundf((size.y-height)*0.5)
 	paper_card(Rect2(16,top,400,height))
 	square(55,top+40,"back",goto.bind("album"))
-	lettering("Family walks",Vector2(240,top+40),40,289,DEEP)
+	lettering("Bonus walks" if bonus else "Family walks",Vector2(216,top+40),40,245,DEEP)
+	if solved>Family.PHOTO:
+		var arrow := "prev" if bonus else "next"
+		labeled_button(Rect2(348,top+14,58,52),"1-10" if bonus else "11-18",arrow,flip_family.bind(0 if bonus else 1),arrow)
+		hits.back().description="First ten walks and family photo" if bonus else "Papá’s grill and Mini Grand Prix"
 	var pic := Rect2(36,top+86,360,198)
 	if spread():
 		var w := minf(extra_pane.size.x-46,(extra_pane.size.y-68)*1.81)
 		pic=centered(extra_pane.get_center(),Vector2(w,w/1.81))
 		paper_card(pic.grow(15))
-	story_picture(pic,{"id":"","place":"coyoacan","art":"welcome" if done else "market"})
+	var art := "welcome" if done else "market"
+	var caption := "Ciudad de México"
+	var chapter_first := Family.GRAND_PRIX if racing else first
+	var chapter_end := Family.GRAND_PRIX if bonus and not racing else end
+	if bonus:
+		art="race" if racing else "grill"
+		caption="Mini Grand Prix" if racing else "Papá’s grill"
+	story_picture(pic,{"id":"","place":"coyoacan","art":art})
 	var y := top+height-280
-	small("Ciudad de México   •   %d of 10"%solved,216,y,18,340,CARAMEL)
-	for i in Family.PAGES.size():
-		var r := Rect2(44+(i%5)*70,y+24+(i/5)*62,62,52)
+	small("%s   •   %d of %d"%[caption,mini(solved,chapter_end)-chapter_first,chapter_end-chapter_first],216,y,18,340,CARAMEL)
+	for i in range(first,end):
+		var slot := i-first
+		var r := Rect2(44+(slot%5)*70+(70 if bonus and slot>=5 else 0),y+24+floori(slot/5.0)*62,62,52)
 		if i<=solved:
 			button(r,str(i+1),"family_%d"%i,start_family.bind(i),JADE if i<solved else GOLD,"",32)
 			hits.back().description=Family.PAGES[i][0]
 		else:
 			plaque(r,SLATE)
 			glyph("lock",r.get_center(),1.7,PLUM)
-	if done:
+	if done and bonus:
+		button(Rect2(42,y+154,348,52),"Racing set","prize",open_prize,GOLD,"racing",30)
+	elif done:
 		button(Rect2(42,y+154,348,52),"La foto familiar","family_photo",family_photo,GOLD,"heart",30)
 	else:
 		button(Rect2(42,y+154,348,52),"Play  •  "+Family.PAGES[solved][0],"family_play",start_family.bind(solved),GOLD,"play",28)

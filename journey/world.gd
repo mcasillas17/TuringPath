@@ -447,7 +447,7 @@ func world_marker(center: Vector2, id: int, field: Rect2, extent: Vector2, compa
 		paw(pos-Vector2(0,1),20,PLUM)
 	if is_companion:
 		var saved := outfit
-		outfit=book.outfit_for(area.place)
+		outfit=current_outfit(area.place)
 		var clearance := 17 if overview or compact_map else 23
 		var span := clampf((pos.y-field.position.y-clearance)*1.02,33,64 if overview or compact_map else 87)
 		if pos.y-field.position.y<clearance+30:
@@ -630,7 +630,7 @@ func world_view() -> void:
 		mounted(Marker.button("here"),goal,40)
 		paw(goal,19,PLUM)
 		var saved := outfit
-		outfit=book.outfit_for(chapters[last_chapter].place)
+		outfit=current_outfit(chapters[last_chapter].place)
 		var foot := scene.position+scene.size*map_stage.follower.position/CHART_SIZE
 		foot.y-=23*(1-journey.departure())+18*journey.arrival()
 		journey.draw(self,foot,clampf(scene.size.x*.102,56,86),outfit)

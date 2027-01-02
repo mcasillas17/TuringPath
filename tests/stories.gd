@@ -1,6 +1,6 @@
 extends SceneTree
 ## Drive the real shell with a temporary profile, including the controls and
-## moving pickups on the ten family boards. Campaign replay lives in campaign_input.
+## moving pickups on the family boards. Campaign replay lives in campaign_input.
 const Main := preload("res://game/main.gd")
 const Player := Main.Player
 const Family := Player.Family
@@ -129,15 +129,27 @@ func family() -> void:
 	var stamp_count := int(app.profile.get_value("stats","balls",0))
 	app.album()
 	await press("stories")
+	app.profile.set_value("family",str(Family.PODIUM),1)
+	app.toggle_race_set()
+	check(not app.racing_set,"A stray podium win cannot unlock the set")
+	app.profile.erase_section_key("family",str(Family.PODIUM))
 	app.start_family(1)
 	check(app.screen=="stories","Later family puzzles are locked")
 	for i in Family.PAGES.size():
-		if i==0:
+		if i==Family.PHOTO+1:
+			app.back()
+			await press("prev")
+			await press("family_photo")
+			check(app.family_index==Family.PHOTO,"The first ten wins still earn the photo")
+			app.back()
+			await press("next")
+			await press("family_play")
+		elif i==0:
 			await press("family_play")
 		else:
 			await press("family_next")
 		check(app.screen=="story" and app.family_index==i,"Open family walk %d"%i)
-		var backdrop: String={5:"reforma",6:"reforma",7:"bellas_artes",9:"bellas_artes"}.get(i+1,"coyoacan")
+		var backdrop: String={5:"reforma",6:"reforma",7:"bellas_artes",9:"bellas_artes",16:"reforma",17:"reforma",18:"reforma"}.get(i+1,"coyoacan")
 		check(app.course.place=="coyoacan" and app.walk_backdrop==backdrop,"Family scenery keeps its chapter %d"%i)
 		var page: Dictionary=app.story_pages.front()
 		check(page.scenery==backdrop and Family.BACKDROPS.get(page.art,"coyoacan")==backdrop,"Portrait matches the walk %d"%i)
@@ -157,8 +169,18 @@ func family() -> void:
 			check(app.pickups().size()==app.course.boards[0].balls.size(),"Every pickup has an icon")
 			app.guide("walk",app.course,0,run)
 			check(app.guide_place==backdrop,"Guide keeps walk scenery")
-			check(app.tips.any(func(tip: Array)->bool: return tip[1]=="Family errands"),"Guide matches errands")
+			var heading: String={16:"Pit stop",17:"Final lap"}.get(i,"Family errands")
+			check(app.tips.any(func(tip: Array)->bool: return tip[1]==heading),"Guide explains "+heading)
 			app.back()
+		if i==10:
+			check(app.profile.has_section_key("lessons","treat"),"Treat pop-up acknowledged")
+			app.board.tap(run.state.y)
+			app.board.tap(11)
+			app.board.advance_time(2.0)
+			check(run.turns==1 and run.limit==app.limit+1 and app.last_pickup=="+1 move!","Treat feedback and refund")
+			app.retry()
+			run=app.board.run
+			check(run.limit==app.limit and run.items.get(11)=="steak","Retry replenishes the treat only")
 		for action: int in plan.route:
 			var power := Rules.action_power(action)
 			app.board.tap(run.state.y)
@@ -171,21 +193,47 @@ func family() -> void:
 			await render()
 		check(app.screen=="family_win" and run.won() and run.turns==plan.minimum,"Family win %d"%i)
 		check(app.family_next()==i+1,"One new walk unlocks")
+		check(app.race_unlocked()==(i>=Family.PODIUM),"Finish all three races before the prize")
 	check(app.complete==progress and app.route_index==route and app.profile.get_value("walk","last")==saved,"Preserve campaign and bookmark")
 	check(app.profile.get_value("stats","balls",0)==stamp_count,"No false ball achievements")
-	app.back()
-	check(app.screen=="stories","Back from photo")
+	check(app.race_unlocked() and not app.racing_set,"Finishing the series unlocks without auto-equipping")
+	await press("prize")
+	var favorite := app.book.favorite
+	check(app.wardrobe_index==Player.Designs.BANDANAS.size() and not app.racing_set,"Prize shows a preview")
+	for dim in [Vector2i(320,500),Vector2i(844,390),Vector2i(768,1024),Vector2i(390,844)]:
+		shell.size=dim
+		shell.fit_screen()
+		await press("grid_open")
+		await press("racing")
+	var normal := app.current_outfit()
+	await press("race_toggle")
+	check(app.current_outfit("snow")==app.Bandana.RACING and favorite==app.book.favorite,"Checkered set overrides the place without changing the favorite")
+	await press("race_toggle")
+	check(not app.racing_set and app.outfit==normal and app.book.favorite==favorite,"Take off restores the previous bandana")
+	await press("racing")
+	await press("race_toggle")
+	await press("next")
+	check(app.racing_set and app.wardrobe_index==0,"Browse Red Heart without equipping")
+	await press("equip")
+	check(not app.racing_set and app.outfit=="home","Equipping a bandana removes both parts")
+	await press("racing")
+	await press("race_toggle")
+	app.record_memory("home",1,app.outfit)
+	check(app.memory_outfit("home","home")==app.Bandana.RACING,"A first-visit photo keeps the complete look")
+	check(app.profile.get_value("memories","home").style=="home","Cloud-compatible photo style")
 	shell.queue_free()
 	await process_frame
 	await boot()
-	check(app.family_next()==10,"Family wins survive restart")
+	check(app.family_next()==18 and app.racing_set and app.current_outfit()==app.Bandana.RACING,"Wins and racing set survive restart")
 	app.album()
 	await press("stories")
+	await press("prev")
 	await press("family_photo")
 	check(app.screen=="family_win" and app.family_index==9,"Reopen the family photograph")
 	await press("journal")
 	check(app.screen=="album" and app.family_index==-1,"Return to journal")
 	app.start_level(0)
+	check(app.board.outfit==app.Bandana.RACING,"Campaign board wears the racing set")
 	check(app.family_index==-1 and app.course.place=="home","Family state cannot leak into campaign")
 
 func check_scenery() -> void:

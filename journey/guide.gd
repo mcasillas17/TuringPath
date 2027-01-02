@@ -23,15 +23,18 @@ const LESSONS := {
 	"dash":["Dash","Pick up the arrow. Tap","Turing, then Dash for","a row or column jump."],
 	"diagonal":["Diagonal","Pick up the arrow, then tap","Turing and Diagonal","for one diagonal jump."],
 	"bark":["Bark","Tap a rock to break it and","scatter sheep, or tap Turing","to scatter & pause traffic."],
+	"treat":["Papá’s treats","Land on steak or chicken","to gain one move. Each","bite works once."],
+	"pit":["Pit stop","Pick up one car. Land on","the matching garage before","taking another car."],
+	"lap":["Final lap","Land on gates 1, 2 and 3","in order. Then land on","the flag."],
 	"inventory":["Carry powers","Keep every pickup this walk.","Tap Turing, then a power.","Using it costs one move."],
 	"sign":["Two stops","Both boards share a move","limit. Each retry takes you","back to board one."]
 }
 const GUIDE_CATS := [
 	["all", "All", []],
-	["goals", "Goals", ["jump","flag","ball","ring","hoop","dig","sheep"]],
+	["goals", "Goals", ["jump","flag","ball","ring","hoop","dig","sheep","pit","lap"]],
 	["terrain", "Terrain", ["tunnel_a","mud","ice1","gate"]],
 	["actors", "Actors", ["blue","scooter","bike","dog","roam"]],
-	["powers", "Powers", ["dash","diagonal","bark","inventory","sign"]]
+	["powers", "Powers", ["dash","diagonal","bark","treat","inventory","sign"]]
 ]
 var guide_from := "title"
 var guide_place := "park"
@@ -68,7 +71,7 @@ func _load_guide_category(cat: String) -> void:
 static func board_exit(course: Dictionary, floor_id: int) -> String:
 	if floor_id+1<course.boards.size():
 		return "lift" if course.place=="home" else "sign"
-	if not course.boards[floor_id].balls.is_empty():
+	if not course.boards[floor_id].balls.is_empty() and not course.boards[floor_id].has("race"):
 		return "basket"
 	return "exit" if course.place=="home" else "flag"
 
@@ -110,12 +113,16 @@ func board_lessons(course: Dictionary, floor_id: int, run: Rules) -> void:
 	for kind: String in kinds:
 		var family := kind.get_slice("_",0)
 		var key: String = {"tunnel":"tunnel_a","ice2":"ice1","ice3":"ice1","pen":"sheep","plate":"gate","rock":"bark"}.get(family,family)
-		present[key]=true
+		present["treat" if kind in Items.TREATS else key]=true
 		if kind in Items.POWERS:
 			powers+=1
 	# Keep held powers (including any from board one), the trick on
 	# this board and the outstanding tasks ahead of completed objectives.
 	var priorities := {}
+	if field.has("race"):
+		present.erase("ball")
+		goals.erase("ball")
+		priorities[field.race]=true
 	var held := run.powers() if run else []
 	for kind: String in held:
 		priorities[kind]=true
@@ -123,7 +130,7 @@ func board_lessons(course: Dictionary, floor_id: int, run: Rules) -> void:
 		priorities.inventory=true
 	if present.has("green") and not present.has("blue"):
 		priorities.green=true
-	for mechanic: String in ["gate","roam","tunnel_a","mud","ice1","blue","scooter","bike","dog","bark","dash","diagonal"]:
+	for mechanic: String in ["treat","gate","roam","tunnel_a","mud","ice1","blue","scooter","bike","dog","bark","dash","diagonal"]:
 		if not priorities.is_empty():
 			break
 		if mechanic in present:
@@ -195,6 +202,10 @@ func lesson_icon(key: String, center: Vector2, d: float) -> void:
 		mounted(ErrandArt.icon(key),center,d)
 		return
 	match key:
+		"treat","pit","lap":
+			var icons: Array={"treat":["steak","chicken"],"pit":["car1","garage1"],"lap":["arch1","arch2","arch3"]}[key]
+			for i in icons.size():
+				mounted(ErrandArt.icon(icons[i]),center+Vector2((i-(icons.size()-1)*0.5)*d/icons.size(),0),d/icons.size()*1.08)
 		"jump": jump_diagram(center,d*1.15)
 		"flag","exit","lift": item(key,center,d,0,int(clock*12) if ambient_motion else 0)
 		"basket": FetchArt.draw_basket(self,centered(center.round(),Vector2.ONE*d),1,1,0)

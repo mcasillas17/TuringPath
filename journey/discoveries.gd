@@ -11,6 +11,9 @@ const DETAILS := {
 	"basket":["basket","Bring it home","Finish your tasks, then reach the basket."],
 	"several":["ball","More balls!","Fetch them in any order."],
 	"errands":["list","Family errands","Find each item, then reach the basket."],
+	"treat":["steak","Papá’s treats","Land on steak or chicken for +1 move."],
+	"pit":["car1","Pit stop","Take one car at a time to its matching garage."],
+	"lap":["arch1","Final lap","Land on gates 1, 2, 3, then the flag."],
 	"ring":["ring","Stack the rings","Land on red, yellow, then blue."],
 	"mixed":["ring","Fetch and stack","Fetch anytime between rings."],
 	"hoop":["hoop","Hoops","Land in every hoop, in any order."],
@@ -55,7 +58,11 @@ static func keys(level: Dictionary, floor_id: int, held: Array = []) -> Array[St
 	var result: Array[String] = ["jump"]
 	if not field.blocked.is_empty():
 		result.append("blocked")
-	if field.has("errands"):
+	if "chicken" in present or "steak" in present:
+		result.append("treat")
+	if field.has("race"):
+		result.append(field.race)
+	elif field.has("errands"):
 		result.append("errands")
 	elif not field.balls.is_empty():
 		result.append("ball")
@@ -75,7 +82,7 @@ static func keys(level: Dictionary, floor_id: int, held: Array = []) -> Array[St
 			result.append("carry")
 		if Rules.side(level,floor_id)!=Rules.side(level,floor_id+1):
 			result.append("resize")
-	elif not field.balls.is_empty():
+	elif not field.balls.is_empty() and not field.has("race"):
 		result.append("basket")
 	else:
 		result.append("exit" if level.place=="home" else "flag")

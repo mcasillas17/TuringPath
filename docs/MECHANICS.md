@@ -16,8 +16,14 @@ Canonical specification of Turing Path’s puzzle rules, turn resolution, board 
 - **Win / Loss Conditions**:
   - A board is **finished** (`Rules.finished`) when `at.y == board.goal`, `at.z == 0`, and no `"dig"`, `"hoop"`, or `"pen"` items remain on the board.
   - Reaching a finished Board 1 transfers Turing to Board 2’s `start` for **0 extra moves**, carrying all remaining move budget and every unused power in pocket (`Items.carry`).
-  - A walk is **won** (`Rules.complete`) when the final board is finished within `limit = minimum + extra` moves (the final allowed move can win).
+  - A walk is **won** (`Rules.complete`) when the final board is finished within the current move limit (the final allowed move can win).
   - A walk is **lost** (`Rules.lost`) when `not won()` and either `turns >= limit` or no legal actions remain.
+
+### Family walks
+
+- The 18 walks in Journal → Stories use a separate sequence. Walk 10 unlocks the family photo. Completing walk 18 in order unlocks the Grand Prix outfit. Its helmet and checkered bandana are worn together. Taking off the set restores the previous bandana choice. Both rewards use the local profile.
+- The editor offers steak and chicken under Powers. Each treat adds one move on landing, including after a slide or a powered move. The turn still advances traffic. A collected treat disappears until the next attempt.
+- On Reforma, collect three toy cars in any order, then park two cars in their matching garages one at a time. In the finale, visit gates 1, 2 and 3 in order. An out-of-order landing uses a move and leaves the objective in place. Finish each race at its basket or flag.
 
 ---
 
@@ -129,6 +135,7 @@ Each committed move resolves deterministically in `Rules.options` (`core/rules.g
 
 ## 7. Solver Architecture (`core/solver.gd`)
 
-- **Exact Independent Two-Board Decomposition**: When a two-board walk has no power pickups on Board 1 (`not _has_power_pickup(boards[0])`), both boards share only the move budget; `Solver.solve()` solves each board independently and combines `minimum = a0.minimum + a1.minimum`, `route = a0.route + a1.route`, and exact `lengths` sums `l0 + l1 <= limit`.
-- **Admissible Pruning & Bounded Exploration**: Once `budget = minimum + extra` is known, states whose admissible lower bound (`_lower_bound`: remaining distinct objective tiles + 1 per incomplete floor) exceeds `budget - depth` — or non-winning states on the final depth layer — are marked `PRUNED (-2)` without allocating new nodes. Combined with zero-alloc `Rules.options(..., false)`, `PackedInt32Array` adjacency lists, and `MAX_STATES = 120000`, heavy multi-sheep and multi-ice puzzles (such as Walks 180, 494, and 711) solve cleanly even when increasing `Extra` in the Editor.
+- **Exact Independent Two-Board Decomposition**: When neither board has treats and Board 1 has no power pickups (`not _has_power_pickup(boards[0])`), both boards share only the move budget; `Solver.solve()` solves each board independently and combines `minimum = a0.minimum + a1.minimum`, `route = a0.route + a1.route`, and exact `lengths` sums `l0 + l1 <= limit`.
+- **Treat budgets**. The starting limit is the lowest winning cost (turns minus treats collected) plus the designer’s extra moves. The solver tracks refunds across boards. It reports actual turns for `minimum`, `route` and `lengths` and excludes paths that exceed the allowance.
+- **Admissible Pruning & Bounded Exploration**: On walks without treats, once `budget = minimum + extra` is known, states whose admissible lower bound (`_lower_bound`: remaining distinct objective tiles + 1 per incomplete floor) exceeds `budget - depth` — or non-winning states on the final depth layer — are marked `PRUNED (-2)` without allocating new nodes. Combined with zero-alloc `Rules.options(..., false)`, `PackedInt32Array` adjacency lists, and `MAX_STATES = 120000`, heavy multi-sheep and multi-ice puzzles (such as Walks 180, 494, and 711) solve cleanly even when increasing `Extra` in the Editor.
 - **Live Dead-Budget Probe**: `Solver.min_moves_from(level, state, items, max_depth)` runs a bounded lower-bound-pruned BFS from the live Board 2 arrival state to warn players immediately if remaining moves cannot finish Board 2.

@@ -4,7 +4,9 @@ extends "res://game/pixel_art.gd"
 ## Family pickups share one small sprite atlas with the board props.
 const NAMES := {"glasses":"glasses", "list":"list", "phone":"phone", "tomato":"tomato",
 	"lime":"lime", "radio":"radio", "taco":"taco treat", "axolotl":"axolotl card",
-	"bird":"bird card", "ball":"ball"}
+	"bird":"bird card", "ball":"ball", "steak":"steak", "chicken":"chicken",
+	"car1":"red car","car2":"blue car","car3":"gold car","garage1":"red garage",
+	"garage2":"blue garage","arch1":"gate 1","arch2":"gate 2","arch3":"gate 3"}
 static var _icons := {}
 
 static func icon(key: String) -> Texture2D:
@@ -15,7 +17,55 @@ static func icon(key: String) -> Texture2D:
 		_icons[key] = pack(art.image)
 	return _icons[key]
 
+func race_piece(key: String) -> void:
+	var n:=key.right(1).to_int()-1
+	var color: String=["e83432","247be3","ffaf19"][n]
+	var shine: String=["ff8465","75d9ff","fff083"][n]
+	var shade: String=["8b2733","21457b","b56018"][n]
+	var digits := [[" x ","xx "," x "," x ","xxx"],["xxx","  x","xxx","x  ","xxx"],["xxx","  x"," xx","  x","xxx"]]
+	if key.begins_with("car"):
+		# Open wheels, rear wing, driver's helmet and pointed nose.
+		box(0,7,6,4,INK)
+		box(1,8,4,1,shine)
+		box(1,10,17,7,INK)
+		oval(9,10,4,5,INK)
+		oval(9,9,3,3,"ffdd50")
+		box(9,8,4,2,INK)
+		box(2,11,13,4,color)
+		box(2,11,12,1,shine)
+		box(10,12,12,5,INK)
+		box(11,13,10,3,color)
+		box(19,15,4,3,INK)
+		box(19,15,3,1,shine)
+		for x in [5,16]:
+			oval(x,16,3,3,INK)
+			oval(x,16,1,1,"91a6b2")
+			box(x,15,1,1,CREAM)
+		box(7,2,5,7,INK)
+		stamp(8,3,digits[n],CREAM)
+	else:
+		var arch := key.begins_with("arch")
+		box(1,5,21,16,INK)
+		box(2,6,19,14,shade)
+		box(2,6,19,9,color)
+		box(2,6,19,2,shine)
+		box(5,10,13,11,INK)
+		if arch:
+			image.fill_rect(Rect2i(6,11,11,11),Color.TRANSPARENT)
+		else:
+			for i in 3:
+				box(6,11+i*3,11,2,"8699aa")
+		for i in 5:
+			for x in [2,18]:
+				box(x+i%2*2,10+i*2,1 if i%2 else 2,2,CREAM)
+		box(7,1,9,10,INK)
+		box(8,2,7,8,shade)
+		stamp(10,3,digits[n],CREAM)
+
 func paint(key: String) -> void:
+	if key.begins_with("car") or key.begins_with("garage") or key.begins_with("arch"):
+		race_piece(key)
+		return
 	match key:
 		"glasses":
 			box(1,8,21,3,INK)
@@ -65,6 +115,29 @@ func paint(key: String) -> void:
 				stamp(10,13,["    xxx","  xx   "," x     "," x     ","x      "],CREAM)
 			else:
 				stamp(6,2,["    xx    ","    xx  xx","xxxxxxxxx ","  xxxxxx  "," xx   xxx "],"266949")
+		"steak","chicken":
+			oval(11,15,10,6,INK)
+			oval(11,15,9,5,"68bbba")
+			oval(11,14,9,4,CREAM)
+			if key=="steak":
+				for p in [Vector2i(8,12),Vector2i(13,10)]:
+					oval(p.x,p.y,6,5,INK)
+				for p in [Vector2i(8,12),Vector2i(13,10)]:
+					oval(p.x,p.y,5,4,"b94a28")
+					oval(p.x,p.y-1,4,3,"eb7938")
+				for x in [6,10,14]:
+					stamp(x,9-int(x/4),["xx ","xx "," xx"," xx"],"7f3422")
+			else:
+				for x in [6,12]:
+					oval(x,x/3+9,4,5,INK)
+					oval(x,x/3+8,3,4,"ee9531")
+					oval(x,x/3+7,3,3,"ffd777")
+					stamp(x-2,x/3+5,["  xx"," xx ","xx  "],"a55222")
+			# A tiny green plus distinguishes instant treats from errands.
+			oval(18,5,4,4,INK)
+			oval(18,5,3,3,"0c804b")
+			box(16,5,5,1,CREAM)
+			box(18,3,1,5,CREAM)
 		"taco":
 			oval(11,12,10,7,INK)
 			oval(11,12,9,6,"ffb43f")

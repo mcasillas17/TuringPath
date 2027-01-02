@@ -5,6 +5,7 @@ extends RefCounted
 ## Small pixel drawings used by both the board and the brush palette.
 const PixelArt := preload("res://game/pixel_art.gd")
 const TrailArt := preload("res://game/trail_art.gd")
+const ErrandArt := preload("res://game/errand_art.gd")
 const Items := preload("res://core/items.gd")
 const COLORS := {
 	"#":"302338","W":"fff8df","w":"cfdbde","g":"8395a5","G":"4c5b74","b":"924727","B":"d77636","Y":"ffcb59",
@@ -283,6 +284,8 @@ static func sprite(kind: String) -> Texture2D:
 	return cache[kind]
 
 static func icon(kind: String, phase := 0) -> Texture2D:
+	if kind in Items.TREATS:
+		return ErrandArt.icon(kind)
 	var family := kind.get_slice("_",0)
 	if family in ["dig","pit","hoop","sign","scooter","bike"]:
 		return TrailArt.icon(family,phase)

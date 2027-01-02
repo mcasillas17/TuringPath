@@ -20,7 +20,7 @@ var _cloth_theme := ""
 var _pose_transform := Transform2D.IDENTITY
 
 func draw_cloth(sheet: Texture2D, src: Rect2, target: Rect2) -> void:
-	if _cloth == null:
+	if _cloth == null or outfit==Bandana.RACING:
 		super.draw_cloth(sheet, src, target)
 		return
 	if not Bandana.PRINTS.has(outfit):
@@ -77,7 +77,7 @@ func _draw() -> void:
 	var finish := "flag" if park else "exit"
 	if vf + 1 < board.design.boards.size():
 		finish = "sign" if park else "lift"
-	elif not bdata.balls.is_empty():
+	elif not bdata.balls.is_empty() and not bdata.has("race"):
 		finish = "basket"
 	var seed := absi(bdata.start - bdata.goal)
 	var ball_offset := seed % 3 if bdata.balls.size() == 1 and not bdata.has("errands") else 0
@@ -164,7 +164,8 @@ func _draw() -> void:
 			_draw_ring(c, d, rank)
 		elif ball_idx >= 0 and mask & (1 << ball_idx):
 			if bdata.has("errands"):
-				draw_texture_rect(ErrandArt.icon(bdata.errands[ball_idx]), centered(c, Vector2.ONE * d * 0.74), false)
+				var active: bool = static_view or not bdata.has("race") or Rules.race_target(bdata.race, mask, ball_idx)
+				draw_texture_rect(ErrandArt.icon(bdata.errands[ball_idx]), centered(c, Vector2.ONE * d * 0.74), false, Color.WHITE if active else Color(1,1,1,0.53))
 			else:
 				item("ball", c, d, (ball_idx + ball_offset) % Rules.MAX_BALLS, board.ambient_phase(tile))
 		elif legal_set.has(tile) and kind.is_empty():
