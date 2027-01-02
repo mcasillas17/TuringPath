@@ -10,7 +10,7 @@ Take Turing, a blue merle Miniature American Shepherd, from his Redmond apartmen
 
 ## Play
 
-[**Download Android 1.1.0-debug**](https://github.com/mcasillas17/TuringPath/releases/tag/android-v1.1.0-debug) for testing on ARM64 phones and tablets. Choose **Update** if you have beta 2 or an earlier **Turing Path Playtest** build. The first GitHub debug beta uses a different app ID. Keep that app installed to retain its separate save.
+[**Download Android 1.2.0-debug**](https://github.com/mcasillas17/TuringPath/releases/tag/android-v1.2.0-debug) for testing on ARM64 phones and tablets. Choose **Update** to keep progress from **Turing Path Playtest** 1.1.0-debug or beta 2. The first GitHub debug beta uses a different app ID. Keep that app installed to retain its separate save.
 
 On Mac, open **Turing Path.app** from the playtest folder. To run from source, double-click **Play.command** or open **project.godot** and press **F5**. Use **Editor.command** for the level designer. See [mobile and desktop builds](docs/EXPORT.md) for packaging, Android installation considerations and iOS signing.
 

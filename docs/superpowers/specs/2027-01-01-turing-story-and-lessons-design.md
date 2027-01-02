@@ -2,7 +2,7 @@
 
 Design record · January 1, 2027
 
-**Implemented change** — The family visit now adds ten optional walks under Journal → Stories. The original proposal below for walks 141–145 was superseded. All campaign IDs and layouts are unchanged.
+**Implemented change** — Journal → Stories now includes 18 optional walks. The first ten lead to the family photo, followed by five walks at Papá’s grill and three in the Mini Grand Prix. The original proposal below for walks 141–145 was superseded. All campaign IDs and layouts are unchanged.
 
 ## The promise
 
