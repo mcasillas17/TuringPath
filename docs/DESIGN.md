@@ -67,9 +67,16 @@ To prevent visual monotony where every container shouts at the same weight, UI s
 
 ## 5. Board Craft, Readability & Accessibility
 
-### Board Diorama & Biome Contrast (`game/board.gd`, `game/field_art.gd`)
-- **Sculpted Regional Frame (`draw_frame()`)**: Multi-layer soft drop shadow, recessed slab thickness lip (`colors[3].darkened(0.28)`), warm top highlight bevel, inner parchment/gold inlay, and brass corner rivets.
-- **Subtle Biome Tile Grain (`draw_ground_detail()`)**: Low-contrast (< 6% luminance delta) surface craft—hardwood plank seams at `home`, stone joints in urban/Mexican plazas, grass tufts in parks/orchards, tide flecks at beaches, and snow glints at Cascade Pass.
+### Board surfaces and contrast
+
+![Godot renders of Walk 4 at home, Walk 22 at Marymoor Park and Walk 121 in Xochimilco](screens/board-materials.png)
+
+- **Home in Redmond** uses warm floorboards with offset seams, wood grain and brass corner studs. Downtown Redmond keeps its paving stones.
+- **Marymoor Park** uses grass, clover and small daisies with a leafy border.
+- **Xochimilco** uses raised garden plots edged by water. Timber docks, lily pads and flowers mark the rim. The canals are decorative and the whole square still accepts a tap.
+- [Ground art](../game/ground_art.gd) draws eight variations per checker color and matching trim. Each location gets one cached sheet in the shared pixel atlas. The [grid layer](../game/board_layers/grid_layer.gd) picks a stable variation for each square in play, previews and the editor. The other locations keep their existing surface details and gold inlay.
+- Keep ground details quieter than objects. Ice and holes replace the surface. Move highlights, editor selections and traffic stripes stay above it. Run `tests/scenery.gd` to check the frame, landings and editor preview.
+
 - **Cascade Pass & Ice Contrast Rule**: `SURFACES["snow"]` uses alpine lavender-slate (`#f3f5fc` / `#cfd7eb`) so cyan Thin Ice (`#71d2ef` / `#5cb7e8`) reads unmistakably. On snow boards and any icy tile, legal landing highlights switch from aqua (`#89e6f4`) to **warm amber-gold** (`#ffe066` fill / `#ffda5268` ice tint) with `#7c3b15` / `#fffdf0` corners and `#6c3413` paws—eliminating cyan-on-cyan-on-cyan overlap.
 - **Alki Beach Contrast Rule**: `SURFACES["alki"]` uses bright sunlit sand (`#fff3cc` / `#e0c694`) so tan sandcastles, grey rocks, and orange Bark charms pop cleanly.
 - **Continuous Turing Ground Halo**: On idle turns in live play, a subtle pulsing warm ivory halo sits under Turing's paws so players locate him in < 100 ms even on crowded 8×8 boards; selecting Turing transitions it to a crisp aqua (or gold on snow) contact ring.

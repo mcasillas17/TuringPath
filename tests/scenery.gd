@@ -23,6 +23,42 @@ func capture() -> Image:
 func cell(image: Image, tile: int) -> Image:
 	return image.get_region(Rect2i(Vector2i(board.cell_center(tile))-Vector2i(48,48),Vector2i(96,96)))
 
+func check_ground() -> void:
+	# Render the same two destinations on every surface. Tapping Turing must
+	# replace the decorative material and leave the ice underneath its tint.
+	var level := {"size":4,"place":"home","extra":1,
+		"boards":[{"start":12,"goal":3,"balls":[],"blocked":[],"items":{10:"ice2"}}]}
+	var plain_target := PackedByteArray()
+	var ice_target := PackedByteArray()
+	for place in ["redmond", "home", "park", "xochimilco"]:
+		level.place = place
+		board.setup(level, 8)
+		var rest := await capture()
+		var ground := cell(rest, 5).get_data()
+		if place != "redmond":
+			# Both strip orientations must be textured. A transposed destination
+			# with the width and height already swapped leaves the sides blank.
+			var corner := Vector2i(board.grid().position)
+			for axis in [Vector2i.RIGHT, Vector2i.DOWN]:
+				var shades := {}
+				var origin := corner - Vector2i(axis.y, axis.x) * 6
+				for step in int(board.grid().size.x):
+					shades[rest.get_pixelv(origin + axis * step)] = true
+				check(shades.size() > 1, "Painted frame along %s in %s" % [axis, place])
+			check(ground != cell(rest, 7).get_data(), "Same-color squares vary in " + place)
+		board.tap(12)
+		var selected := await capture()
+		if place == "redmond":
+			plain_target = cell(selected, 5).get_data()
+			ice_target = cell(selected, 10).get_data()
+			check(plain_target != ground and ice_target != cell(rest, 10).get_data(), "Visible landing cues")
+		check(cell(selected, 5).get_data() == plain_target, "Consistent normal landing in " + place)
+		check(cell(selected, 10).get_data() == ice_target, "Consistent icy landing in " + place)
+		board.tap(12)
+		check(cell(await capture(), 5).get_data() == ground, "Deselect restores the same square in " + place)
+		board.setup(level, 8, 0)
+		check(cell(await capture(), 5).get_data() == ground, "Editor matches play in " + place)
+
 func check_flight() -> void:
 	var level := {"title":"Blue first","size":4,"extra":1,"place":"park",
 		"boards":[{"start":12,"goal":7,"balls":[8,5],"blocked":[]}]}
@@ -208,21 +244,23 @@ func test() -> void:
 	surface.add_child(board)
 	board.size = Vector2(520,520)
 	board.set_process(false)
-	# Pairs on the same checkerboard color so the tile itself cannot fool us.
+	await check_ground()
+	# Compare the prop centers so variations in the ground cannot fool us.
+	var center := Rect2i(36,36,24,24)
 	var floor_data := {"start":12,"goal":7,"balls":[0,2,5,8,10,13],"blocked":[1,3,4,6],"items":{9:"rock",11:"rock"}}
 	var design := {"title":"Dog toys","size":4,"extra":1,"place":"home","boards":[floor_data]}
 	for place in ["home","snow","park"]:
 		design.place = place
 		board.setup(design,25)
 		var start := await capture()
-		check(cell(start,1).get_data() != cell(start,3).get_data(),"Distinct obstacles for "+place)
-		check(cell(start,9).get_data() != cell(start,11).get_data(),"Rock variations for "+place)
+		check(cell(start,1).get_region(center).get_data() != cell(start,3).get_region(center).get_data(),"Distinct obstacles for "+place)
+		check(cell(start,9).get_region(center).get_data() != cell(start,11).get_region(center).get_data(),"Rock variations for "+place)
 		board.setup(design,25,0)
 		var preview := await capture()
 		check(cell(start,1).get_data() == cell(preview,1).get_data(),"Editor and play show the same style")
 	board.setup(design,25)
 	var rest := await capture()
-	check(cell(rest,0).get_data() != cell(rest,2).get_data(),"Two distinguishable balls")
+	check(cell(rest,0).get_region(center).get_data() != cell(rest,2).get_region(center).get_data(),"Two distinguishable balls")
 	var before := board.run.state
 	var moving := {}
 	for tick in 52:
