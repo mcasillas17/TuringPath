@@ -8,6 +8,7 @@ extends "res://game/illustration.gd"
 ## Skips redraws during idle plant sway and actor animation ticks.
 const Places := preload("res://game/places.gd")
 const Rules := preload("res://core/rules.gd")
+const GroundArt := preload("res://game/ground_art.gd")
 const FieldArt := preload("res://game/field_art.gd")
 const SANS_BOLD := preload("res://art/type/Nunito-Bold.ttf")
 
@@ -57,23 +58,26 @@ func _draw() -> void:
 	var tile_count := side * side
 	var cell_size := Vector2.ONE * d
 	var half_line := line * 0.5
-	# Pass 1: Sculpted frame & GL-batched tile surfaces (untextured fills, icy batch, bevels/borders).
-	_draw_frame(g, edge, colors)
+	# Keep the place texture, ice sprites and overlays in separate batches.
+	var ground := GroundArt.sheet(board.design.place, colors)
+	_draw_frame(g, edge, colors, ground)
 	var icy_tiles: Array[int] = []
 	for tile in tile_count:
-		var c := g.position + Vector2((tile % side) + 0.5, floori(float(tile) / side) + 0.5) * d
+		var col := tile % side
+		var row := floori(float(tile) / side)
+		var c := g.position + Vector2(col + 0.5, row + 0.5) * d
 		var r := centered(c, cell_size).grow(-half_line)
 		var kind: String = items.get(tile, "")
 		if kind in ["ice1", "ice2", "ice3", "hole"]:
 			icy_tiles.append(tile)
 			continue
-		var alt := (tile % side + floori(float(tile) / side)) % 2 == 1
-		var swapping: bool = board.editing and tile == board.swap_from
-		var is_legal := legal_set.has(tile)
-		var fill: Color = (Color("#ffe066") if snow else Color("#89e6f4")) if (is_legal or swapping) else colors[int(alt)]
-		box(r, fill)
-		if kind.is_empty() and not reserved.has(tile) and not is_legal and not swapping:
-			_draw_ground_detail(r, tile + seed, board.design.place)
+		var alt := (col + row) % 2 == 1
+		if ground:
+			draw_texture_rect_region(ground, r, GroundArt.tile_region(col, row, seed, alt))
+		else:
+			box(r, colors[int(alt)])
+			if kind.is_empty() and not reserved.has(tile):
+				_draw_ground_detail(r, tile + seed, board.design.place)
 	if not icy_tiles.is_empty():
 		for tile: int in icy_tiles:
 			var c := g.position + Vector2((tile % side) + 0.5, floori(float(tile) / side) + 0.5) * d
@@ -86,8 +90,9 @@ func _draw() -> void:
 		var is_legal := legal_set.has(tile)
 		var icy: bool = items.get(tile, "") in ["ice1", "ice2", "ice3", "hole"]
 		var gold_hl: bool = snow or icy
-		if (is_legal or swapping) and icy:
-			box(r, Color("ffda5268"))
+		if is_legal or swapping:
+			var fill := Color("#ffe066") if snow else Color("#89e6f4")
+			box(r, Color("ffda5268") if icy else fill)
 		if board.immersive and tile == dog and board._land_bounce > 0 and board.ambient_motion:
 			var press := sin((board._land_bounce / 0.18) * PI)
 			box(Rect2(r.position, Vector2(r.size.x, line * 2.5)), Color(0.12, 0.08, 0.14, 0.24 * press))
@@ -116,13 +121,17 @@ func _draw() -> void:
 		draw_set_transform(Vector2.ZERO)
 	var _unused := plans
 
-func _draw_frame(g: Rect2, edge: float, colors: Array) -> void:
+func _draw_frame(g: Rect2, edge: float, colors: Array, ground: Texture2D) -> void:
 	var px := maxf(1, roundf(edge * 0.24))
 	var slab := Rect2(g.position, g.size + Vector2(0, edge * 0.55))
 	box(Rect2(slab.position + Vector2(0, 4 * px), slab.size).grow(edge + 4 * px), Color("150f242c"))
 	box(Rect2(slab.position + Vector2(0, 2 * px), slab.size).grow(edge + 2 * px), Color("1b142958"))
 	box(slab.grow(edge + 2 * px), INK)
 	box(slab.grow(edge), colors[3].darkened(0.28))
+	if ground:
+		box(g, colors[2])
+		GroundArt.draw_trim(self, ground, g, edge + px)
+		return
 	box(g.grow(edge), colors[3])
 	box(Rect2(g.position - Vector2(edge, edge), Vector2(g.size.x + edge * 2, maxf(2, edge * 0.26))), colors[3].lightened(0.28))
 	box(g.grow(edge * 0.70), RIM)
@@ -137,9 +146,7 @@ func _draw_frame(g: Rect2, edge: float, colors: Array) -> void:
 
 func _draw_ground_detail(r: Rect2, pattern: int, place: String) -> void:
 	var unit := maxf(1, roundf(r.size.x / 38.0))
-	if place == "home":
-		box(Rect2(r.position.x + unit, r.position.y + r.size.y * 0.48, r.size.x - unit * 2, unit), Color("8d4b261c"))
-	elif place in ["san_angel", "coyoacan", "museo", "redmond", "seattle"]:
+	if place in ["san_angel", "coyoacan", "museo", "redmond", "seattle"]:
 		var seam_x := r.position.x + r.size.x * (0.35 if pattern % 2 == 0 else 0.65)
 		box(Rect2(seam_x, r.position.y + unit * 2, unit, r.size.y * 0.42), Color("54393b1a"))
 	if pattern % 5 in [0, 1]:
@@ -147,7 +154,7 @@ func _draw_ground_detail(r: Rect2, pattern: int, place: String) -> void:
 	var p := (r.position + r.size * Vector2(0.14 if pattern % 3 == 1 else 0.72, 0.72 if pattern % 4 == 0 else 0.16)).round()
 	var light := Color("fffde961")
 	match place:
-		"home", "san_angel", "coyoacan", "museo", "seattle", "redmond":
+		"san_angel", "coyoacan", "museo", "seattle", "redmond":
 			box(Rect2(p, Vector2(5, 1) * unit), light)
 			box(Rect2(p + Vector2(-2, 2) * unit, Vector2(3, 1) * unit), Color("823e371e"))
 		"alki", "snow":
