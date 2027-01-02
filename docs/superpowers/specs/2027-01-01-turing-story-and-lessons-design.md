@@ -68,6 +68,36 @@ Use the existing red plane and clouds between pages. Tapping to skip the plane s
 
 On the next two tours that bring us to Xochimilco, use a single arrival line each. “He remembered exactly where we'd seen the duck.” Then “This time, I was the one who spotted it first.” When all 840 walks are complete, let the existing Journal close the loop with “Back home, I took off my shoes. Turing brought me his ball.”
 
+### La foto familiar · A day in Coyoacán
+
+Proposed family episode for Walks 141–145. Papá grills steaks and chicken, loves ranchera music and often forgets his reading glasses. Mamá loves taking pictures and often misplaces her phone. My brother loves collecting creatures and Formula 1. The day below is a fictional visit built around those details.
+
+**Meeting the family.** On entering any of the five walks for the first time, show one short welcome in the Journal style. Keep it available alongside the photo afterward.
+
+> Turing met my family and offered them his most prized possession.
+>
+> Three seconds later, he wanted them to throw it.
+
+| Walk | Family moment | What Turing does |
+| --- | --- | --- |
+| 141 · Tamales for breakfast | We meet at the mercado. Turing promptly rolls his ball under a stall. | Fetch the ball and reach the basket. Keep the first tamalero bike lesson clear. |
+| 142 · Around the plaza | “Papá checked his shirt pocket. ‘¿Y mis lentes?’ Then he checked the other one. ‘¿Y la lista?’” | Find the reading glasses and shopping list in either order. Return to Papá’s market bag. |
+| 143 · An eager customer | My brother sets up the **Gran Premio del Ajolote**. A little pink axolotl in a racing helmet waves from the sidelines. | Land in the existing hoop and reach the checkered flag. Keep the relaxed move budget. There’s no stopwatch. |
+| 144 · The morning rush | My brother has drawn two little racing cards, an axolotl and a hummingbird. A gust sends them down the aisle. | Retrieve both original creature cards and bring them to his album. At the taco stand afterward, Turing gets a tiny dog treat shaped like a taco. One happy lick, no turn spent. |
+| 145 · Market square | “Mamá wanted a photo of all of us. We needed two things. Her phone, and a way to get Turing to look at it.” | Find Mamá’s phone and the tennis ball. Reach the family’s picnic blanket. |
+
+**Back at the grill.** After all five wins, show a single skippable photo sequence. A little radio plays an original ranchera instrumental if music is enabled. Papá turns the steaks and chicken. Mamá props up the phone and sets the timer. Turing watches the grill through the first click. Then my brother holds the tennis ball just above the lens. Turing’s ears lift.
+
+> In the first photo, everyone’s looking at the camera except Turing.
+>
+> In the second, Turing’s looking straight at the camera. We’re all looking at him.
+
+Keep both frames on one Journal page. Tapping the photo flips between them. Make the moment work silently and with static poses. The scene belongs to the whole set, so a player who finishes 145 first can still earn the picture by going back for an earlier walk. Restore it from existing wins without replaying the episode.
+
+**Puzzle continuity.** These five boards already have the right number of pickups or hoops, a bike and a finish. Preserve their geometry, actor routes, solutions, turn limits and campaign IDs. Keep the market stalls on blocked squares and the grill outside the playing area. Use story artwork only on matching campaign designs. Select the displayed pickup by its original slot, even after one item has been collected. Match the objective strip, pickup feedback, return animation, finish, guidance and accessibility labels to the pictured objects. Count only real balls toward ball achievements. Keep the original Fetch rules for movement and the solver.
+
+On the first errand, use one short card with the actual objects and destination. For example, “Land on the glasses and the list in either order. Then jump to Papá’s bag.” Keep current item icons visible on every errand. Never show a second popup just to introduce a new picture for the same rule.
+
 ## Small first-encounter popups
 
 A single, compact card shows a familiar pixel sprite, a short title, a plain-language rule and one thumb-sized **Got it** button. Leave room for a short narrator line or picture bubble. Show exactly what to tap and what changes. Use the real goal sprite. Keep essential instructions visible until dismissed. On narrow screens shorten flavor text first. Show any additional new rules in the same card with **Next** and a page count. Independently track each rule explained, including ones covered together.
@@ -114,4 +144,6 @@ Use the existing Godot player, modal input handling, Field Guide, Journal and tr
 
 Check all 840 walks, Daily variants and saved designs against the lesson list. Test a fresh start, Walk 12 before 11, Walk 85 before the ordinary sheep lesson via a test fixture, a power carried to board two, interrupted cards, an existing profile with gaps, and a cold restart. Test all three trips, skipping the flight, skipping the story, direct entry, visits in a different tour order, older playtest saves, and motion off. Inspect phone, tablet, unfolded and landscape renders. Replay solutions with popups acknowledged to confirm identical outcomes and no extra moves.
 
-This covers story and teaching. Optional solution hints, puzzle changes, new rewards, voice recording and a release are separate decisions.
+For the family episode, check both pickup orders wherever reachable, accurate ball counts, clearing the five walks out of order, reopening the photo, and an older profile with some or all of the five wins. Keep Daily Walk, edited layouts and unrelated walks free of family-specific props.
+
+This covers story and teaching. Optional solution hints, rule changes, new progression rewards, voice recording and a release are separate decisions.
