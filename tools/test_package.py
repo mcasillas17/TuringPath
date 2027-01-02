@@ -1,10 +1,54 @@
-"""Packaging policy tests, using only synthetic client settings."""
+"""Packaging policy tests using synthetic client settings and APKs."""
 import json
 import tempfile
 import unittest
+import zipfile
 from pathlib import Path
 
 from tools import package
+
+
+class ApkTextures(unittest.TestCase):
+    def test_build_tools_must_support_16k_alignment_and_signing(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            sdk = Path(tmp)
+            for version in ("34.0.0", "35.0.1", "36.0.0"):
+                tools = sdk / "build-tools" / version
+                tools.mkdir(parents=True)
+                (tools / "apksigner").touch()
+            (sdk / "build-tools/34.0.0/zipalign").touch()
+            with self.assertRaises(SystemExit):
+                package.find_apk_tools(sdk)
+            usable = sdk / "build-tools/35.0.1"
+            (usable / "zipalign").touch()
+            self.assertEqual(package.find_apk_tools(sdk), (usable / "apksigner", usable / "zipalign"))
+
+    def test_lossless_compression_is_limited_to_imported_textures(self):
+        texture = "assets/.godot/imported/turing-idle.png-abc.etc2.ctex"
+        entries = {
+            texture: (b"ETC2" * 8192, zipfile.ZIP_STORED),
+            "assets/.godot/imported/park.png-abc.etc2.ctex": (b"park" * 80, zipfile.ZIP_DEFLATED),
+            "assets/.godot/imported/door.svg-abc.ctex": (b"door" * 80, zipfile.ZIP_STORED),
+            "assets/other.etc2.ctex": (b"unrelated" * 80, zipfile.ZIP_STORED),
+            "resources.arsc": (b"resources" * 80, zipfile.ZIP_STORED),
+            "lib/arm64-v8a/libgodot_android.so": (b"native" * 80, zipfile.ZIP_STORED),
+            "classes.dex": (b"code" * 80, zipfile.ZIP_DEFLATED),
+        }
+        with tempfile.TemporaryDirectory() as tmp:
+            source, compressed = Path(tmp) / "original.apk", Path(tmp) / "compressed.apk"
+            with zipfile.ZipFile(source, "w") as apk:
+                for name, (data, method) in entries.items():
+                    apk.writestr(name, data, method)
+
+            package.compress_apk_textures(source, compressed)
+
+            self.assertLess(compressed.stat().st_size, source.stat().st_size)
+            with zipfile.ZipFile(compressed) as apk:
+                self.assertEqual(apk.namelist(), list(entries))
+                for name, (data, method) in entries.items():
+                    self.assertEqual(apk.read(name), data, name)
+                    expected = zipfile.ZIP_DEFLATED if name == texture else method
+                    self.assertEqual(apk.getinfo(name).compress_type, expected, name)
 
 
 class SafeStaging(unittest.TestCase):
