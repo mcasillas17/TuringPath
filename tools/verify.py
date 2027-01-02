@@ -10,7 +10,7 @@ ROOT = Path(__file__).resolve().parents[1]
 HEADLESS = """
 check landmarks designs field tower wardrobe progress progression workbench input daily
 journey_rules guide_sweep player layout pacing foley_events cue_sweep foley achievements
-sync_merge architecture profile_migration connected_play journey campaign_input
+sync_merge architecture profile_migration connected_play stories journey campaign_input
 """.split()
 GRAPHICS = "scenery hop board_journey journal walk_ui menus motion trail".split()
 ERROR = re.compile(r"(?:SCRIPT )?ERROR:|^FAIL |ObjectDB instances were leaked", re.M)

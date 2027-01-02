@@ -16,6 +16,7 @@ const GOLD := Color("ffcd45")
 const SPARK := ["    x    ","    x    ","   xxx   ","  xxxxx  ","xxxxxxxxx","  xxxxx  ","   xxx   ","    x    ","    x    "]
 const HEART := [" xx   xx ","xxxxxxxxx","xxxxxxxxx"," xxxxxxx ","  xxxxx  ","   xxx   ","    x    "]
 var place_key := "park"
+var backdrop_key := ""
 var level_title := ""
 var detail := ""
 var author := ""
@@ -28,7 +29,7 @@ func _draw() -> void:
 	airmail()
 	var photo := Rect2(32,32,800,710)
 	box(photo.grow(6),INK)
-	Places.backdrop(self,photo,place_key,0.36)
+	Places.backdrop(self,photo,backdrop_key if backdrop_key in Places.CITY else place_key,0.36)
 	deck()
 	sitting(Vector2(433,431),488,3)
 	for p in [Vector2(151,328),Vector2(673,521),Vector2(616,196),Vector2(212,488)]:
@@ -41,7 +42,7 @@ func _draw() -> void:
 		box(Rect2(p-Vector2(13,10),Vector2(9,5)),CREAM)
 	wordmark()
 	postage()
-	ribbon(Places.name_of(place_key))
+	ribbon(Places.name_of(backdrop_key if backdrop_key in Places.CITY else place_key))
 	var credit := author.strip_edges()
 	var offset := 23 if credit.is_empty() else 0
 	var title := level_title.strip_edges()
@@ -142,8 +143,9 @@ func deck() -> void:
 			box(Rect2(x,y+10,6,6),PAPER)
 	# Two little arrangements frame the subject without covering the print.
 	for i in 2:
-		var planted: bool = place_key in ["home","redmond","seattle","san_angel","museo","coyoacan"]
-		var style := (2-i) if planted else (i*2)
+		var planted := place_key in GardenArt.POTTED
+		var location := backdrop_key if backdrop_key in ["bellas_artes","reforma"] else place_key
+		var style := GardenArt.style_for(location,(2-i) if planted else (i*2))
 		var flower := GardenArt.sprite("block" if planted else "bush",style,0)
 		var p := Vector2(123 if i==0 else 741,586)
 		shadow(p+Vector2.DOWN*69,67,0.25)

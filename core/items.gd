@@ -6,6 +6,7 @@ extends RefCounted
 ## without moving an actor or consuming a pickup on another branch.
 const POCKET := -1
 const POWERS := ["dash","diagonal","bark"]
+const TREATS := ["steak","chicken"]
 const TUNNELS := ["tunnel_a","tunnel_b"]
 const TERRAIN := ["gate","plate","ice1","ice2","ice3","rock","sheep","pen","dig","hoop"]
 const DIRECTIONS := ["e","s","w","n"]
@@ -17,7 +18,7 @@ const MAX_BALLS := 6
 const RINGS := ["large","medium","small"]
 
 static func valid(kind: String) -> bool:
-	if kind in POWERS or kind in TERRAIN or kind in TUNNELS:
+	if kind in POWERS or kind in TREATS or kind in TERRAIN or kind in TUNNELS:
 		return true
 	var family := kind.get_slice("_",0)
 	return (family in TRAFFIC or family in ["mud","roam"]) and kind.get_slice_count("_")==2 and kind.get_slice("_",1) in DIRECTIONS
@@ -254,7 +255,7 @@ static func after(board: Dictionary, before: Dictionary, plans: Dictionary, side
 	var bark := bark_target >= 0
 	var pickup: String = "" if bark else before.get(dest,"")
 	var inv_change: bool = not spent.is_empty() or pickup in POWERS
-	var tile_change: bool = (bark and before.get(bark_target,"") == "rock") or (not bark and (pickup == "dig" or pickup == "hoop" or pickup.begins_with("ice")))
+	var tile_change: bool = (bark and before.get(bark_target,"") == "rock") or (not bark and (pickup == "dig" or pickup == "hoop" or pickup in TREATS or pickup.begins_with("ice")))
 	if not inv_change and not tile_change and (bark or plans.is_empty()) and not _has_sheep(before):
 		return before
 	var items := before.duplicate()
@@ -275,7 +276,7 @@ static func after(board: Dictionary, before: Dictionary, plans: Dictionary, side
 		if tile_change:
 			if pickup=="dig":
 				items[dest] = "pit"
-			elif pickup=="hoop":
+			elif pickup=="hoop" or pickup in TREATS:
 				items.erase(dest)
 			elif pickup.begins_with("ice"):
 				var uses := pickup.right(1).to_int()

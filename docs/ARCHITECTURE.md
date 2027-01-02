@@ -97,7 +97,7 @@ Metadata previously scattered across hardcoded dictionaries is unified into type
 - `LandmarkData` (`data/landmark_data.gd`): Place, display name, normalized map anchor, visit tier, and ordering.
 - `LessonData` (`data/lesson_data.gd`): Field guide key, heading, and wrapped lines.
 - `AreaMapData` (`data/area_map_data.gd`): Subworld ID, display name, texture key, chapter slot range, water glints, ferry `piers`, and native `Curve2D` `road_curves`.
-- `ContentRegistry` (`data/content_registry.gd` → baked `res://data/content_registry.tres`): Indexed lookup container with `validate() -> PackedStringArray` asserting all 16 places, 16 bandanas, 87 landmarks, 21 lessons, 7 subworld areas, valid `Curve2D` roads, and resident textures.
+- `ContentRegistry` (`data/content_registry.gd` → baked `res://data/content_registry.tres`): Indexed lookup container with `validate() -> PackedStringArray` asserting all 16 places, 16 bandanas, 87 landmarks, 24 lessons, 7 subworld areas, valid `Curve2D` roads, and resident textures.
 
 **Mobile export invariant**: `data/content_registry.gd` must never `preload` editor-only scripts (`game/workbench.gd`, `game/wardrobe.gd`, `game/interface.gd`) because Android/iOS presets exclude them in `export_presets.cfg`.
 
@@ -172,4 +172,4 @@ godot --headless --script res://tools/bake_atlases.gd
   `{".gd", ".uid", ".tscn", ".tres", ".res", ".gdshader", ".import", ".svg", ".png", ".ttf", ".wav", ".ogg"}`
   while excluding dev/reference art (`EXCLUDED_ART`), tests, tools, and editor plugins (except the selected native plugin for an explicit `--connected` build).
 - `export_presets.cfg` uses `export_filter="all_resources"`, automatically packing all `.tscn`, `.tres`, `.gdshader`, `.gd`, and `.uid` assets not listed in `exclude_filter`.
-- Verification runs `tools/package.py` staging checks, `godot --headless --import`, all 26 headless suites (including `tests/architecture.gd`, `tests/achievements.gd`, `tests/sync_merge.gd`, `tests/journey.gd`, and 60fps `tests/campaign_input.gd`), all 8 graphical suites (`scenery`, `hop`, `board_journey`, `journal`, `walk_ui`, `menus`, `motion`, `trail`), and a `main.tscn` Autoload boot smoke check.
+- Verification runs `tools/package.py` staging checks, `godot --headless --import`, all 27 headless suites (including `tests/architecture.gd`, `tests/achievements.gd`, `tests/sync_merge.gd`, `tests/journey.gd`, and 60fps `tests/campaign_input.gd`), all 8 graphical suites (`scenery`, `hop`, `board_journey`, `journal`, `walk_ui`, `menus`, `motion`, `trail`), and a `main.tscn` Autoload boot smoke check.

@@ -6,36 +6,8 @@ const Daily := preload("res://core/daily.gd")
 const Achievements := preload("res://core/achievements.gd")
 const Foley := preload("res://journey/foley.gd")
 const Rings := preload("res://game/ring_art.gd")
-# A brief cue in the sign introduces new mechanics on first selection.
-const FIRST_JUMP := {
-	11:"Land on the ball to fetch it",
-	21:"Stack red, yellow, then blue",
-	30:"Land inside each hoop",
-	33:"Tunnels link matching letters",
-	36:"Mud slides you one square",
-	40:"A goes to A, B goes to B",
-	41:"Blue trucks move one square",
-	43:"Green trucks move two squares",
-	45:"Dash along a row or column",
-	51:"Use Diagonal once per pickup",
-	53:"Dogs step, then turn right",
-	55:"Scooters go two diagonally",
-	56:"Keep both powers",
-	69:"Choose either power",
-	71:"Dig once, then avoid the hole",
-	75:"Use Bark to break a rock",
-	81:"Land beside a sheep to herd it",
-	85:"Roaming sheep move on their own",
-	88:"Bark scatters the sheep",
-	91:"Keep a sheep on the plate",
-	101:"More cracks, fewer visits",
-	141:"Bikes turn right at obstacles",
-	201:"Both boards share your moves",
-	211:"Keep Dash for board two",
-	212:"Carry Diagonal to board two",
-	261:"Board two changes size",
-	538:"Save a power for board two"
-}
+var family_index := -1
+var walk_backdrop := ""
 const BoardView := preload("res://game/board_view.tscn")
 var board := BoardView.instantiate() as PuzzleBoard
 var audio := Foley.new()
@@ -95,13 +67,14 @@ func retry() -> void:
 	begin_attempt(false)
 
 func begin_attempt(arriving: bool) -> void:
+	walk_backdrop=Places.walk_scenery(course,selected+1 if day.is_empty() else 0)
 	if screen=="walk":
 		notice_time=0
 	reward=""
 	first_memory=false
 	dead_state_reason=""
 	board.setup(course,limit)
-	board.outfit=book.outfit_for(course.place)
+	board.outfit=current_outfit(course.place)
 	collect_feedback()
 	goto("walk")
 	entering=arriving
@@ -123,7 +96,9 @@ func layout_board() -> void:
 		return
 	# Keep the board fixed when a power appears or an attempt ends.
 	var w := minf(424,size.y-304)
-	var top := 164.0+maxf(0.0,size.y-w-304)*0.57
+	var scenic := walk_backdrop in Places.CITY
+	var spare := maxf(0.0,size.y-w-304)
+	var top := 164.0+(minf(spare,maxf(136.0,spare*0.82)) if scenic else spare*0.57)
 	board.position=Vector2((432-w)/2,roundf(top))
 	board.size=Vector2(w,w)
 
@@ -143,7 +118,6 @@ func confirm_view() -> void:
 	# single unbroken backdrop cleanly around board.get_rect().
 	var vr := view_rect()
 	var br := board.get_rect()
-	var anchor := 0.24 if not spread() else 0.24
 	if board.visible and br.has_area():
 		var top_r := Rect2(vr.position, Vector2(vr.size.x, maxf(0.0, br.position.y - vr.position.y)))
 		var bot_r := Rect2(Vector2(vr.position.x, br.end.y), Vector2(vr.size.x, maxf(0.0, vr.end.y - br.end.y)))
@@ -151,9 +125,9 @@ func confirm_view() -> void:
 		var right_r := Rect2(Vector2(br.end.x, br.position.y), Vector2(maxf(0.0, vr.end.x - br.end.x), br.size.y))
 		for strip in [top_r, bot_r, left_r, right_r]:
 			if strip.has_area():
-				Places.backdrop(self, vr, course.place, anchor, strip)
+				walk_background(strip)
 	else:
-		scenery(course.place,0.24)
+		walk_background()
 	box(vr,Color("1510269c"))
 	var center := Vector2(216,size.y*0.5)
 	var r := centered(center,Vector2(388,332)*(0.96+0.04*settle(0.18)))
@@ -244,7 +218,7 @@ func check_dead_state(entered_b2: bool) -> void:
 		dead_state_reason="No loose sheep left"
 		return
 	if entered_b2:
-		var left := limit-run.turns
+		var left := run.limit-run.turns
 		if Solver.min_moves_from(course,run.state,run.items,left)==-1:
 			dead_state_reason="Not enough moves for Board 2"
 			return
@@ -271,16 +245,31 @@ func goal_items() -> Array:
 		goals.append({"kind":key,"done":counts[key]-left,"total":counts[key]})
 	return goals
 
+func pickups() -> Array:
+	return course.boards[board.floor_id].get("errands", [])
+
 func collect_feedback() -> void:
 	var goals := goal_items()
 	last_pickup=""
 	if observed_run==board.run and board.floor_id==previous_board:
+		if board.run.last_treat:
+			last_pickup="+1 move!"
 		for i in goals.size():
 			var g: Dictionary=goals[i]
 			if g.done>previous_goals[i].done:
 				match g.kind:
 					"rings": last_pickup=["Red ring stacked","Yellow ring stacked","Tower complete!"][g.done-1]
-					"balls": last_pickup="Ball collected!"
+					"balls":
+						last_pickup="Ball collected!"
+						var slot: int = course.boards[board.floor_id].balls.find(board.run.state.y)
+						if slot >= 0 and slot < pickups().size():
+							var key: String=pickups()[slot]
+							if key.begins_with("garage"):
+								last_pickup="Car %s parked!"%key.right(1)
+							elif key.begins_with("arch"):
+								last_pickup="Gate %s!"%key.right(1)
+							else:
+								last_pickup="Found the %s!" % ErrandArt.NAMES[key]
 					"hoop": last_pickup="Through the hoop!"
 					"pen": last_pickup="Sheep in the pen!"
 					"dig": last_pickup="Found a bone!"
@@ -307,10 +296,12 @@ func finish_icon(center: Vector2, d: float) -> void:
 		"sign": mounted(FieldArt.icon("sign",floori(tick/5.0)%2),center,d)
 		"basket":
 			var total: int=course.boards[board.floor_id].balls.size()
-			FetchArt.draw_basket(self,centered(center.round(),Vector2.ONE*d),(1<<total)-1,total,tick)
+			FetchArt.draw_basket(self,centered(center.round(),Vector2.ONE*d),(1<<total)-1,total,tick,pickups())
 		_: item(finish_kind(),center,d,0,tick)
 
 func learning() -> bool:
+	if family_index >= 0:
+		return false
 	return selected<2 if day.is_empty() else complete.is_empty()
 
 # The ticket always carries the objective. Reserve the sign for the title,
@@ -325,8 +316,6 @@ func walk_cue() -> String:
 	if board.selected:
 		if learning():
 			return "Two, then one across"
-		if board.run.turns==0 and day.is_empty() and FIRST_JUMP.has(selected+1) and course==book.originals[selected]:
-			return FIRST_JUMP[selected+1]
 		if board.run.targets().is_empty() and not board.run.powers().is_empty():
 			return "Choose a power"
 	elif not last_pickup.is_empty():
@@ -363,6 +352,8 @@ func walk_heading(height: float) -> void:
 	button(Rect2(316,cy-24,48,48),"","guide" if loss else "help",guide.bind("lost" if loss else "walk",course,board.floor_id,board.run),CREAM,"help")
 	square(398,cy,"sound" if audio.enabled else "quiet",view_requested.emit.bind("sound"))
 	var tag := "Walk %d"%(selected+1) if day.is_empty() else "Daily Walk  •  "+day
+	if family_index >= 0:
+		tag = "Family walk %d" % (family_index+1)
 	if course.boards.size()>1:
 		tag+="   •   Board %d/2"%(board.floor_id+1)
 	elif day.is_empty():
@@ -382,7 +373,7 @@ func walk_heading(height: float) -> void:
 	lettering(course.title if cue.is_empty() else cue,Vector2(x,y+13),35 if panel_h>=76 else 31,panel_w-24,WHITE)
 
 func draw_moves(x: float, y: float, width: float) -> void:
-	var left := limit-board.run.turns
+	var left := board.run.limit-board.run.turns
 	var color: Color=ROSE[0] if left<=2 or not dead_state_reason.is_empty() else DEEP
 	if width<118:
 		lettering(str(left),Vector2(x,y-10),44,width-6,color)
@@ -407,6 +398,25 @@ func ring_slots(x: float, y: float, width: float, done: int) -> void:
 			glyph("next",at+Vector2(gap*0.54,0),0.95,PLUM)
 
 func task_counter(g: Dictionary, x: float, y: float, w: float, tall: bool) -> void:
+	if g.kind=="balls" and not pickups().is_empty():
+		var mode: String=course.boards[board.floor_id].get("race","")
+		var label_text: String="Find" if g.done<g.total else "Found!"
+		if mode=="lap":
+			label_text="Gate %d next"%(g.done+1) if g.done<g.total else "Reach the flag"
+		elif mode=="pit":
+			label_text="Find a car" if g.done<g.total else "Reach the flag"
+			if g.done%2:
+				for slot in range(1,g.total,2):
+					if board.run.state.z & (1<<slot) and Rules.race_target(mode,board.run.state.z,slot):
+						label_text="Park car %d"%((slot+1)/2)
+		small(label_text,x,y-17,16,w-8,DEEP)
+		var gap := minf(43.0,(w-10)/pickups().size())
+		for i in pickups().size():
+			var at := Vector2(x+(i-(pickups().size()-1)*0.5)*gap,y+14)
+			mounted(ErrandArt.icon(pickups()[i]),at,minf(34.0,gap-2))
+			if not (board.run.state.z & (1<<i)):
+				glyph("check",at+Vector2(13,6),1.2,EMERALD)
+		return
 	var label: String=GOAL_LABELS[g.kind]
 	if g.kind=="balls" and board.run.rings_left()>0 and w>=145:
 		label="Fetch anytime"
@@ -573,12 +583,43 @@ func walk_view() -> void:
 	else:
 		draw_playfield()
 
+func walk_background(clip := Rect2()) -> void:
+	var vr := view_rect()
+	var key: String=walk_backdrop if not walk_backdrop.is_empty() else course.place
+	var bounds := vr.intersection(clip) if clip.has_area() else vr
+	if not bounds.has_area():
+		return
+	# Keep the skyline clear of the header. The foreground runs underneath
+	# the grid, so neither piece needs to be stretched to a portrait aspect.
+	# A short window cannot fit the full market sign above the move panel.
+	var top := 102.0 if key=="pike_place" else 96.0
+	var room := board.position.y-86-top
+	var required := vr.size.x*0.25 if key=="pike_place" else 68.0
+	if spread() or key not in Places.CITY or room<required or vr.size.x>=554:
+		var margin := board.position.x-vr.position.x
+		if spread() and key=="reforma":
+			# Frame the column between the board and controls in landscape.
+			vr=vr.grow_side(SIDE_LEFT,vr.size.x*0.065)
+		Places.backdrop(self,vr,key,0.24,bounds,margin)
+		return
+	var split := board.position.y+6
+	var header := Rect2(vr.position,Vector2(vr.size.x,top-vr.position.y)).intersection(bounds)
+	if header.has_area():
+		box(header,SPRUCE)
+	var sky := Rect2(vr.position.x,top,vr.size.x,split-top)
+	var upper := sky.intersection(bounds)
+	if upper.has_area():
+		Places.backdrop(self,sky,key,0.22 if key=="reforma" else 0.0,upper)
+	var lower := Rect2(vr.position.x,split,vr.size.x,vr.end.y-split).intersection(bounds)
+	if lower.has_area():
+		Places.backdrop(self,vr,key,1.0,lower)
+
 func draw_playfield() -> void:
 	var goals := goal_items()
 	var loss := screen=="lost"
 	# Draw right up to the glass. Only interactive elements need to stay
 	# below the camera inset. The grid stays fixed when a power is picked up.
-	scenery(course.place,0.24)
+	walk_background()
 	warm_vignette(view_rect(), 0.24)
 	if spread():
 		spread_playfield(goals,loss)
@@ -648,7 +689,7 @@ func route_diagram(y: float, height: float) -> void:
 
 func crossing_view() -> void:
 	if spread():
-		scenery(course.place)
+		scenery(walk_backdrop)
 		box(view_rect(),Color("1e213895"))
 		plaque(Rect2(board.position,board.size).grow(6),GOLD)
 		var panel := centered(Vector2(216,size.y*0.5),Vector2(338,181))
@@ -667,11 +708,16 @@ func retry_detail(goals: Array) -> String:
 	for g: Dictionary in goals:
 		var n: int=g.total-g.done
 		if n>0:
+			if g.kind=="balls" and not pickups().is_empty():
+				for i in pickups().size():
+					if board.run.state.z & (1<<i):
+						outstanding.append(ErrandArt.NAMES[pickups()[i]])
+				continue
 			var noun: String=GOAL_NAMES[g.kind]
 			outstanding.append("%d %s%s"%[n,noun,"s" if n!=1 else ""])
 	if outstanding.is_empty():
 		if finish_kind()=="basket":
-			return "Bring the balls back to the basket."
+			return "Return to the basket."
 		return finish_text()+" to finish."
 	return ", ".join(outstanding)+" left"
 
@@ -680,7 +726,7 @@ func retry_panel(top: float, height: float, goals: Array, paper := false) -> voi
 	var start := top+(height-room)*0.5
 	var second := board.floor_id>0
 	var ink := DEEP if paper else WHITE
-	var reason := "Out of moves" if board.run.turns>=limit else "No landings left"
+	var reason := "Out of moves" if board.run.turns>=board.run.limit else "No landings left"
 	var y := start+clampf(room*0.17,20,49)
 	lettering(reason,Vector2(216,y),39 if room>170 else 32,387,ink)
 	y+=minf(room*0.18,36)
@@ -694,5 +740,7 @@ func retry_panel(top: float, height: float, goals: Array, paper := false) -> voi
 
 
 func walk_place_name() -> String:
+	if walk_backdrop in Places.CITY:
+		return Places.name_of(walk_backdrop)
 	var catalog := get_node_or_null("/root/AppCatalog") if is_inside_tree() else null
 	return catalog.place_name(course.place) if catalog else Places.name_of(course.place)

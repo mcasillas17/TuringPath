@@ -19,9 +19,23 @@ const POTS := [
 	["713534","af452a","ee7542","ffb263"],
 	["1d4160","106778","23a7a0","8be5cc"],
 	["733b3a","cc6729","efa42b","ffdf77"],
-	["533663","804085","bf72bb","fab0c7"]
+	["533663","804085","bf72bb","fab0c7"],
+	["172f52","24528a","518bc1","a1dcff"],
+	["733b3a","cc6729","efa42b","ffdf77"]
 ]
 static var _cache := {}
+
+# Keep flowering pots for homes and gardens. Downtown streets and the
+# waterfront use evergreen foliage, including in the guide and postcards.
+const POTTED := ["home","redmond","seattle","san_angel","museo","coyoacan"]
+const GREEN_POTS := [0,1,4,5]
+
+static func style_for(place: String, style: int) -> int:
+	if place in ["seattle","redmond","museo","reforma","bellas_artes"]:
+		return GREEN_POTS[style]
+	if place not in ["park","home","xochimilco","san_angel","coyoacan"]:
+		return [1,3][style%2]
+	return style
 
 static func sprite(kind: String, style: int, phase: int) -> Texture2D:
 	var key := [kind,style,phase]
@@ -164,6 +178,23 @@ func houseplant(style: int, phase: int) -> void:
 			flower(20+drift,7,2)
 			flower(29+tip,13,2)
 			leaf(base,Vector2(12,15),3,0)
+		4: # A fan of cool blue-green agave leaves.
+			for p in [Vector2(4+tip,15),Vector2(36+tip,15),Vector2(8+tip,7),Vector2(32+tip,7),Vector2(20+drift,2)]:
+				leaf(base,p,3.8,2)
+			leaf(base,Vector2(15+tip,12),3,1)
+			leaf(base,Vector2(25+tip,12),3,1)
+		5: # A small evergreen. Keep the lower boughs close to the pot.
+			for row in 3:
+				var x: int = 20+[tip,tip,drift][row]
+				var y := 20-row*6
+				var radius := 14-row*3
+				for dy in 10:
+					var half := roundi(radius*(1.0-dy/10.0))
+					box(x-half-1,y-dy,half*2+3,1,INK)
+					box(x-half,y-dy,half*2+1,1,"185745" if dy<2 else "22845c")
+					box(x-half,y-dy,half+1,1,"359d63")
+					box(x-half,y-dy,2,1,"87cf61")
+				stamp(x-5,y-4,[" x  xx  ","xx  x   ","       x"],"aada65")
 	var pot: Array = POTS[style]
 	for y in range(25,39):
 		var side := 9+floori((y-25)*0.24)

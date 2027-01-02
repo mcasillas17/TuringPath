@@ -14,10 +14,10 @@ List only the targets you need. If the standard templates are already installed,
 
 ## Android phone playtests
 
-To keep progress between builds, use the dedicated **Turing Path Playtest** app. Build it with the same key and increase the build number for each update. GitHub Android beta 2 uses Playtest build 13. [Android 1.1.0-debug](RELEASES.md#public-android-debug-apks) uses build 14. Use 15 or higher for subsequent builds. The original debug beta has a different app ID and a disposable signing key. Leave it installed to retain its separate save.
+To keep progress between builds, use the dedicated **Turing Path Playtest** app. Build it with the same key and increase the build number for each update. GitHub Android beta 2 uses Playtest build 13. Android 1.1.0-debug uses build 14 and [Android 1.2.0-debug](RELEASES.md#public-android-debug-apks) uses build 15. Use 16 or higher for subsequent builds. The original debug beta has a different app ID and a disposable signing key. Leave it installed to retain its separate save.
 
 ```sh
-python3 tools/package.py android --android-playtest 15 \
+python3 tools/package.py android --android-playtest 16 \
   --templates "$HOME/Downloads/Godot_v4.7.2-stable_export_templates.tpz" \
   --output exports/phone
 ```

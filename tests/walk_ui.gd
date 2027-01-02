@@ -23,6 +23,7 @@ var folder := "user://walk-ui-%d"%Time.get_ticks_usec()
 var errors := 0
 
 func _initialize() -> void:
+	app.introductions=false # Returning player. See stories and campaign_input for first visits.
 	call_deferred("check_walk")
 
 func check(ok: bool, label: String) -> void:
@@ -109,17 +110,26 @@ func check_walk() -> void:
 		await inspect()
 		check("Two, then one across" in app.captions,"Explain the first jump in the sign")
 		app.route_index=68
+		app.introductions=true
+		if app.profile.has_section_key("lessons","inventory"):
+			app.profile.erase_section_key("lessons","inventory")
 		app.start_level(68)
 		await inspect()
-		check(app.FIRST_JUMP[69] not in app.captions,"Tip waits for selection")
+		var showed_inventory := false
+		while app.screen=="story":
+			showed_inventory=showed_inventory or "Carry powers" in app.captions
+			app.turn_story()
+			await inspect()
+		check(showed_inventory,"Power collection tip before selection")
+		app.introductions=false
 		app.board.tap(app.board.run.state.y)
 		await inspect()
-		check(app.FIRST_JUMP[69] in app.captions,"Power collection tip")
+		check("Carry powers" not in app.captions,"No repeated tip on selection")
 		app.board.tap(app.board.run.targets()[0])
 		app.board.advance_time(2.0)
 		app.board.tap(app.board.run.state.y)
 		await inspect()
-		check(app.FIRST_JUMP[69] not in app.captions,"Regular guidance after the first move")
+		check("Carry powers" not in app.captions,"Regular guidance after the first move")
 		app.route_index=94
 		app.start_level(94)
 		await inspect()

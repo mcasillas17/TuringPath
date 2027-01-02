@@ -4,12 +4,14 @@ extends "res://journey/canvas.gd"
 const Transit := preload("res://journey/transit.gd")
 const Designs := preload("res://core/designs.gd")
 const Catalog := Designs.Catalog
+const Family := preload("res://core/family_walks.gd")
 const Rules := Designs.Rules
 const Solver := Designs.Solver
 const Items := Rules.Items
 const TOURS := ["First walks","Side by side","Grand tour"]
 const TOUR_RANGES := ["1–200","201–520","521–840"]
 const FRONTIER := 3
+var racing_set := false
 var book: Designs
 var chapters: Array[Dictionary] = []
 var complete := {}
@@ -84,6 +86,7 @@ func load_campaign() -> void:
 	if profile_path == "user://trail.cfg":
 		profile_path = book.save_repo.trail_path
 	book.save_repo.restore_trail(profile, profile_path)
+	racing_set=race_unlocked() and profile.get_value("family","racing_set",false)==true
 	if not book.save_repo.last_error.is_empty():
 		say("Couldn’t load your travel journal.")
 	chapters.clear()
@@ -96,6 +99,20 @@ func load_campaign() -> void:
 		if book.completed(i):
 			complete[i]=true
 			chapters.back().count+=1
+
+func family_next() -> int:
+	for i in Family.PAGES.size():
+		if not profile.has_section_key("family",str(i)):
+			return i
+	return Family.PAGES.size()
+
+func current_outfit(place := "") -> String:
+	if racing_set:
+		return Bandana.RACING
+	return book.outfit(false) if place.is_empty() else book.outfit_for(place)
+
+func race_unlocked() -> bool:
+	return family_next()>Family.PODIUM
 
 func saved_pin(key: String, fallback: int) -> int:
 	var value: Variant = profile.get_value("walk",key,fallback)
@@ -144,7 +161,7 @@ func load_route() -> void:
 	last_chapter=chapter
 	focus_index=selected
 	book.select(selected)
-	outfit=book.outfit(false)
+	outfit=current_outfit()
 
 func remember_walk(index: int, won: bool = false) -> void:
 	# When a new win closes a gap, skip any replays beyond it.
@@ -166,7 +183,7 @@ func apply_cloud_refresh() -> void:
 		if book.completed(i):
 			complete[i] = true
 			chapters[find_chapter(i)].count += 1
-	outfit = book.outfit(false)
+	outfit = current_outfit()
 	var mid_trip: bool = get("journey") != null or int(get("dive_to")) >= 0
 	if screen not in ["walk", "flight", "ride"] and not mid_trip:
 		load_route()

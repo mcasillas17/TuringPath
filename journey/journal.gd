@@ -263,7 +263,7 @@ func title_view() -> void:
 		square(41,41,"help",view_requested.emit.bind("guide"))
 
 func closet() -> void:
-	wardrobe_index=Designs.BANDANAS.keys().find(book.outfit(false))
+	wardrobe_index=Designs.BANDANAS.size() if racing_set else Designs.BANDANAS.keys().find(book.outfit(false))
 	wardrobe_grid=false
 	goto("closet")
 
@@ -277,29 +277,70 @@ func pick_wardrobe_style(idx: int) -> void:
 	queue_redraw()
 
 func change_style(direction: int) -> void:
-	wardrobe_index=posmod(wardrobe_index+direction,Designs.BANDANAS.size())
+	wardrobe_index=posmod(wardrobe_index+direction,Designs.BANDANAS.size()+int(race_unlocked()))
 	queue_redraw()
 
 func wear(style: String) -> void:
 	if style!="auto" and style not in book.unlocked:
 		return
 	book.choose_bandana(style)
-	outfit=book.outfit(false)
+	if racing_set and book.wardrobe_error.is_empty():
+		racing_set=false
+		profile.set_value("family","racing_set",false)
+		save_profile()
+	outfit=current_outfit()
 	view_requested.emit("dress")
-	if style=="auto":
+	if style=="auto" and not racing_set:
 		wardrobe_index=Designs.BANDANAS.keys().find(outfit)
 	if not book.wardrobe_error.is_empty():
 		say(book.wardrobe_error)
 
-func preview_dog(style: String, center: Vector2, diameter: float) -> void:
+func preview_race_set() -> void:
+	if race_unlocked():
+		wardrobe_index=Designs.BANDANAS.size()
+		wardrobe_grid=false
+		queue_redraw()
+
+func toggle_race_set() -> void:
+	if not race_unlocked():
+		return
+	racing_set=not racing_set
+	profile.set_value("family","racing_set",racing_set)
+	save_profile()
+	outfit=current_outfit()
+	wardrobe_index=Designs.BANDANAS.size() if racing_set else Designs.BANDANAS.keys().find(outfit)
+	view_requested.emit("dress")
+	queue_redraw()
+
+func race_podium(foot: Vector2, width: float, height: float, caption := "1") -> void:
+	var base := centered(foot+Vector2.DOWN*height*0.44,Vector2(width,height))
+	cut(base,PLUM,3)
+	cut(base.grow(-2),GOLD[0],2)
+	box(Rect2(base.position+Vector2(3,3),Vector2(width-6,2)),YELLOW)
+	var tile := floorf(minf(height*0.32,width*0.075))
+	var badge := caption!="1"
+	if badge:
+		cut(base.grow(-4),DEEP,2)
+	for side in [-1,1]:
+		for i in 8:
+			var offset := Vector2(side*(width*0.5-(8 if badge else 4)-tile*(i%4+0.5)),tile*(floori(i/4.0)-0.5))
+			box(centered(base.get_center()+offset,Vector2.ONE*tile),PLUM if (i+floori(i/4.0))%2==0 else WHITE)
+	lettering(caption,base.get_center(),clampi(int(height),16,33),width-8*tile-24 if badge else width*0.43,WHITE if badge else PLUM)
+
+func preview_dog(style: String, center: Vector2, diameter: float, podium := "") -> void:
 	var old := outfit
 	outfit=style
+	if not podium.is_empty():
+		race_podium(center+Vector2.DOWN*(diameter*0.445-3),clampf(diameter*0.85,226,304),46,podium)
 	sitting(center,diameter,idle_pose())
 	outfit=old
 
 func portrait_pane(style: String, caption: String) -> void:
 	var d := minf(extra_pane.size.x*0.72,extra_pane.size.y*0.63)
 	var center := extra_pane.get_center()-Vector2(0,39)
+	if style==Bandana.RACING:
+		preview_dog(style,center,d,caption)
+		return
 	var previous := outfit
 	outfit=style
 	perched(center,d)
@@ -399,16 +440,26 @@ func locked_print(style: String, center: Vector2, diameter: float) -> void:
 func closet_view() -> void:
 	var h := size.y
 	var keys := Designs.BANDANAS.keys()
-	var style: String = keys[wardrobe_index]
-	var unlocked := style in book.unlocked
-	var wearing := style==book.outfit(false)
+	var earned := race_unlocked()
+	var race := wardrobe_index==keys.size() and earned
+	var style: String = Bandana.RACING if race else keys[wardrobe_index]
+	var unlocked := race or style in book.unlocked
+	var wearing := style==current_outfit()
 	var status := "Wearing" if wearing else ("Preview" if unlocked else "Locked")
-	scenery(style)
+	if race:
+		var frame := view_rect()
+		Places.backdrop(self,frame,"reforma",0.22,Rect2(),0.0 if spread() else frame.size.x*0.34)
+	else:
+		scenery(style)
 	flecks(style=="snow")
 	if wardrobe_grid:
 		box(view_rect(),Color("15192e86"))
 		square(41,45,"back",toggle_wardrobe_grid)
-		title_sign("All 16 bandanas",Vector2(236,45),304,40)
+		if earned:
+			title_sign("Bandanas",Vector2(201,45),212,38)
+			labeled_button(Rect2(335,17,78,54),"Racing set","racing",preview_race_set,"racing",JADE if racing_set else CREAM)
+		else:
+			title_sign("All 16 bandanas",Vector2(236,45),304,40)
 		var grid_rect := Rect2(14,96,404,h-114)
 		paper_card(grid_rect)
 		var cols := 4
@@ -426,7 +477,7 @@ func closet_view() -> void:
 			bandana_badge(layout.badge.get_center(),layout.badge.size.x,k)
 			if not is_open:
 				glyph("lock",layout.icon.get_center(),1.4,PLUM)
-			elif k==book.outfit(false):
+			elif k==current_outfit():
 				glyph("check",layout.icon.get_center(),1.4,EMERALD)
 			for row in layout.lines.size():
 				var text_rect: Rect2=layout.labels[row]
@@ -449,30 +500,37 @@ func closet_view() -> void:
 	else:
 		var diameter := minf(y-188,351)
 		if unlocked:
-			preview_dog(style,Vector2(216,y-75-diameter*0.445),diameter)
+			preview_dog(style,Vector2(216,y-75-diameter*0.445),diameter,status if race else "")
 		else:
 			locked_print(style,Vector2(216,(top+110+y-66)*.5),diameter)
-		note_sign(status,Vector2(216,y-36),225,32)
+		if not race:
+			note_sign(status,Vector2(216,y-36),225,32)
 	square(41,top+45,"back",view_requested.emit.bind("title"))
 	labeled_button(centered(Vector2(389,top+45),Vector2(54,52)),"Grid","grid_open",toggle_wardrobe_grid,"list",CREAM)
 	var sign_top := top-roundf(13.0*(1.0-settle(0.19)))
 	trail_sign(Rect2(75,sign_top,276,95))
-	lettering("Bandanas",Vector2(213,sign_top+32),44,221)
-	lettering("%d / %d collected"%[book.unlocked.size(),Designs.BANDANAS.size()],Vector2(213,sign_top+68),27,225,YELLOW)
+	lettering("Wardrobe" if earned else "Bandanas",Vector2(213,sign_top+32),44,221)
+	lettering("Reforma  •  México" if race else "%d / %d collected"%[book.unlocked.size(),Designs.BANDANAS.size()],Vector2(213,sign_top+68),27,225,YELLOW)
 	paper_card(Rect2(20,y,392,276))
 	square(67,y+45,"prev",change_style.bind(-1))
 	square(365,y+45,"next",change_style.bind(1))
-	lettering(Designs.BANDANAS[style],Vector2(216,y+40),42,229,PLUM)
-	for i in Designs.BANDANAS.size():
-		var p := Vector2(216+(i-(Designs.BANDANAS.size()-1)*0.5)*14,y+75)
+	lettering("Grand Prix" if race else Designs.BANDANAS[style],Vector2(216,y+40),42,229,PLUM)
+	var choices := keys.size()+int(earned)
+	for i in choices:
+		var p := Vector2(216+(i-(choices-1)*0.5)*14,y+75)
 		var picked := i==wardrobe_index
-		draw_circle(p,7 if picked else 4.5,PLUM if picked else (EMERALD if keys[i] in book.unlocked else Color("ab704a")))
+		draw_circle(p,7 if picked else 4.5,PLUM if picked else (EMERALD if i==keys.size() or keys[i] in book.unlocked else Color("ab704a")))
 		if picked:
 			draw_circle(p,4.5,YELLOW)
 	var target := Rect2(49,y+129,334,56)
+	if race:
+		small("Helmet + checkered bandana",216,y+104,18,341)
+		button(target,"Take off set" if wearing else "Wear racing set","race_toggle",toggle_race_set,JADE if wearing else GOLD,"" if wearing else "racing")
+		button(Rect2(49,y+199,334,56),"Bandanas","bandanas",pick_wardrobe_style.bind(keys.find(book.outfit(false))),CREAM,"scarf",28)
+		return
 	if unlocked:
-		var equipped := book.favorite==style
-		var detail: String = "Wearing "+Designs.BANDANAS[book.outfit(false)]
+		var equipped := not racing_set and book.favorite==style
+		var detail: String = "Wearing Grand Prix" if racing_set else "Wearing "+Designs.BANDANAS[book.outfit(false)]
 		if wearing:
 			detail="Your favorite" if equipped else "Matched to the location"
 		small(detail,216,y+104,18,341)
@@ -489,11 +547,15 @@ func closet_view() -> void:
 			box(fill,EMERALD)
 		lettering("%d / %d"%[book.bandana_progress,walk],Vector2(323,y+155),28,111,DEEP)
 		button(Rect2(49,y+199,160,56),"View trail","unlock",travel.bind(route_index,false),GOLD,"map",26)
-		var auto_locked := book.favorite=="auto"
+		var auto_locked := not racing_set and book.favorite=="auto"
 		button(Rect2(223,y+199,160,56),"Match place","auto",wear.bind("auto"),JADE if auto_locked else CREAM,"check" if auto_locked else "",25)
 		return
-	var auto := book.favorite=="auto"
-	button(Rect2(49,y+199,334,56),"Match the location","auto",wear.bind("auto"),JADE if auto else CREAM,"check" if auto else "",30)
+	var auto := not racing_set and book.favorite=="auto"
+	if earned:
+		button(Rect2(49,y+199,160,56),"Match place","auto",wear.bind("auto"),JADE if auto else CREAM,"check" if auto else "",25)
+		button(Rect2(221,y+199,162,56),"Racing set","racing",preview_race_set,JADE if racing_set else CREAM,"check" if racing_set else "racing",25)
+	else:
+		button(Rect2(49,y+199,334,56),"Match the location","auto",wear.bind("auto"),JADE if auto else CREAM,"check" if auto else "",30)
 
 func album() -> void:
 	for i in Catalog.PLACES.size():
@@ -589,8 +651,20 @@ func record_memory(place: String, walk_number: int, style: String) -> void:
 	# Store the actual first visit. Replays and later bandana changes
 	# shouldn't rewrite it, and older saves have no visit order to infer.
 	if not profile.has_section_key("memories",place):
+		var stamp := int(Time.get_unix_time_from_system())
+		# Keep the bonus outfit local. A cloud memory from another device
+		# must still have a valid standard bandana and its own visit time.
+		if style==Bandana.RACING:
+			profile.set_value("family","photo_"+place,stamp)
+			style=book.outfit_for(place)
 		profile.set_value("memories",place,{"walk":walk_number,"style":style})
-		profile.set_value("memory_times",place,int(Time.get_unix_time_from_system()))
+		profile.set_value("memory_times",place,stamp)
+
+func memory_outfit(place: String, fallback: String) -> String:
+	if profile.get_value("family","photo_"+place,-1)==profile.get_value("memory_times",place,0):
+		return Bandana.RACING
+	var memory: Dictionary=profile.get_value("memories",place,{})
+	return memory.get("style",fallback)
 
 func memory_caption(place: String, center: Vector2, width: float, collected := true) -> void:
 	var caption: String = CAPTIONS[place] if collected else "Finish a walk here to add a memory."
@@ -612,7 +686,7 @@ func album_photo(photo: Rect2, place: String, collected: bool) -> void:
 	Places.backdrop(self,photo,place,0.18)
 	if collected:
 		var memory: Dictionary = profile.get_value("memories",place,{})
-		var style: String = memory.get("style",outfit)
+		var style := memory_outfit(place,outfit)
 		preview_dog(style,photo.get_center()+Vector2(0,photo.size.y*0.18),minf(photo.size.x*0.55,photo.size.y*0.56))
 		if memory.has("walk"):
 			var tag := Rect2(photo.position+Vector2(11,19),Vector2(124,35))
@@ -684,8 +758,11 @@ func album_view() -> void:
 	if medals and connected != null and connected.has_method("has_platform_games") and bool(connected.call("has_platform_games")):
 		button(Rect2(20,h-82,188,57),"Scrapbook","switch",switch_album,JADE,"book",28)
 		button(Rect2(224,h-82,188,57),str(connected.call("platform_games_name")),"play_games",func() -> void: connected.call("show_platform_achievements"),GOLD,"heart",28)
+	elif not medals:
+		button(Rect2(20,h-82,188,57),"Stories","stories",view_requested.emit.bind("stories"),GOLD,"book",30)
+		button(Rect2(224,h-82,188,57),"Keepsakes","switch",switch_album,JADE,"heart",28)
 	else:
-		button(Rect2(61,h-82,310,57),"Scrapbook" if medals else "Keepsakes","switch",switch_album,JADE,"book" if medals else "heart",32)
+		button(Rect2(61,h-82,310,57),"Scrapbook","switch",switch_album,JADE,"book",32)
 
 func author() -> String:
 	return str(profile.get_value("player","name",""))

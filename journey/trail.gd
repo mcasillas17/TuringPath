@@ -377,7 +377,7 @@ func trail_view() -> void:
 	box(view_rect(),Color("13283320"))
 	draw_clouds(art)
 	var saved := outfit
-	outfit=book.outfit_for(map_key)
+	outfit=current_outfit(map_key)
 	var start: int=chapters[chapter].start
 	Footpath.road(self,route,scene,area,start,route_index)
 	# Subtle wooden section mileposts where a new landmark begins along the trail.
@@ -481,7 +481,7 @@ func travel_view() -> void:
 	else:
 		Places.backdrop(self,bounds,scenery_key,0.22)
 	var saved := outfit
-	outfit=book.outfit_for(place)
+	outfit=current_outfit(place)
 	Transit.travel(self,vehicle,t,forward)
 	outfit=saved
 	var y := size.y*0.50 if spread() else size.y*0.14

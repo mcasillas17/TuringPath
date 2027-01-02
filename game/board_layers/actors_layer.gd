@@ -20,7 +20,7 @@ var _cloth_theme := ""
 var _pose_transform := Transform2D.IDENTITY
 
 func draw_cloth(sheet: Texture2D, src: Rect2, target: Rect2) -> void:
-	if _cloth == null:
+	if _cloth == null or outfit==Bandana.RACING:
 		super.draw_cloth(sheet, src, target)
 		return
 	if not Bandana.PRINTS.has(outfit):
@@ -77,10 +77,10 @@ func _draw() -> void:
 	var finish := "flag" if park else "exit"
 	if vf + 1 < board.design.boards.size():
 		finish = "sign" if park else "lift"
-	elif not bdata.balls.is_empty():
+	elif not bdata.balls.is_empty() and not bdata.has("race"):
 		finish = "basket"
 	var seed := absi(bdata.start - bdata.goal)
-	var ball_offset := seed % 3 if bdata.balls.size() == 1 else 0
+	var ball_offset := seed % 3 if bdata.balls.size() == 1 and not bdata.has("errands") else 0
 	var g := board.grid()
 	var d := g.size.x / side
 	var legal_set := {}
@@ -138,7 +138,7 @@ func _draw() -> void:
 			if finish == "basket":
 				var seated := collected & ~(1 << incoming) if incoming >= 0 else collected
 				shadow(c + Vector2.DOWN * d * 0.36, d * 0.35, 0.21)
-				FetchArt.draw_basket(self, centered(c, Vector2.ONE * d * FetchArt.BASKET_SCALE), seated, total, finish_tick)
+				FetchArt.draw_basket(self, centered(c, Vector2.ONE * d * FetchArt.BASKET_SCALE), seated, total, finish_tick, bdata.get("errands", []))
 			elif finish == "sign":
 				shadow(c + Vector2.DOWN * d * 0.37, d * 0.29, 0.18)
 				var sign_texture := FieldArt.icon("sign", floori(finish_tick / 5.0) % 2)
@@ -154,15 +154,20 @@ func _draw() -> void:
 				var prop := FieldArt.TrailArt.landmark(board.design.place, style % 3, board.wind_pose(tile))
 				draw_texture_rect(prop, centered(c, Vector2.ONE * d * 0.9), false)
 			else:
-				var potted: bool = board.design.place in ["home", "san_angel", "coyoacan", "seattle", "redmond", "museo"]
-				item("block" if potted else "bush", c, d, style % 4, board.wind_pose(tile))
+				var potted: bool = board.design.place in GardenArt.POTTED
+				var location: String = board.design.get("scenery", board.design.place)
+				item("block" if potted else "bush", c, d, GardenArt.style_for(location, style % 4), board.wind_pose(tile))
 		elif piece == "peg":
 			shadow(c + Vector2.DOWN * d * 0.39, d * 0.40)
 			draw_texture_rect(RingArt.tower(stacked - int(flying)), centered(c, Vector2.ONE * d * 0.91), false)
 		elif rank >= stacked:
 			_draw_ring(c, d, rank)
 		elif ball_idx >= 0 and mask & (1 << ball_idx):
-			item("ball", c, d, (ball_idx + ball_offset) % Rules.MAX_BALLS, board.ambient_phase(tile))
+			if bdata.has("errands"):
+				var active: bool = static_view or not bdata.has("race") or Rules.race_target(bdata.race, mask, ball_idx)
+				draw_texture_rect(ErrandArt.icon(bdata.errands[ball_idx]), centered(c, Vector2.ONE * d * 0.74), false, Color.WHITE if active else Color(1,1,1,0.53))
+			else:
+				item("ball", c, d, (ball_idx + ball_offset) % Rules.MAX_BALLS, board.ambient_phase(tile))
 		elif legal_set.has(tile) and kind.is_empty():
 			paw(c, d * 0.41, Color("#6c3413") if (snow or icy) else Color("#15536c"))
 

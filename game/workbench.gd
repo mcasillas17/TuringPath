@@ -20,7 +20,7 @@ const PALETTES := {
 	"Terrain": {"ice1":"Ice 1","ice2":"Ice 2","ice3":"Ice 3","mud_e":"Mud","rock":"Rock"},
 	"Actors": {"sheep":"Sheep","roam_e":"Roam","pen":"Pen","blue_e":"Blue 1","green_e":"Green 2"},
 	"Trail": {"dig":"Dig","hoop":"Hoop","scooter_e":"Scooter","bike_e":"Bike","dog_e":"Dog"},
-	"Powers": {"dash":"Dash","diagonal":"Diagonal","bark":"Bark"},
+	"Powers": {"dash":"Dash","diagonal":"Diagonal","bark":"Bark","steak":"Steak","chicken":"Chicken"},
 	"Links": {"gate":"Gate","plate":"Plate","tunnel_a":"Tunnel A","tunnel_b":"Tunnel B"}
 }
 var palette := "Tiles"
@@ -659,6 +659,8 @@ func draw_editor() -> void:
 		hint = "Keep a sheep on the plate to open the gate."
 	elif brush in Items.TUNNELS:
 		hint = "Place two matching letters to link squares."
+	elif brush in Items.TREATS:
+		hint = "Land on a treat for +1 move. Each works once."
 	elif brush in Items.POWERS:
 		hint = {"dash":"Move along a row or column once.","diagonal":"Move along a diagonal once.","bark":"Break a rock and scatter sheep."}[brush]
 	elif palette=="Tower":
@@ -687,14 +689,14 @@ func draw_editor() -> void:
 			var width := row(y,tall).size.x-16
 			rect.position.x = row(y,tall).position.x+edges[index]*width+4*index
 			rect.size.x = (edges[index+1]-edges[index])*width
-		var points := 13 if palette in ["Tiles","Powers","Tower","Links"] else 12
+		var points := 13 if palette in ["Tiles","Tower","Links"] else 12
 		var button := action(tools[tool],rect,set_brush.bind(tool),GREEN if active else MILK,MILK if active else TEAL,11 if tool=="scooter_e" else points)
 		if palette=="Tower":
 			button.icon = RingArt.tower(0) if index == 0 else RingArt.ring(index-1)
 		elif palette!="Tiles":
 			button.icon = FieldArt.icon(tool)
 		button.expand_icon = true
-		button.add_theme_constant_override("icon_max_width",14 if tool=="scooter_e" else 18)
+		button.add_theme_constant_override("icon_max_width",14 if tool=="scooter_e" or palette=="Powers" else 18)
 		button.add_theme_constant_override("h_separation",2)
 		button.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
 		index += 1
@@ -703,7 +705,7 @@ func draw_editor() -> void:
 	var card := row(y,card_h)
 	surface(card,MUTED)
 	for j in 3:
-		var label: String = ["Shortest","Extra","Limit"][j]
+		var label: String = ["Shortest","Extra","Start moves"][j]
 		var number: String = [str(answer.minimum) if solvable else "–",str(level.extra),str(answer.limit) if solvable else "–"][j]
 		caption(label,part(y+3,21,j,3),12,SUB,true,HORIZONTAL_ALIGNMENT_CENTER)
 		caption(number,part(y+20,card_h-22,j,3),20,TEAL,true,HORIZONTAL_ALIGNMENT_CENTER)

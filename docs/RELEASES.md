@@ -15,7 +15,7 @@ flowchart LR
     T["Trigger: git tag v* or workflow_dispatch"] --> B["Job 1: build (ubuntu-latest, contents: read)"]
     B --> C["Resolve config & validate secrets"]
     C --> G["Restore/verify Godot 4.7.2-stable + Android templates"]
-    G --> Q["Staging policy, import, boot and 26 headless suites"]
+    G --> Q["Staging policy, import, boot and 27 headless suites"]
     Q --> P["tools/package.py android (isolated stage, import, export, apksigner verify, ABI & asset checks)"]
     P --> S["Zip Licenses + generate SHA256SUMS.txt + upload artifact"]
     S -->|"should_release == true"| R["Job 2: release (ubuntu-latest, contents: write)"]
@@ -68,15 +68,15 @@ To keep CI cache restore fast (~3s instead of caching the full ~1.1 GB `.tpz` co
 
 ### Public Android debug APKs
 
-Use the minor-version rule in [AGENTS.md](../AGENTS.md). The public debug channel uses the local Playtest key and the Godot debug runtime. The original workflow debug variant uses an ephemeral key and a different package. Use the local command below for a compatible update from beta 2.
+Use the minor-version rule in [AGENTS.md](../AGENTS.md). The public debug channel uses the local Playtest key and the Godot debug runtime. The original workflow debug variant uses an ephemeral key and a different package. Use the local command below for a compatible update from 1.1.0-debug or beta 2.
 
 ```sh
-python3 tools/package.py android --android-playtest 14 --debug-playtest \
-  --version-name 1.1.0-debug --android-apk-name TuringPath-v1.1.0-debug-arm64.apk \
-  --output exports/debug-1.1
+python3 tools/package.py android --android-playtest 15 --debug-playtest \
+  --version-name 1.2.0-debug --android-apk-name TuringPath-v1.2.0-debug-arm64.apk \
+  --output exports/debug-1.2
 ```
 
-For this release the tag is `android-v1.1.0-debug`. Android must report `org.turingpath.game.playtest`, version code 14, version name `1.1.0-debug` and a debuggable application. Compare the certificate with the preceding Playtest APK before distributing it. Publish as a GitHub prerelease for testing only.
+For this release the tag is `android-v1.2.0-debug`. Android must report `org.turingpath.game.playtest`, version code 15, version name `1.2.0-debug` and a debuggable application. Compare the certificate with the preceding Playtest APK before distributing it. Publish as a GitHub prerelease for testing only.
 
 ### Android beta 2
 

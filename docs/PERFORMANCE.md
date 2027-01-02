@@ -31,7 +31,7 @@ Measurements below compare the pre-optimization baseline (`9e74148`, post-PR #2)
 
 ### Checked-in hardware VRAM compression (`compress/mode=2`)
 
-The 30 compressed gameplay PNGs — the 19 world/area/regional maps under `art/worlds/`, `art/trails-0..3.png`, `art/marymoor-route.png`, `art/crossings.png`, and the 5 Turing character sheets (`art/turing-idle.png`, `art/turing-hop-right.png`, `art/turing-hop-left.png`, `art/turing-hop-down.png`, `art/turing-map-walk.png`) — use checked-in hardware VRAM compression:
+The 34 compressed gameplay PNGs — two story sheets, two city sheets and the 19 world/area/regional maps under `art/worlds/`, `art/trails-0..3.png`, `art/marymoor-route.png`, `art/crossings.png`, and the 5 Turing character sheets (`art/turing-idle.png`, `art/turing-hop-right.png`, `art/turing-hop-left.png`, `art/turing-hop-down.png`, `art/turing-map-walk.png`) — use checked-in hardware VRAM compression:
 
 - `project.godot` enables both `textures/vram_compression/import_etc2_astc=true` (Android/iOS ETC2) and `textures/vram_compression/import_s3tc_bptc=true` (macOS S3TC).
 - Every shipped runtime `.png.import` sets `compress/mode=2` and `compress/high_quality=false` (`4 bpp` RGB / `8 bpp` RGBA hardware blocks).
@@ -47,7 +47,7 @@ The 30 compressed gameplay PNGs — the 19 world/area/regional maps under `art/w
 ### Audio, fonts, and scripts
 
 - **Audio (`art/foley/*.wav`)**: All 13 mono 24 kHz sound effects use Godot's Quite OK Audio codec (`compress/mode=2` in `.wav.import`), compressing `474.7 KiB` of raw PCM WAV down to **`97.1 KiB`** of `.sample` files (80% reduction). Procedural effects in `journey/foley.gd` synthesize lazily on demand into ~`121 KiB` of RAM.
-- **Music** uses four imported 32-second mono Vorbis loops in `art/music/` (about 251 KiB total). This removes runtime music synthesis and the looping PCM buffer from the Android audio path.
+- **Music** uses four 32-second mono Vorbis loops and one 12-second stereo patio cue in `art/music/` (about 503 KiB total). This removes runtime music synthesis and the looping PCM buffer from the Android audio path.
 - **Fonts (`art/type/*.ttf`)**: Dynamic font files (`Jersey10-Regular`, `PixelifySans`, `Nunito-Bold`, `Nunito-SemiBold`) ship with `compress=true` inside `.fontdata`.
 - **Scripts**: All export presets use `script_export_mode=2` (tokenized GDScript bytecode).
 

@@ -126,6 +126,9 @@ func draw(canvas: Control, foot: Vector2, height: float, theme: String) -> void:
 		var source_tex: Texture2D = _brown_eye_sheet() if left else tex
 		canvas.draw_texture_rect_region(source_tex,target,cel)
 		Bandana.draw(canvas,tex,cel,target,theme)
+		if theme==Bandana.RACING:
+			var fit: Vector3=[Vector3(26,91,49),Vector3(1,89,49),Vector3(0,94,50)][row]
+			canvas.Helmet.draw(canvas,Vector2.ZERO,height/115.0,fit,["side","front","rear"][row],-7 if row==0 else 0)
 		canvas.draw_set_transform(Vector2.ZERO)
 
 static var _sheet: Texture2D

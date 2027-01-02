@@ -16,6 +16,7 @@ var small := {}
 var tours := 0
 
 func _initialize() -> void:
+	app.introductions=false # Returning player. See stories and campaign_input for first visits.
 	call_deferred("review")
 
 func check(condition: bool, reason: String) -> void:

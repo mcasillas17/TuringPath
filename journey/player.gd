@@ -1,5 +1,5 @@
 class_name JourneyPlayer
-extends "res://journey/results.gd"
+extends "res://journey/story_view.gd"
 
 const A11yOverlay := preload("res://ui/accessibility_overlay.gd")
 
@@ -22,6 +22,7 @@ func _ready() -> void:
 	clip_contents=false
 	load_campaign()
 	load_route()
+	migrate_discoveries()
 	ambient_motion=bool(profile.get_value("motion","ambient",true))
 	travel_motion=bool(profile.get_value("motion","travel",true))
 	music_enabled=bool(profile.get_value("audio","music",true))
@@ -365,7 +366,9 @@ func goto(view: String) -> void:
 		entering=false
 	focus_id=""
 	board.visible=view in ["walk","lost","confirm"]
-	board.frozen=view in ["lost","confirm"]
+	board.frozen=view in ["lost","confirm","story","family_win"]
+	if view not in ["story","family_win","stories"]:
+		story_sheet=null
 	board.mouse_filter=Control.MOUSE_FILTER_IGNORE if view=="confirm" else Control.MOUSE_FILTER_STOP
 	if board.visible:
 		layout_board()
@@ -374,9 +377,19 @@ func goto(view: String) -> void:
 	if view in ["flight","ride"]:
 		audio.play("travel")
 	if view=="title":
-		outfit=book.outfit(false)
+		outfit=current_outfit()
 	if get_tree() and get_tree().current_scene != null and audio.music_enabled:
-		if view in ["walk","lost","won"] and not course.is_empty():
+		var at_grill: bool= family_index>=0 and Family.PAGES[family_index][10]=="grill"
+		if view=="story":
+			var page := story_pages[story_step]
+			audio.set_place("patio" if page.art=="grill" or at_grill else page.place)
+		elif view=="family_win" or (at_grill and view in ["walk","lost"]):
+			audio.set_place("patio" if at_grill or family_index==Family.PHOTO else "coyoacan")
+		elif view=="stories":
+			audio.set_place("coyoacan")
+		elif view=="album":
+			audio.set_place(chapters[album_page].place)
+		elif view in ["walk","lost","won"] and not course.is_empty():
 			audio.set_place(course.place)
 		elif view=="map" and not map_key.is_empty():
 			audio.set_place(map_key)
@@ -401,6 +414,8 @@ func _needs_idle_redraw() -> bool:
 	# Keep 100% static screens at 0 Hz (battery/low-processor friendly), while
 	# letting active ambient petals, glints, and butterflies run smoothly at ~55 fps.
 	match screen:
+		"story","stories","family_win":
+			return ambient_motion and age<=4.1 and clock-last_redraw>=0.032
 		"settings","licenses","account","privacy","delete_confirm","directory","confirm","card","lost":
 			return false
 		"walk":
@@ -437,6 +452,8 @@ func _needs_idle_redraw() -> bool:
 		"closet":
 			if wardrobe_grid or not ambient_motion:
 				return false
+			if wardrobe_index==Designs.BANDANAS.size():
+				return idle_pose()!=_last_idle_pose
 			var style: String=Designs.BANDANAS.keys()[wardrobe_index]
 			if style not in book.unlocked and style!="snow":
 				return false
@@ -494,13 +511,15 @@ func _draw() -> void:
 		"directory": directory_view()
 		"closet": closet_view()
 		"album": album_view()
+		"story","family_win": story_view()
+		"stories": stories_view()
 		"profile": profile_view()
 		"card": card_view()
 		"guide": guide_view()
 		"walk": walk_view()
 		"lost","won": result_view()
 		"flight","ride": travel_view()
-	if spread() and not compact() and screen not in ["confirm","delete_confirm","walk","lost","won","title","quit","flight","ride","profile","closet","map","world","card","licenses"]:
+	if spread() and not compact() and screen not in ["story","stories","family_win","confirm","delete_confirm","walk","lost","won","title","quit","flight","ride","profile","closet","map","world","card","licenses"]:
 		companion()
 	if not focus_id.is_empty():
 		for hit: Dictionary in hits:
@@ -695,6 +714,9 @@ func back() -> void:
 			elif not board.busy():
 				leave_attempt()
 		"lost","won": exit_walk()
+		"story": turn_story(true)
+		"stories": goto("album")
+		"family_win": exit_walk()
 		"profile": goto("album")
 		"account": goto("settings")
 		"privacy","delete_confirm": goto("account")

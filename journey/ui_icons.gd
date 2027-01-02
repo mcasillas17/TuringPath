@@ -38,6 +38,14 @@ static func icon(key: String, tint: Color = Color("282132")) -> Texture2D:
 		"list": art._list(hex, hi)
 		"stamps": art._stamp_icon()
 		"scarf": art._scarf()
+		"racing":
+			art.box(3,3,2,19,INK)
+			art.box(5,3,17,13,INK)
+			for y in 3:
+				for x in 5:
+					if (x+y)%2==0:
+						art.box(6+x*3,5+y*3,3,3,CREAM)
+			art.box(1,20,7,2,INK)
 		"book": art._journal_book()
 		"sun": art._sun()
 		"heart": art._heart()
