@@ -2,6 +2,7 @@
 """Build local and CI packages in isolation using the Godot 4.7.2 editor."""
 
 import argparse
+import copy
 import hashlib
 import json
 import os
@@ -65,11 +66,15 @@ def _version_sort_key(path):
     return tuple((0, int(part)) if part.isdigit() else (1, part) for part in parts)
 
 
-def find_apksigner(sdk):
-    candidates = list((sdk / "build-tools").glob("*/apksigner"))
-    if not candidates:
-        raise SystemExit(f"No apksigner binary found under {sdk / 'build-tools'}. Install Android SDK build-tools.")
-    return sorted(candidates, key=_version_sort_key)[-1]
+def find_apk_tools(sdk):
+    """Use one build-tools installation with 16 KiB zipalign support."""
+    candidates = (sdk / "build-tools").glob("*/apksigner")
+    for signer in sorted(candidates, key=_version_sort_key, reverse=True):
+        major = signer.parent.name.split(".")[0]
+        aligner = signer.with_name("zipalign")
+        if major.isdecimal() and int(major) >= 35 and signer.is_file() and aligner.is_file():
+            return signer, aligner
+    raise SystemExit("Install Android SDK build-tools 35 or newer with zipalign and apksigner.")
 
 
 def resolve_java_home():
@@ -335,6 +340,21 @@ def check_assets(filenames, expected):
         raise SystemExit(f"Missing resources in package: {missing}")
 
 
+def compress_apk_textures(source, destination):
+    """Deflate Godot's stored ETC2 textures before zipalign and APK signing."""
+    with zipfile.ZipFile(source) as original, zipfile.ZipFile(destination, "w") as packed:
+        for entry in original.infolist():
+            info = copy.copy(entry)  # Writing a ZipInfo updates its offsets and CRC.
+            if (entry.compress_type == zipfile.ZIP_STORED
+                    and entry.filename.startswith("assets/.godot/imported/")
+                    and entry.filename.endswith(".etc2.ctex")):
+                packed.writestr(info, original.read(entry), zipfile.ZIP_DEFLATED, compresslevel=9)
+            else:
+                # Retain the storage method of native libraries, resources and other assets.
+                with original.open(entry) as src, packed.open(info, "w") as dst:
+                    shutil.copyfileobj(src, dst)
+
+
 def playtest_signing(java):
     """Reuse a test-only key across installs without touching the SDK debug key."""
     folder = playtest_key_dir()
@@ -461,10 +481,6 @@ def build(args, temp):
                 "(or pass --android-unsigned for an unsigned dry-run APK)."
             )
 
-    # Godot's built-in apksigner call only passes --ks-pass; when a separate
-    # private key password is supplied, export unsigned and sign with apksigner.
-    godot_signed = not args.android_unsigned and not args.debug_playtest and distinct_key_password is None
-
     prepare_templates(
         args.templates,
         data_dir / "export_templates" / VERSION,
@@ -480,23 +496,20 @@ def build(args, temp):
         android_universal=args.android_universal,
         release_build=args.android_release,
         version_name=args.version_name,
-        android_signed=godot_signed,
+        android_signed=False,  # Direct APKs are signed after compression. AAB uses its own preset.
         android_aab=args.android_aab,
         play_games_app_id=args.play_games_app_id,
         connected_target=platforms[0] if args.connected else None,
     )
 
-    def run(*command, extra_env=None, redact=()):
+    def run(*command, extra_env=None):
         run_env = env if not extra_env else {**env, **extra_env}
         result = subprocess.run(command, env=run_env, cwd=temp, capture_output=True, text=True, timeout=COMMAND_TIMEOUT)
         log = result.stdout + result.stderr
         if result.returncode or "ERROR:" in log:
-            secrets_to_mask = [s for s in redact if s]
             for key in ("GODOT_ANDROID_KEYSTORE_RELEASE_PASSWORD", "TP_KEYSTORE_PASS", "TP_KEY_PASS"):
                 if run_env.get(key):
-                    secrets_to_mask.append(run_env[key])
-            for secret in secrets_to_mask:
-                log = log.replace(secret, "[redacted]")
+                    log = log.replace(run_env[key], "[redacted]")
             raise SystemExit(log + f"\n{command[0]} exited with status {result.returncode}")
 
     def godot(*godot_args, extra_env=None):
@@ -508,10 +521,10 @@ def build(args, temp):
     if "android" in platforms:
         sdk = resolve_android_sdk()
         java = resolve_java_home()
-        signer = find_apksigner(sdk)
+        if not args.android_aab:
+            signer, zipalign = find_apk_tools(sdk)
         env.update(JAVA_HOME=str(java), ANDROID_HOME=str(sdk), ANDROID_USER_HOME=str(home / ".android"))
         env["PATH"] = str(java / "bin") + ":" + env["PATH"]
-        # Godot generates its ordinary debug key in the disposable home.
         (config_dir / "editor_settings-4.7.tres").write_text(
             '[gd_resource type="EditorSettings" format=3]\n\n[resource]\n'
             f'export/android/java_sdk_path = {json.dumps(str(java))}\n'
@@ -557,50 +570,49 @@ def build(args, temp):
                 print(f"AAB size {aab.stat().st_size / 1_000_000:.1f} MB ({', '.join(sorted(abis))})")
             shutil.copyfile(aab, output / aab.name)
         else:
-            apk_name = default_apk_name(args)
-            apk = temp / apk_name
-            if is_android_release_template or args.debug_playtest:
-                label = f"playtest {args.android_playtest}" if args.android_playtest else f"release {args.android_release}"
-                if args.debug_playtest:
-                    label = "debug " + label
-                if args.android_unsigned:
-                    print(f"Exporting unsigned Android {label}…", flush=True)
-                    godot("--export-release", "Android", apk)
-                else:
-                    signing = external_signing if external_signing is not None else playtest_signing(java)
-                    print(f"Exporting signed Android {label}…", flush=True)
-                    # Export the debug template unsigned, then use the same local
-                    # Playtest identity as previous installs. No production keys.
-                    if distinct_key_password is not None or args.debug_playtest:
-                        godot("--export-debug" if args.debug_playtest else "--export-release", "Android", apk)
-                        key_password = distinct_key_password or signing["GODOT_ANDROID_KEYSTORE_RELEASE_PASSWORD"]
-                        run(
-                            signer,
-                            "sign",
-                            "--ks", signing["GODOT_ANDROID_KEYSTORE_RELEASE_PATH"],
-                            "--ks-key-alias", signing["GODOT_ANDROID_KEYSTORE_RELEASE_USER"],
-                            "--ks-pass", "env:TP_KEYSTORE_PASS",
-                            "--key-pass", "env:TP_KEY_PASS",
-                            apk,
-                            extra_env={
-                                "TP_KEYSTORE_PASS": signing["GODOT_ANDROID_KEYSTORE_RELEASE_PASSWORD"],
-                                "TP_KEY_PASS": key_password,
-                            },
-                            redact=(signing["GODOT_ANDROID_KEYSTORE_RELEASE_PASSWORD"], key_password),
-                        )
-                    else:
-                        godot("--export-release", "Android", apk, extra_env=signing)
-            else:
-                arch_label = "universal" if args.android_universal else "ARM64"
-                print(f"Exporting {arch_label} Android debug APK…", flush=True)
-                godot("--export-debug", "Android", apk)
+            original = temp / "original.apk"
+            packed = temp / "compressed.apk"
+            apk = temp / "aligned.apk"
+            mode = "--export-release" if is_android_release_template else "--export-debug"
+            print(f"Exporting Android APK ({mode})…", flush=True)
+            godot(mode, "Android", original)
+            compress_apk_textures(original, packed)
+            run(zipalign, "-P", "16", "4", packed, apk)
+            saved = original.stat().st_size - apk.stat().st_size
+            print(f"Lossless APK compression saved {saved / 1_000_000:.1f} MB", flush=True)
 
             if args.android_unsigned:
-                print("Skipping apksigner verification (--android-unsigned); APK is unsigned and cannot be installed directly.", flush=True)
+                print("Unsigned dry run. This APK cannot be installed directly.", flush=True)
             else:
+                if args.android_playtest or args.android_release:
+                    signing = external_signing or playtest_signing(java)
+                    key = signing["GODOT_ANDROID_KEYSTORE_RELEASE_PATH"]
+                    alias = signing["GODOT_ANDROID_KEYSTORE_RELEASE_USER"]
+                    password = signing["GODOT_ANDROID_KEYSTORE_RELEASE_PASSWORD"]
+                else:
+                    # Ordinary debug builds use a disposable identity, separate from Playtest.
+                    key = temp / "debug.keystore"
+                    alias = "androiddebugkey"
+                    password = secrets.token_urlsafe(32)
+                    run(java / "bin/keytool", "-genkeypair", "-keystore", key,
+                        "-alias", alias, "-storetype", "PKCS12", "-storepass:env", "TP_KEYSTORE_PASS",
+                        "-keyalg", "RSA", "-keysize", "2048", "-validity", "10000",
+                        "-dname", "CN=Android Debug,O=Android,C=US",
+                        extra_env={"TP_KEYSTORE_PASS": password})
+                run(signer, "sign", "--ks", key, "--ks-key-alias", alias,
+                    "--ks-pass", "env:TP_KEYSTORE_PASS", "--key-pass", "env:TP_KEY_PASS", apk,
+                    extra_env={"TP_KEYSTORE_PASS": password, "TP_KEY_PASS": distinct_key_password or password})
                 run(signer, "verify", apk)
+            run(zipalign, "-c", "-P", "16", "4", apk)
 
-            with zipfile.ZipFile(apk) as package:
+            with zipfile.ZipFile(original) as source, zipfile.ZipFile(apk) as package:
+                for entry in source.infolist():
+                    result = package.getinfo(entry.filename)
+                    if (result.file_size, result.CRC) != (entry.file_size, entry.CRC):
+                        raise SystemExit(f"Changed content in APK: {entry.filename}")
+                corrupt = package.testzip()
+                if corrupt:
+                    raise SystemExit(f"Corrupt APK entry: {corrupt}")
                 check_assets("\n".join(package.namelist()).encode(), assets)
                 abis = {name.split("/")[1] for name in package.namelist()
                         if name.startswith("lib/") and name.endswith("/libgodot_android.so")}
@@ -608,7 +620,7 @@ def build(args, temp):
                 if abis != expected:
                     raise SystemExit(f"Unexpected Android runtimes in APK: {sorted(abis)}")
                 print(f"APK size {apk.stat().st_size / 1_000_000:.1f} MB ({', '.join(sorted(abis))})")
-            shutil.copyfile(apk, output / apk.name)
+            shutil.copyfile(apk, output / default_apk_name(args))
     if "ios" in platforms:
         ios = temp / "TuringPath-iOS"
         ios.mkdir()

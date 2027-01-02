@@ -16,7 +16,7 @@ flowchart LR
     B --> C["Resolve config & validate secrets"]
     C --> G["Restore/verify Godot 4.7.2-stable + Android templates"]
     G --> Q["Staging policy, import, boot and 27 headless suites"]
-    Q --> P["tools/package.py android (isolated stage, import, export, apksigner verify, ABI & asset checks)"]
+    Q --> P["tools/package.py android (isolated export, compression, alignment, signing and verification)"]
     P --> S["Zip Licenses + generate SHA256SUMS.txt + upload artifact"]
     S -->|"should_release == true"| R["Job 2: release (ubuntu-latest, contents: write)"]
     R --> V["Download artifact & verify sha256sum -c SHA256SUMS.txt"]
@@ -51,7 +51,7 @@ The `build` job runs on `ubuntu-latest` with deterministic, checksum-verified Go
 | Godot editor (`4.7.2-stable`) | `Godot_v4.7.2-stable_linux.x86_64.zip` from `godotengine/godot` | SHA-256 `cadd3204e728a35d3f13adb7fd0d7902636b79f6b95c40c265eb73b6c35329e4` |
 | Android export templates | `Godot_v4.7.2-stable_export_templates.tpz` from `godotengine/godot` | SHA-256 `f298490b8d44d934be425a5a65a51bf15f422428b229a06a6e11d9ffea248011` |
 | JDK 17 | `actions/setup-java` (`temurin`, `17`) | Verified `bin/java` and `bin/keytool` in `tools/package.py` |
-| Android SDK & `apksigner` | Preinstalled `ANDROID_HOME` (`/usr/local/lib/android/sdk`) | Highest numeric `build-tools/*/apksigner`; falls back to `sdkmanager "build-tools;35.0.1"` if absent |
+| Android SDK Build Tools | Preinstalled `ANDROID_HOME` (`/usr/local/lib/android/sdk`) | Latest installed version 35+ with both `zipalign` and `apksigner`. CI installs 35.0.1 if needed. |
 
 To keep CI cache restore fast (~3s instead of caching the full ~1.1 GB `.tpz` containing desktop/iOS/web templates), cache-miss installation extracts only `templates/android_debug.apk` and `templates/android_release.apk` into `~/.cache/turing-path-godot/4.7.2-stable/templates/` alongside `Godot_v4.7.2-stable_linux.x86_64`. The cache key embeds both upstream SHA-256 digests so any engine or template upgrade automatically invalidates the cache.
 
@@ -63,7 +63,7 @@ To keep CI cache restore fast (~3s instead of caching the full ~1.1 GB `.tpz` co
 | --- | --- | --- | --- | --- | --- |
 | `release` | `org.turingpath.game` | Turing Path | `android_release.apk` | Repository keystore secrets | Yes (stable, or pre-release if tag has `-` or `prerelease=true`) |
 | `playtest` | `org.turingpath.game.playtest` | Turing Path Playtest | `android_release.apk` | Repository keystore secrets (or local key on dev machines) | Yes (always marked pre-release) |
-| `debug` | `org.turingpath.game` | Turing Path | `android_debug.apk` | Disposable Godot debug keystore | Yes via `workflow_dispatch` with `release_tag` (always marked pre-release) |
+| `debug` | `org.turingpath.game` | Turing Path | `android_debug.apk` | Disposable debug keystore | Yes via `workflow_dispatch` with `release_tag` (always marked pre-release) |
 | `unsigned` (`allow_unsigned=true`) | `org.turingpath.game` or `.playtest` | Matches variant | `android_release.apk` | None (`package/signed=false`) | **No** — blocked in config validation; artifact-only dry run |
 
 ### Public Android debug APKs
@@ -92,8 +92,8 @@ Beta 1 used an ephemeral debug key with a different package. Verify that both ap
 ### How APK Signing Works in `tools/package.py`
 
 1. **Pre-flight validation**: In CI, the workflow checks that `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, and `ANDROID_KEY_ALIAS` are present before downloading Godot. When decoding the keystore, Python creates `$RUNNER_TEMP/android-release.keystore` with mode `0600` (`os.open(..., 0o600)`), validates the file, password, and alias immediately with `keytool -list -storepass:env`, and registers both a `trap EXIT` cleanup and an `if: always()` cleanup step so key material never lingers on the runner.
-2. **PKCS12 / matching key password**: `tools/package.py` passes `GODOT_ANDROID_KEYSTORE_RELEASE_PATH`, `GODOT_ANDROID_KEYSTORE_RELEASE_USER`, and `GODOT_ANDROID_KEYSTORE_RELEASE_PASSWORD` to Godot with `package/signed=true` and verifies the resulting APK with `apksigner verify`.
-3. **Distinct JKS private key password**: Godot 4.7.2's built-in `apksigner` invocation passes `--ks-pass` but not `--key-pass`. When `ANDROID_KEY_PASSWORD` (`GODOT_ANDROID_KEYSTORE_RELEASE_KEY_PASSWORD`) differs from the keystore password, `tools/package.py` exports a zip-aligned unsigned APK (`package/signed=false`), signs it directly via `apksigner sign --ks ... --ks-key-alias ... --ks-pass env:TP_KEYSTORE_PASS --key-pass env:TP_KEY_PASS`, and runs `apksigner verify`. Passwords never appear on process command lines and are redacted from any captured failure output.
+2. **Compress and align**. Godot exports direct APKs unsigned. The packager uses DEFLATE on stored `assets/.godot/imported/*.etc2.ctex` entries and preserves the storage method for other files. It runs `zipalign -P 16 4` to align uncompressed native libraries to 16 KiB and other stored files to 4 bytes.
+3. **Sign and verify**. For signed builds, `apksigner` reads the keystore and key passwords from environment variables, including when a JKS key has a separate password. It then verifies the signature. The packager checks final alignment, compares the size and CRC of every original entry, and reads the archive to verify its integrity. The Gradle AAB path keeps its own signing process.
 
 ---
 

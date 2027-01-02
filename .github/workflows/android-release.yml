@@ -279,7 +279,7 @@ jobs:
           distribution: 'temurin'
           java-version: '17'
 
-      - name: Verify Android SDK and apksigner
+      - name: Verify Android SDK, zipalign and apksigner
         shell: bash
         run: |
           set -euo pipefail
@@ -289,13 +289,13 @@ jobs:
             exit 1
           fi
           echo "ANDROID_HOME=$SDK" >> "$GITHUB_ENV"
-          APKSIGNER="$(find "$SDK/build-tools" -maxdepth 2 -name apksigner -type f 2>/dev/null | sort -V | tail -n 1 || true)"
-          if [ -z "$APKSIGNER" ]; then
-            echo "apksigner not found; installing Android SDK build-tools;35.0.1..."
-            yes | "$SDK/cmdline-tools/latest/bin/sdkmanager" "build-tools;35.0.1" >/dev/null
-            APKSIGNER="$(find "$SDK/build-tools" -maxdepth 2 -name apksigner -type f | sort -V | tail -n 1)"
+          check_apk_tools() {
+            ANDROID_HOME="$SDK" python3 -c 'from tools.package import find_apk_tools, resolve_android_sdk; print(*find_apk_tools(resolve_android_sdk()))'
+          }
+          if ! check_apk_tools; then
+            "$SDK/cmdline-tools/latest/bin/sdkmanager" "build-tools;35.0.1" >/dev/null
+            check_apk_tools
           fi
-          echo "Using apksigner: $APKSIGNER ($("$APKSIGNER" version))"
 
       - name: Cache Godot 4.7.2-stable Linux editor and Android templates
         id: godot-cache
