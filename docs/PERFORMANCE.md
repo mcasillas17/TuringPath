@@ -31,7 +31,7 @@ Measurements below compare the pre-optimization baseline (`9e74148`, post-PR #2)
 
 ### Checked-in hardware VRAM compression (`compress/mode=2`)
 
-The 32 compressed gameplay PNGs — two story sheets and the 19 world/area/regional maps under `art/worlds/`, `art/trails-0..3.png`, `art/marymoor-route.png`, `art/crossings.png`, and the 5 Turing character sheets (`art/turing-idle.png`, `art/turing-hop-right.png`, `art/turing-hop-left.png`, `art/turing-hop-down.png`, `art/turing-map-walk.png`) — use checked-in hardware VRAM compression:
+The 34 compressed gameplay PNGs — two story sheets, two city sheets and the 19 world/area/regional maps under `art/worlds/`, `art/trails-0..3.png`, `art/marymoor-route.png`, `art/crossings.png`, and the 5 Turing character sheets (`art/turing-idle.png`, `art/turing-hop-right.png`, `art/turing-hop-left.png`, `art/turing-hop-down.png`, `art/turing-map-walk.png`) — use checked-in hardware VRAM compression:
 
 - `project.godot` enables both `textures/vram_compression/import_etc2_astc=true` (Android/iOS ETC2) and `textures/vram_compression/import_s3tc_bptc=true` (macOS S3TC).
 - Every shipped runtime `.png.import` sets `compress/mode=2` and `compress/high_quality=false` (`4 bpp` RGB / `8 bpp` RGBA hardware blocks).

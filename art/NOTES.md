@@ -92,4 +92,4 @@ The built-in image generator used the [seated poses](turing-idle.png) and [right
 
 ## Family walks
 
-The two `family-*.png` sheets contain original generated illustrations. The portraits use family photos as references. Keep the photos private. Godot adds Turing in the selected bandana. The grill uses an original instrumental cue generated with Sound in `music/patio.ogg`.
+The two `family-*.png` sheets and the `worlds/city-*.png` panoramas contain original generated illustrations. The México sheet pairs portraits with clear views of Reforma and Bellas Artes. The Seattle sheet holds Pike Place, Pier 57, King Street Station and Kerry Park. The portraits use family photos as references. Keep the photos private. Godot adds Turing in the selected bandana. The grill uses an original instrumental cue generated with Sound in `music/patio.ogg`.

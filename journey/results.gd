@@ -39,6 +39,7 @@ func print_postcard() -> void:
 	var card := Card.new()
 	card.size=Vector2(surface.size)
 	card.place_key=course.place
+	card.backdrop_key=walk_backdrop
 	card.outfit=board.outfit
 	card.level_title=course.title
 	card.author=author()
@@ -57,7 +58,7 @@ func print_postcard() -> void:
 		goto("card")
 
 func card_view() -> void:
-	scenery(course.place)
+	scenery(walk_backdrop)
 	box(view_rect(),Color("1b193496"))
 	if spread():
 		var width := minf(extra_pane.size.x-16,(extra_pane.size.y-20)*0.8)
@@ -66,7 +67,7 @@ func card_view() -> void:
 		var y := minf(size.y*0.48,size.y-258)
 		signboard(Rect2(28,y-136,376,111))
 		lettering("My postcard",Vector2(216,y-98),54,332)
-		lettering(Places.name_of(course.place),Vector2(216,y-56),29,332,YELLOW)
+		lettering(walk_place_name(),Vector2(216,y-56),29,332,YELLOW)
 		button(Rect2(50,y,332,60),"Save image","download",save_image,GOLD,"share",34)
 		button(Rect2(50,y+74,332,54),"Back to results","back",goto.bind("won"),CREAM,"back",31)
 		return
@@ -132,7 +133,7 @@ func result_view() -> void:
 		heading="Last stop!"
 	elif photo:
 		heading="First walk together" if selected==0 else "A new memory"
-	var meta := day if daily else "Walk %d   •   %s"%[selected+1,Places.name_of(course.place)]
+	var meta := day if daily else "Walk %d   •   %s"%[selected+1,walk_place_name()]
 	var header_space := badge_y-50 if badge else actions_y-49
 	var title_y := clampf(h*0.07,47,71)
 	var caption_y := header_space-37
@@ -230,6 +231,8 @@ func result_detail() -> String:
 func draw_memory(bounds: Rect2, photo: bool, stamp_on_picture: bool) -> void:
 	var width := minf(bounds.size.x,484)
 	var h := minf(bounds.size.y,560.0 if photo else 510.0)
+	if walk_backdrop in Places.CITY:
+		h=minf(h,(width-24)/1.52+(125 if photo else 78))
 	var lift := 1.0-settle(0.16)
 	var rect := centered(bounds.get_center()+Vector2(0,roundf(24*lift)),Vector2(width,h)*(1.0-lift*0.055))
 	width=rect.size.x
@@ -237,7 +240,7 @@ func draw_memory(bounds: Rect2, photo: bool, stamp_on_picture: bool) -> void:
 	var picture := Rect2(rect.position+Vector2(12,12),rect.size-Vector2(24,caption_h+12))
 	box(Rect2(rect.position+Vector2(0,7),rect.size),Color("092f2e"))
 	box(rect,PARCHMENT)
-	Places.backdrop(self,picture,course.place,0.35)
+	Places.backdrop(self,picture,walk_backdrop,0.0 if walk_backdrop in Places.CITY else 0.35)
 	var old := outfit
 	outfit=board.outfit
 	if photo:

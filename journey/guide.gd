@@ -41,7 +41,7 @@ var tips: Array[Array] = []
 
 func guide(from: String, course: Dictionary = {}, floor_id := 0, run: Rules = null) -> void:
 	guide_from=from
-	guide_place=course.get("place","park")
+	guide_place=Places.walk_scenery(course,selected+1 if day.is_empty() else 0) if course.has("place") else "park"
 	guide_page=0
 	guide_cat="all"
 	tips.clear()

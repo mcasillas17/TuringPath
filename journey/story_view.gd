@@ -1,9 +1,8 @@
 extends "res://journey/stories.gd"
 
-## The two illustrated contact sheets are loaded lazily. Hold just the one
-## currently being shown, even when the player browses every memory.
+## The family sheets load lazily. Landmark scenes share the walk atlas cache.
 const SCENES := {"market":0,"suitcase":1,"canal":2}
-const PORTRAITS := {"grill":0,"race":1,"camera":2,"welcome":3,"photo":3}
+const PORTRAITS := {"grill":0,"camera":2,"welcome":3,"photo":3}
 var story_sheet: Texture2D
 
 func story_picture(rect: Rect2, page: Dictionary) -> void:
@@ -24,9 +23,10 @@ func story_picture(rect: Rect2, page: Dictionary) -> void:
 		var crop := rect.size/maxf(rect.size.x/available.x,rect.size.y/available.y)
 		draw_texture_rect_region(story_sheet,rect,Rect2(origin+(span-crop)*0.5,crop))
 	else:
-		Places.backdrop(self,rect,page.place,0.18)
+		var key: String=scene if scene in Places.CITY else page.get("scenery",page.place)
+		Places.backdrop(self,rect,key,0.0 if key in Places.CITY else 0.18)
 	# A few loose petals fall past the edges of the courtyard photograph.
-	if scene in ["camera","grill","welcome","photo"] or page.place=="san_angel":
+	if scene in ["welcome","photo"] or page.place=="san_angel":
 		for i in 5:
 			var u := clampf((t-0.25*i)/2.9,0,1)
 			if u>0 and u<1:
@@ -38,6 +38,8 @@ func story_picture(rect: Rect2, page: Dictionary) -> void:
 		x=0.59
 	if scene in ["camera","suitcase","canal"]:
 		x=0.82
+	if scene=="palace_photo":
+		x=0.61
 	if scene in ["race","market"]:
 		x=0.15
 	var scale_dog := 0.73 if scene=="" else (0.34 if scene in ["welcome","photo"] else 0.45)
@@ -74,6 +76,8 @@ func story_picture(rect: Rect2, page: Dictionary) -> void:
 				box(Rect2(p,Vector2(3,12)),ink)
 				box(Rect2(p,Vector2(7,3)),ink)
 				box(Rect2(p+Vector2(-4,10),Vector2(7,5)),ink)
+	elif scene=="palace_photo" and ambient_motion and t>0.72 and t<1.12:
+		glint(rect.position+rect.size*Vector2(0.455,0.425),d*0.050*sin((t-0.72)*PI/0.4),WHITE)
 	elif scene=="photo" and ambient_motion and t<1.25:
 		var u := smoothstep(0.20,1.25,t)
 		var ball := rect.position+rect.size*Vector2(0.16+u*0.35,0.88+u*0.16-u*(1-u)*0.86)
@@ -107,8 +111,8 @@ func demonstration(page: Dictionary, center: Vector2, d: float, t: float) -> voi
 	cut(pad.grow(3),PLUM)
 	cut(pad,PARCHMENT)
 	if "blocked" in page.rules:
-		var prop := "block" if page.place in ["home","coyoacan","san_angel"] else "bush"
-		mounted(GardenArt.sprite(prop,0,0),center,d)
+		var prop := "block" if page.place in GardenArt.POTTED else "bush"
+		mounted(GardenArt.sprite(prop,GardenArt.style_for(page.place,0),0),center,d)
 	elif icon=="jump":
 		jump_diagram(center,d*1.06,clampf((t-0.35)/1.15,0.0,1.0))
 	elif icon=="pen":
@@ -157,7 +161,7 @@ func story_view() -> void:
 	if win:
 		var row: Array=Family.PAGES[family_index]
 		page={"id":"","title":"La foto familiar" if last else row[0],"art":"photo" if last else row[10],
-			"text":PHOTO_LINE if last else Family.AFTER[family_index],"place":"coyoacan"}
+			"text":PHOTO_LINE if last else Family.AFTER[family_index],"place":"coyoacan","scenery":"coyoacan" if last else walk_backdrop}
 	else:
 		page=story_pages[story_step]
 	var lesson := page.has("rules")
@@ -170,7 +174,7 @@ func story_view() -> void:
 	var top := roundf((size.y-body_h-hero_h)*0.5)
 	if ambient_motion:
 		top+=roundf(minf(32.0,top-7.0)*pow(1.0-minf(1,age/0.32),3))
-	scenery(page.place)
+	scenery(page.get("scenery",page.place))
 	box(view_rect(),Color("16152c99"))
 	paper_card(Rect2(17,top,398,body_h+hero_h),5)
 	var pic := Rect2(36,top+19,360,198)
@@ -230,7 +234,7 @@ func stories_view() -> void:
 		paper_card(pic.grow(15))
 	story_picture(pic,{"id":"","place":"coyoacan","art":"welcome" if done else "market"})
 	var y := top+height-280
-	small("Coyoacán, México   •   %d of 10"%solved,216,y,18,340,CARAMEL)
+	small("Ciudad de México   •   %d of 10"%solved,216,y,18,340,CARAMEL)
 	for i in Family.PAGES.size():
 		var r := Rect2(44+(i%5)*70,y+24+(i/5)*62,62,52)
 		if i<=solved:

@@ -158,7 +158,7 @@ func stamp_page(site: Dictionary, slide: float, preview: Callable, dismiss: Call
 	var place: String=chapters[chapter].place
 	if place in ["snow","orcas","kirkland","bainbridge","alki"]:
 		ink=Color("599bac")
-	elif place in ["coyoacan","san_angel","museo","ajusco"]:
+	elif place in ["coyoacan","san_angel","xochimilco"]:
 		ink=Color("a569b4")
 	for k in 11:
 		box(Rect2(flower+Vector2(-8+k,19-k*2),Vector2(3,4)),Color("6c9352"))

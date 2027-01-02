@@ -22,8 +22,8 @@ const LIGHTS := {
 	"marquesa":[[.50,.59],[.61,.29],[.71,.19]]
 }
 const PETALS := {
-	"park":"fff4a6","redmond":"ff9581","orchard":"ffd8c5","coyoacan":"efbcff",
-	"san_angel":"ff94cf","xochimilco":"ffcd56","museo":"e1b4ff","bainbridge":"ffa366"
+	"park":"fff4a6","orchard":"fff5de","coyoacan":"efbcff",
+	"san_angel":"ff94cf","xochimilco":"ffcd56","bainbridge":"ffa366"
 }
 
 static func draw(c: Control, place: String, scene: Rect2, t: float) -> void:

@@ -137,13 +137,26 @@ func family() -> void:
 		else:
 			await press("family_next")
 		check(app.screen=="story" and app.family_index==i,"Open family walk %d"%i)
+		var backdrop: String={5:"reforma",6:"reforma",7:"bellas_artes",9:"bellas_artes"}.get(i+1,"coyoacan")
+		check(app.course.place=="coyoacan" and app.walk_backdrop==backdrop,"Family scenery keeps its chapter %d"%i)
+		var page: Dictionary=app.story_pages.front()
+		check(page.scenery==backdrop and Family.BACKDROPS.get(page.art,"coyoacan")==backdrop,"Portrait matches the walk %d"%i)
+		if i in [4,6]:
+			app.age=0.94
+			await process_frame
 		await dismiss()
+		if i in [4,6]:
+			for dim in [Vector2i(320,500),Vector2i(844,390),Vector2i(768,1024),Vector2i(390,844)]:
+				shell.size=dim
+				shell.fit_screen()
+				await render()
 		var plan := app.Solver.solve(app.course)
 		var run := app.board.run
 		check(plan.minimum>0 and plan.limit==app.limit,"Valid family route %d"%i)
 		if not app.pickups().is_empty():
 			check(app.pickups().size()==app.course.boards[0].balls.size(),"Every pickup has an icon")
 			app.guide("walk",app.course,0,run)
+			check(app.guide_place==backdrop,"Guide keeps walk scenery")
 			check(app.tips.any(func(tip: Array)->bool: return tip[1]=="Family errands"),"Guide matches errands")
 			app.back()
 		for action: int in plan.route:
@@ -174,6 +187,27 @@ func family() -> void:
 	check(app.screen=="album" and app.family_index==-1,"Return to journal")
 	app.start_level(0)
 	check(app.family_index==-1 and app.course.place=="home","Family state cannot leak into campaign")
+
+func check_scenery() -> void:
+	var seen := {}
+	for key: String in Player.Places.SEATTLE_STOPS:
+		for number: int in Player.Places.SEATTLE_STOPS[key]:
+			var level: Dictionary=app.book.originals[number-1]
+			check(level.place=="seattle" and not seen.has(number),"One Seattle view for walk %d"%number)
+			seen[number]=true
+			check(Player.Places.walk_scenery(level,number)==key,"Walk %d matches %s"%[number,key])
+			check(Player.Places.walk_scenery(level,0)=="seattle","Daily keeps its own background")
+	check(Player.Places.walk_scenery({"place":"home"},69)=="home","Respect an edited place")
+	check(app.memory_page("seattle").scenery=="kerry_park","Story looks at the Space Needle")
+	for key: String in Player.Places.CITY:
+		check(ResourceLoader.exists(Player.Places.atlas_path_for(key)),"Imported "+key)
+	for style in 4:
+		for place: String in ["seattle","redmond","museo","reforma","bellas_artes"]:
+			var pot := Player.GardenArt.style_for(place,style)
+			check(pot in [0,1,4,5],"Leafy pots in "+place)
+			check(Player.GardenArt.sprite("block",pot,3)!=null,"Breezy planter "+place)
+		check(Player.GardenArt.style_for("kirkland",style) in [1,3],"Waterfront palette")
+		check(Player.GardenArt.style_for("park",style)==style,"Keep the garden palette")
 
 func check_rules() -> void:
 	var first := {}
@@ -216,6 +250,7 @@ func legacy_profile() -> void:
 
 func exercise() -> void:
 	await boot()
+	check_scenery()
 	check_rules()
 	await teaching()
 	await family()

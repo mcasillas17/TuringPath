@@ -7,6 +7,7 @@ const Achievements := preload("res://core/achievements.gd")
 const Foley := preload("res://journey/foley.gd")
 const Rings := preload("res://game/ring_art.gd")
 var family_index := -1
+var walk_backdrop := ""
 const BoardView := preload("res://game/board_view.tscn")
 var board := BoardView.instantiate() as PuzzleBoard
 var audio := Foley.new()
@@ -66,6 +67,7 @@ func retry() -> void:
 	begin_attempt(false)
 
 func begin_attempt(arriving: bool) -> void:
+	walk_backdrop=Places.walk_scenery(course,selected+1 if day.is_empty() else 0)
 	if screen=="walk":
 		notice_time=0
 	reward=""
@@ -94,7 +96,9 @@ func layout_board() -> void:
 		return
 	# Keep the board fixed when a power appears or an attempt ends.
 	var w := minf(424,size.y-304)
-	var top := 164.0+maxf(0.0,size.y-w-304)*0.57
+	var scenic := walk_backdrop in Places.CITY
+	var spare := maxf(0.0,size.y-w-304)
+	var top := 164.0+(minf(spare,maxf(136.0,spare*0.82)) if scenic else spare*0.57)
 	board.position=Vector2((432-w)/2,roundf(top))
 	board.size=Vector2(w,w)
 
@@ -114,7 +118,6 @@ func confirm_view() -> void:
 	# single unbroken backdrop cleanly around board.get_rect().
 	var vr := view_rect()
 	var br := board.get_rect()
-	var anchor := 0.24 if not spread() else 0.24
 	if board.visible and br.has_area():
 		var top_r := Rect2(vr.position, Vector2(vr.size.x, maxf(0.0, br.position.y - vr.position.y)))
 		var bot_r := Rect2(Vector2(vr.position.x, br.end.y), Vector2(vr.size.x, maxf(0.0, vr.end.y - br.end.y)))
@@ -122,9 +125,9 @@ func confirm_view() -> void:
 		var right_r := Rect2(Vector2(br.end.x, br.position.y), Vector2(maxf(0.0, vr.end.x - br.end.x), br.size.y))
 		for strip in [top_r, bot_r, left_r, right_r]:
 			if strip.has_area():
-				Places.backdrop(self, vr, course.place, anchor, strip)
+				walk_background(strip)
 	else:
-		scenery(course.place,0.24)
+		walk_background()
 	box(vr,Color("1510269c"))
 	var center := Vector2(216,size.y*0.5)
 	var r := centered(center,Vector2(388,332)*(0.96+0.04*settle(0.18)))
@@ -561,12 +564,43 @@ func walk_view() -> void:
 	else:
 		draw_playfield()
 
+func walk_background(clip := Rect2()) -> void:
+	var vr := view_rect()
+	var key: String=walk_backdrop if not walk_backdrop.is_empty() else course.place
+	var bounds := vr.intersection(clip) if clip.has_area() else vr
+	if not bounds.has_area():
+		return
+	# Keep the skyline clear of the header. The foreground runs underneath
+	# the grid, so neither piece needs to be stretched to a portrait aspect.
+	# A short window cannot fit the full market sign above the move panel.
+	var top := 102.0 if key=="pike_place" else 96.0
+	var room := board.position.y-86-top
+	var required := vr.size.x*0.25 if key=="pike_place" else 68.0
+	if spread() or key not in Places.CITY or room<required or vr.size.x>=554:
+		var margin := board.position.x-vr.position.x
+		if spread() and key=="reforma":
+			# Frame the column between the board and controls in landscape.
+			vr=vr.grow_side(SIDE_LEFT,vr.size.x*0.065)
+		Places.backdrop(self,vr,key,0.24,bounds,margin)
+		return
+	var split := board.position.y+6
+	var header := Rect2(vr.position,Vector2(vr.size.x,top-vr.position.y)).intersection(bounds)
+	if header.has_area():
+		box(header,SPRUCE)
+	var sky := Rect2(vr.position.x,top,vr.size.x,split-top)
+	var upper := sky.intersection(bounds)
+	if upper.has_area():
+		Places.backdrop(self,sky,key,0.22 if key=="reforma" else 0.0,upper)
+	var lower := Rect2(vr.position.x,split,vr.size.x,vr.end.y-split).intersection(bounds)
+	if lower.has_area():
+		Places.backdrop(self,vr,key,1.0,lower)
+
 func draw_playfield() -> void:
 	var goals := goal_items()
 	var loss := screen=="lost"
 	# Draw right up to the glass. Only interactive elements need to stay
 	# below the camera inset. The grid stays fixed when a power is picked up.
-	scenery(course.place,0.24)
+	walk_background()
 	warm_vignette(view_rect(), 0.24)
 	if spread():
 		spread_playfield(goals,loss)
@@ -636,7 +670,7 @@ func route_diagram(y: float, height: float) -> void:
 
 func crossing_view() -> void:
 	if spread():
-		scenery(course.place)
+		scenery(walk_backdrop)
 		box(view_rect(),Color("1e213895"))
 		plaque(Rect2(board.position,board.size).grow(6),GOLD)
 		var panel := centered(Vector2(216,size.y*0.5),Vector2(338,181))
@@ -687,5 +721,7 @@ func retry_panel(top: float, height: float, goals: Array, paper := false) -> voi
 
 
 func walk_place_name() -> String:
+	if walk_backdrop in Places.CITY:
+		return Places.name_of(walk_backdrop)
 	var catalog := get_node_or_null("/root/AppCatalog") if is_inside_tree() else null
 	return catalog.place_name(course.place) if catalog else Places.name_of(course.place)

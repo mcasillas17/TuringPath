@@ -64,7 +64,8 @@ func memory_page(key: String) -> Dictionary:
 		"departure": heading="¡Vámonos!"
 		"home": heading="Meet Turing"
 		"homecoming": heading="One more throw"
-	return {"id":key,"title":heading,"text":line,"place":place,"art":art}
+	return {"id":key,"title":heading,"text":line,"place":place,"art":art,
+		"scenery":"kerry_park" if place=="seattle" else place}
 
 func pending_story(key: String) -> bool:
 	return introductions and not profile.has_section_key("stories",key)
@@ -133,7 +134,7 @@ func lesson_page(key: String) -> Dictionary:
 		"bark":
 			if "rock" not in board.run.items.values():
 				body="Collect Bark, then tap Bark and Turing."
-	return {"id":"","place":course.place,"title":detail[1],"text":body,"icon":icon,"rules":[key],"art":""}
+	return {"id":"","place":course.place,"scenery":walk_backdrop,"title":detail[1],"text":body,"icon":icon,"rules":[key],"art":""}
 
 func teach_board(pages: Array[Dictionary]) -> void:
 	if not introductions:
@@ -234,7 +235,7 @@ func start_family(index: int) -> void:
 	optimal_moves=answer.minimum
 	begin_attempt(true)
 	var p: Array=Family.PAGES[index]
-	var page := {"id":"","title":p[0],"text":p[1],"place":course.place,"art":p[10]}
+	var page := {"id":"","title":p[0],"text":p[1],"place":course.place,"scenery":walk_backdrop,"art":p[10]}
 	if index==0 and not profile.has_section_key("stories","departure"):
 		page.text="I brought Turing to México to meet my family. He brought a ball."
 	teach_board([page])

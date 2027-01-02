@@ -154,8 +154,9 @@ func _draw() -> void:
 				var prop := FieldArt.TrailArt.landmark(board.design.place, style % 3, board.wind_pose(tile))
 				draw_texture_rect(prop, centered(c, Vector2.ONE * d * 0.9), false)
 			else:
-				var potted: bool = board.design.place in ["home", "san_angel", "coyoacan", "seattle", "redmond", "museo"]
-				item("block" if potted else "bush", c, d, style % 4, board.wind_pose(tile))
+				var potted: bool = board.design.place in GardenArt.POTTED
+				var location: String = board.design.get("scenery", board.design.place)
+				item("block" if potted else "bush", c, d, GardenArt.style_for(location, style % 4), board.wind_pose(tile))
 		elif piece == "peg":
 			shadow(c + Vector2.DOWN * d * 0.39, d * 0.40)
 			draw_texture_rect(RingArt.tower(stacked - int(flying)), centered(c, Vector2.ONE * d * 0.91), false)
